@@ -1,4 +1,4 @@
-# Makieta Prenzlau, krok 1: podłoże. Wejście: warstwy Overture Maps (*.parquet) i dem14.npz w katalogu podanym jako argument.
+# Makieta Prenzlau, krok 1: podłoże. Wejście: warstwy Overture Maps (*.parquet), urzad.npz i lod2.json z urzad.py w katalogu podanym jako argument.
 # Wyjście: robocze pliki dla budynki.mjs oraz siatka podłoża. Układ: metry, x wschód, z południe, środek w (LON0, LAT0).
 import sys, json, math, numpy as np, pyarrow.parquet as pq, shapely, shapely.wkb as W, shapely.affinity as AF
 from shapely.geometry import *; from shapely.ops import unary_union, linemerge, triangulate; from shapely.strtree import STRtree; from shapely.prepared import prep
@@ -15,12 +15,10 @@ def warstwa(t):
         if g.intersects(KADR): r['g'] = g; L.append(r)
     return L
 # --- teren
-dem = np.load(f'{D}/dem14.npz'); A = gaussian_filter(dem['A'], 3.2); n14 = 2**14
+Z_ = np.load(f'{D}/urzad.npz'); A = gaussian_filter(Z_['T'], 3.0); NAD, FOTO = Z_['N'], Z_['C']      # teren urzędowy 1 m, wysokość nad gruntem, zdjęcie (co 0,5 m)
 def wys0(x, z):
-    lon = LON0 + np.asarray(x) / KX; lat = LAT0 - np.asarray(z) / KZ
-    px = ((lon + 180) / 360 * n14 - dem['x']) * 256 - .5; py = ((1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n14 - dem['y']) * 256 - .5
-    return map_coordinates(A, [py, px], order=1)
-KROK = 20.0; NX, NZ = int(SX / KROK), int(SZ / KROK); JEZ = 14.0
+    return map_coordinates(A, [(np.asarray(z, float) + SZ/2) * 2 - .5, (np.asarray(x, float) + SX/2) * 2 - .5], order=1, mode='nearest')
+KROK = 10.0; NX, NZ = int(SX / KROK), int(SZ / KROK); JEZ = 14.0
 gx, gz = np.meshgrid(np.linspace(-SX/2, SX/2, NX+1), np.linspace(-SZ/2, SZ/2, NZ+1)); H = np.maximum(wys0(gx, gz), JEZ + .55)
 def wys(x, z):    # wysokość na siatce trójkątów (przekątna od lewego górnego do prawego dolnego)
     u = np.clip((np.asarray(x, float) + SX/2) / KROK, 0, NX - 1e-6); v = np.clip((np.asarray(z, float) + SZ/2) / KROK, 0, NZ - 1e-6); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
@@ -40,7 +38,16 @@ GL = ('primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living
 glowne = jezd([r for r in drogi if r['class'] in GL]); serwis = jezd([r for r in drogi if r['class'] in ('service', 'unknown')])
 zag = lambda k: [r['g'] for r in lu if r['class'] in k and 'Polygon' in r['g'].geom_type]; lad = lambda k: [r['g'] for r in la if r['class'] in k and 'Polygon' in r['g'].geom_type]
 parking = U([r['g'] for r in inf if r['class'] in ('parking', 'parking_space') and 'Polygon' in r['g'].geom_type])
-asfalt = U([glowne, serwis, parking]); budynki0 = U([r['g'] for r in bud])
+LOD = json.load(open(f'{D}/lod2.json')); LG = [Polygon([(q[0], q[2]) for q in r]).buffer(0) for b in LOD for r in b['ob'] if len(r) > 2]; LU = U(LG)
+ZABN = ('Marienkirche', 'Mitteltorturm', 'Blindower Torturm', 'Hexenturm', 'Pulverturm', 'Seilerturm', 'Steintorturm', 'St. Nikolaikirche', 'St. Jacobi', 'Dreifaltigkeitskirche', 'Heiliggeist-Kapelle', 'ehemalige Nikolai-Kirche', 'St. Sabinen')
+def nad(g):      # mediana wysokości nad gruntem w obrysie
+    m = shapely.points(np.random.default_rng(3).uniform(g.bounds[:2], g.bounds[2:], (400, 2))); m = shapely.get_coordinates(m[shapely.contains(g, m)]); j = np.clip(((m[:, 1] + SZ/2) * 2).astype(int), 0, NAD.shape[0]-1); i = np.clip(((m[:, 0] + SX/2) * 2).astype(int), 0, NAD.shape[1]-1); return float(np.median(NAD[j, i])) if len(m) else 0
+osmWsz = bud; bud = []      # z mapy zostają zabytki i to, czego urząd nie ma, a co widać w pomiarze wysokości
+for r in osmWsz:
+    if nazwa(r) in ZABN: bud.append(r)
+    elif r['g'].intersection(LU).area < .25 * r['g'].area and (h := nad(r['g'])) > 2.1: r['height'] = max(h, 2.4); bud.append(r)
+print('z mapy zostaje', len(bud))
+asfalt = U([glowne, serwis, parking]); budynki0 = U([r['g'] for r in bud] + LG)
 kraw = asfalt.buffer(.35, join_style=1).difference(asfalt)
 chodnik = U([jezd([r for r in drogi if r['class'] in GL], 2.5), jezd([r for r in drogi if r['class'] in ('footway', 'pedestrian', 'cycleway', 'steps')])] + zag(('pedestrian', 'plaza')) + [r['g'] for r in inf if r['class'] == 'platform' and 'Polygon' in r['g'].geom_type])
 sciezka = jezd([r for r in drogi if r['class'] in ('path', 'track')])
@@ -48,10 +55,14 @@ pomosty = U([r['g'].buffer(1.1, cap_style=2) if 'Line' in r['g'].geom_type else 
 woda = woda.difference(U([jezd([r for r in drogi if r['class'] in GL + ('service', 'footway', 'cycleway', 'path')], .6).intersection(woda.difference(jezioro.buffer(-6)))]))
 wozd = budynki0.buffer(1.6, join_style=2); podworze = budynki0.buffer(9, join_style=1).buffer(-6.5).difference(budynki0)
 # klasy podłoża od najważniejszej; reszta kadru to trawnik
-KL = [('woda', woda), ('asfalt', asfalt), ('kraweznik', kraw), ('chodnik', chodnik), ('sciezka', sciezka), ('boisko', U(zag(('pitch', 'track', 'stadium')))), ('plac_zabaw', U(zag(('playground',)))), ('kwiaty', U(zag(('flowerbed',)))),
-      ('plaza', U(lad(('beach', 'sand')))), ('opaska', wozd), ('las', U(lad(('wood', 'scrub', 'shrubbery', 'heath')))), ('szuwary', U(lad(('wetland',)))), ('ogrodki', U(zag(('allotments',)))), ('ogrod', U(zag(('garden', 'vineyard')))),
+from skimage import measure
+JM = shapely.contains_xy(jezioro.difference(pomosty.buffer(1.2)), *(np.meshgrid((np.arange(SX) + .5) - SX/2, (np.arange(SZ) + .5) - SZ/2))); FF = FOTO.astype(float); FF = (FF[::2, ::2] + FF[1::2, 1::2]) / 2; NA = (NAD[::2, ::2] + NAD[1::2, 1::2]) / 2
+tm = gaussian_filter((JM & (FF[..., 0] > FF[..., 1] - 1) & (NA > .3) & (NA < 4)).astype(float), 1.3); szuw = U([Polygon([(x + .5 - SX/2, y + .5 - SZ/2) for y, x in c]).buffer(0) for c in measure.find_contours(np.pad(tm, 1)[1:-1, 1:-1], .5) if len(c) > 12]).intersection(jezioro).simplify(.5); szuw = U([p for p in pol(szuw) if p.area > 25]); print('trzcinowiska', round(szuw.area)); woda = woda.difference(szuw)
+KL = [('woda', woda), ('szuwary', szuw), ('asfalt', asfalt), ('kraweznik', kraw), ('chodnik', chodnik), ('sciezka', sciezka), ('boisko', U(zag(('pitch', 'track', 'stadium')))), ('plac_zabaw', U(zag(('playground',)))), ('kwiaty', U(zag(('flowerbed',)))),
+      ('plaza', U(lad(('beach', 'sand')))), ('opaska', wozd), ('las', U(lad(('wood', 'scrub', 'shrubbery', 'heath')))), ('ogrodki', U(zag(('allotments',)))), ('ogrod', U(zag(('garden', 'vineyard')))),
       ('park', U(zag(('park', 'cemetery', 'dog_park', 'theme_park')))), ('laka', U(zag(('meadow', 'farmland')) + lad(('grassland',)))), ('przemysl', U(zag(('industrial', 'commercial', 'retail', 'construction', 'brownfield', 'garages', 'school', 'kindergarten')))), ('podworze', podworze), ('trawa', RAMKA)]
 zostalo = RAMKA; kl = {}
+KL.insert(12, ('mokradlo', U(lad(('wetland',)))))
 for n, g in KL:
     g = g.simplify(.12).buffer(0); kl[n] = shapely.set_precision(zostalo.intersection(g), .01); zostalo = zostalo.difference(g).buffer(0)
     print(n, round(kl[n].area), end='; ')
@@ -61,7 +72,7 @@ KOM = []
 for j in range(NZ):
     for i in range(NX):
         x0, z0 = -SX/2 + i * KROK, -SZ/2 + j * KROK; a, b, c, d = (x0, z0), (x0 + KROK, z0), (x0 + KROK, z0 + KROK), (x0, z0 + KROK); KOM += [Polygon([a, b, c]), Polygon([a, c, d])]
-drz = STRtree(KOM); poz, kla, idx = [], [], []; NR = {n: k for k, (n, _) in enumerate(KL)}
+drz = STRtree(KOM); poz, kla, idx = [], [], []; NR = {n: ['woda', 'asfalt', 'kraweznik', 'chodnik', 'sciezka', 'boisko', 'plac_zabaw', 'kwiaty', 'plaza', 'opaska', 'las', 'szuwary', 'ogrodki', 'ogrod', 'park', 'laka', 'przemysl', 'podworze', 'trawa'].index({'mokradlo': 'laka'}.get(n, n)) for n, _ in KL}
 def dodaj(p, nr, hf):
     T = shapely.constrained_delaunay_triangles(p)
     for t in T.geoms:
@@ -73,7 +84,7 @@ def dodaj(p, nr, hf):
 wodaH = lambda x, z: np.where(shapely.intersects_xy(jezBuf, x, z), JEZ, np.maximum(wys(x, z) - .9, JEZ - .05))
 jezBuf = jezioro.buffer(1.0); shapely.prepare(jezBuf)
 for n, g in kl.items():
-    hf = wodaH if n == 'woda' else (lambda x, z: wys(x, z) - .10) if n == 'asfalt' else wys
+    hf = wodaH if n == 'woda' else (lambda x, z: np.full(len(x), JEZ + .12)) if n == 'szuwary' else (lambda x, z: wys(x, z) - .10) if n == 'asfalt' else wys
     for p in pol(g):
         if n == 'woda':
             for q in pol(p.simplify(.4)): 
@@ -83,7 +94,7 @@ for n, g in kl.items():
             continue
         for k in drz.query(p, 'intersects'):
             for w in pol(KOM[k].intersection(p)): dodaj(w, NR[n], hf)
-nk = len(KL)
+nk = 19
 # brzegi: ścianka od lądu do lustra wody
 br = 0
 for p in pol(kl['woda']):
@@ -123,7 +134,8 @@ for i, b in enumerate(wyn):
     OUT.append(dict(id=r['id'], ob=ring(shapely.geometry.polygon.orient(p, 1)), par=par, g0=round(float(h.min()), 2), g1=round(float(h.max()), 2), h=r['height'], fl=r['num_floors'], dach=r['roof_shape'], kl=r['class'], pod=r['subtype'], n=nazwa(r), pole=round(p.area, 1), sz=round(bok[0], 1), dl=round(bok[1], 1), c=[round(p.centroid.x, 1), round(p.centroid.y, 1)]))
 linie = lambda k: [dict(k=r['class'], g=[[round(x, 2), round(z, 2)] for x, z in l.coords]) for r in inf + la if r['class'] in k for l in (getattr(r['g'], 'geoms', [r['g']])) if l.geom_type == 'LineString']
 punkty = lambda L, k: [dict(k=r['class'], x=round(r['g'].x, 2), z=round(r['g'].y, 2)) for r in L if r['class'] in k and r['g'].geom_type == 'Point' and RAMKA.contains(r['g'])]
-json.dump(dict(czesci=[dict(b=r['building_id'], h=r['height'], g=ring(shapely.geometry.polygon.orient(r['g'], 1))) for r in cz if r['height']], budynki=OUT, linie=linie(('city_wall', 'wall', 'fence', 'hedge', 'retaining_wall', 'pier', 'tree_row')), punkty=punkty(la, ('tree', 'shrub')) + punkty(inf, ('street_lamp', 'bench', 'crossing', 'bus_stop', 'fountain', 'artwork')),
+OSM = [dict(ob=[[round(x, 2), round(z, 2)] for x, z in p.exterior.coords], kl=r['class'], pod=r['subtype'], fl=r['num_floors'], n=nazwa(r)) for r in osmWsz for p in pol(r['g'])]
+json.dump(dict(osm=OSM, czesci=[dict(b=r['building_id'], h=r['height'], g=ring(shapely.geometry.polygon.orient(r['g'], 1))) for r in cz if r['height']], budynki=OUT, linie=linie(('city_wall', 'wall', 'fence', 'hedge', 'retaining_wall', 'pier', 'tree_row')), punkty=punkty(la, ('tree', 'shrub')) + punkty(inf, ('street_lamp', 'bench', 'crossing', 'bus_stop', 'fountain', 'artwork')),
     wieze=[dict(n=nazwa(r), g=ring(r['g'])) for r in inf if r['class'] == 'defensive' and 'Polygon' in r['g'].geom_type], drogi=[dict(k=r['class'], n=nazwa(r), g=[[round(x, 2), round(z, 2)] for x, z in r['g'].coords]) for r in drogi if r['g'].geom_type == 'LineString'], H=H.round(3).tolist()), open(f'{D}/plan.json', 'w'))
-import pickle; pickle.dump(dict(kl=kl, woda=woda, jezioro=jezioro, budynki=[b['p'] for b in wyn], pomosty=pomosty, asfalt=asfalt, glowne=glowne, chodnik=chodnik), open(f'{D}/klasy.pkl', 'wb'))
+import pickle; pickle.dump(dict(kl=kl, woda=woda, jezioro=jezioro, budynki=[b['p'] for b in wyn] + LG, szuwary=szuw, pomosty=pomosty, asfalt=asfalt, glowne=glowne, chodnik=chodnik), open(f'{D}/klasy.pkl', 'wb'))
 print('budynki', len(OUT), 'linie', len(linie(('city_wall',))), 'wieże', [nazwa(r) for r in inf if r['class'] == 'defensive'])

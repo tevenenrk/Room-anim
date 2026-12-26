@@ -55,5 +55,5 @@ export class Cien {
 }
 export async function wczytajMapy(kat, renderer) {
   const obraz = async (n) => { const o = await createImageBitmap(await (await fetch(kat + n)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return o; }, tex = (o, f) => { const t = new THREE.Texture(o); t.flipY = false; t.format = f; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
-  const [a, b] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp')]); U.uNiebo.value = tex(a, THREE.RedFormat); U.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value = szumTex();
+  const [a, b, c] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp'), obraz('grunt.webp')]); U.uGrunt = { value: tex(c, THREE.RGBAFormat) }; U.uNiebo.value = tex(a, THREE.RedFormat); U.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value = szumTex();
 }

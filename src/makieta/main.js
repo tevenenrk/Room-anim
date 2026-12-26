@@ -8,13 +8,13 @@ import { Tablica } from './tablica.js';
 const $ = (i) => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), gl = (x) => { x = zak(x); return x * x * (3 - 2 * x); }, par = new URLSearchParams(location.search), test = par.has('test');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: test }); const PR = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(PR); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0, 0); $('app').append(renderer.domElement);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(0.7);
-const scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(38, 1, 0.012, 30), korzen = new THREE.Group(), stol = new Stol(), pokoj = wnetrze(); scene.add(pokoj, stol.g, korzen);
+const scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(38, 1, 0.012, 30), korzen = new THREE.Group(), stol = new Stol(), pokoj = wnetrze(); scene.add(pokoj, stol.g, korzen); pokoj.traverse((o) => { o.renderOrder = 2; });
 // ustawienie makiety w pokoju: środek, obrót, skala (1 m miasta = s metrów pokoju)
 const M0 = { x: 0, y: 0.80, z: 0, k: 0, s: 0.001 }, M = { ...M0 }, G = { gotowe: false, xr: false, ar: false, h: par.has('h') ? +par.get('h') : 9.6, doba: false, nazwy: true, wyb: null, t: 0 };
 let miasto, cien, nazwy, tablica;
 
 function ustaw() { korzen.position.set(M.x, M.y, M.z); korzen.rotation.y = M.k; korzen.scale.setScalar(M.s); korzen.updateMatrixWorld(true); U.uInv.value.copy(korzen.matrixWorld).invert(); stol.ustaw(M.x, M.y, M.z, M.k, Math.abs(M.s - 0.001) < 1e-6 && M.y > 0.25); }
-const wysokosc = (H) => (x, z) => { const u = zak((x + 500) / 20, 0, 49.999), v = zak((z + 790) / 20, 0, 78.999), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return a >= b ? H[j][i] + a * (H[j][i + 1] - H[j][i]) + b * (H[j + 1][i + 1] - H[j][i + 1]) : H[j][i] + b * (H[j + 1][i] - H[j][i]) + a * (H[j + 1][i + 1] - H[j + 1][i]); };
+const wysokosc = (H, n = H[0].length - 1, m = H.length - 1, kr = 1000 / n) => (x, z) => { const u = zak((x + 500) / kr, 0, n - 0.001), v = zak((z + 790) / kr, 0, m - 0.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return a >= b ? H[j][i] + a * (H[j][i + 1] - H[j][i]) + b * (H[j + 1][i + 1] - H[j][i + 1]) : H[j][i] + b * (H[j + 1][i] - H[j][i]) + a * (H[j + 1][i + 1] - H[j + 1][i]); };
 
 async function start() {
   await wczytajMapy('./assets/makieta/', renderer); miasto = await Miasto.wczytaj('./assets/makieta/'); const wys = wysokosc(miasto.plan.H); G.wys = wys; nazwy = new Nazwy(miasto.plan, wys); korzen.add(miasto.g, przekroj(miasto.plan), rama(), tabliczka(), nazwy.g);

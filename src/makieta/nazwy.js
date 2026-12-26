@@ -8,10 +8,10 @@ export const MIEJSCA = [
   ['Dominikanerkloster Prenzlau', 'Klasztor dominikanów, dziś muzeum. Kościół św. Mikołaja budowano od 1275 do 1343 roku, od początku bez wieży.', 3],
   ['Steintorturm', 'Wieża Bramy Kamiennej, wzmiankowana w 1306 roku. Około 100 stopni prowadzi na taras widokowy.', 2],
   ['Stettiner Torturm', 'Wieża Bramy Szczecińskiej (Blindower), 32 m: kwadratowy dół, okrągła góra, blanki i murowany hełm.', 2],
-  ['Hexenturm', 'Wieża Czarownic, 25 m, wstawiona w mur miejski w 1494 roku.', 2],
-  ['Pulverturm', 'Okrągła Baszta Prochowa z XV wieku.', 1], ['Seilerturm', 'Baszta Powroźników, 16 m. W XIX wieku mieścił się tu warsztat powroźnika.', 1],
+  ['Hexenturm', 'Wieża Czarownic, wstawiona w mur miejski w 1494 roku. Z hełmem ma około 30 m.', 2],
+  ['Pulverturm', 'Okrągła Baszta Prochowa z XV wieku.', 1], ['Seilerturm', 'Baszta Powroźników. W XIX wieku mieścił się tu warsztat powroźnika.', 1],
   ['Alte Nikolaikirche', 'Najstarszy kościół parafialny miasta, z polnego kamienia, z pierwszej połowy XIII wieku. Została część zachodnia, druga wieża runęła w 1648 roku.', 2],
-  ['St. Jacobi', 'Kościół św. Jakuba. Spłonął w 1945 roku, odbudowany bez dawnego hełmu wieży.', 2], ['Dreifaltigkeitskirche', 'Dawny kościół franciszkanów z około 1235–1250 roku, z granitowych ciosów z ceglanymi obramieniami okien.', 2], ['St. Sabinen', 'Kościół św. Sabiny na przedmieściu po zachodniej stronie.', 1],
+  ['St. Jacobi', 'Kościół św. Jakuba. Spłonął w 1945 roku, odbudowany bez dawnego hełmu wieży, która ma dziś około 32 m.', 2], ['Dreifaltigkeitskirche', 'Dawny kościół franciszkanów z około 1235–1250 roku, z granitowych ciosów z ceglanymi obramieniami okien.', 2], ['St. Sabinen', 'Kościół św. Sabiny na przedmieściu po zachodniej stronie.', 1],
   ['Seepark', 'Park nad jeziorem, na południe od murów starego miasta.', 2, [240, 392]], ['Unteruckersee', 'Jezioro, z którego wypływa rzeka Ucker.', 3, [-190, 560]], ['LAGO N°45', 'Lounge & Bar na nabrzeżu, zaznaczony na Twojej mapie.', 1, [220, 632]], ["LUKE'S Erste Hilfe", 'Kursy pierwszej pomocy, punkt z Twojej mapy.', 1, [-62, 118]], ['Rathaus', 'Ratusz.', 1, [423, 283]], ['Uckerpromenade', 'Promenada wzdłuż jeziora.', 1, [94, 372]],
 ];
 export class Nazwy {

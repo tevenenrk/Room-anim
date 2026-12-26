@@ -11,7 +11,7 @@ def rast(g, wart=1):
         f = lambda r: [((x + SX/2) * R - .5, (z + SZ/2) * R - .5) for x, z in r.coords]
         dr.polygon(f(p.exterior), fill=wart); [dr.polygon(f(i), fill=0) for i in p.interiors]
     return np.asarray(im) > 0
-gz, gx = np.mgrid[0:H, 0:W]; u = np.clip((gx + .5) / R / 20, 0, 49.9999); v = np.clip((gz + .5) / R / 20, 0, 78.9999); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
+gz, gx = np.mgrid[0:H, 0:W]; KR0 = SX / (TH.shape[1] - 1); u = np.clip((gx + .5) / R / KR0, 0, TH.shape[1] - 1.0001); v = np.clip((gz + .5) / R / KR0, 0, TH.shape[0] - 1.0001); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
 T = np.where(a >= b, TH[j, i] + a * (TH[j, i+1] - TH[j, i]) + b * (TH[j+1, i+1] - TH[j, i+1]), TH[j, i] + b * (TH[j+1, i] - TH[j, i]) + a * (TH[j+1, i+1] - TH[j+1, i])).astype(np.float32)
 del u, v, i, j, a, b, gx, gz
 woda = rast(kl['woda']); T[woda] = np.maximum(T[woda] - .8, 14.0).clip(None, None)
@@ -31,32 +31,29 @@ def sadz(x, y, h, g, r=None, sila=False):
     if jest[j, i] or woda[j, i] or odb[j, i] < 1: return False
     if jezd[j, i]: return False
     m = max(1, int(r * R * .85)); zajete[max(0, j-m):j+m+1, max(0, i-m):i+m+1] = True; DRZ.append((x, float(T[j, i]), y, h, r, g, int(rng.integers(256)))); return True
-for q in plan['punkty']:
-    if q['k'] == 'tree': sadz(q['x'], q['z'], rng.uniform(8, 13), rng.choice([0, 1], p=[.6, .4]), sila=True)
+# prawdziwe drzewa: korony z różnicy powierzchni i gruntu, bez budynków, murów, pomostów i aut
+from skimage.feature import peak_local_max; from skimage.segmentation import watershed; from scipy.ndimage import binary_dilation, binary_opening, sum_labels, mean as srednia
+UR = np.load(f'{D}/urzad.npz'); NAD, ZIE, FOTO = UR['N'], UR['V'].astype(np.float32), UR['C'].astype(np.float32); ob = nic.copy()
+for g in Q['budynki']: ob |= rast(g.buffer(.9, join_style=2)) if g.area > 900 else False
+im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
+for g in Q['budynki']: dr.polygon([((x + SX/2) * R - .5, (y + SZ/2) * R - .5) for x, y in g.exterior.coords], fill=255)
+ob |= binary_dilation(np.asarray(im) > 0, iterations=2); im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
 for l in plan['linie']:
-    if l['k'] == 'tree_row':
-        L = LineString(l['g']); [sadz(*L.interpolate(s).coords[0], rng.uniform(9, 13), 1, sila=True) for s in np.arange(2, L.length, 8)]
-def zasiej(maska, odst, szansa, los):
-    ox = np.arange(-SX/2 + 2, SX/2, odst); oz = np.arange(-SZ/2 + 2, SZ/2, odst)
-    for y0 in oz:
-        for x0 in ox:
-            if rng.random() > szansa: continue
-            x, y = x0 + rng.uniform(-.48, .48) * odst, y0 + rng.uniform(-.48, .48) * odst; j, i = px(x, y)
-            if maska[j, i]: sadz(x, y, *los())
-n1 = lambda: (rng.uniform(9, 17), rng.choice([0, 1, 3], p=[.55, .35, .10]))
-zasiej(z('las'), 5.5, .95, n1); zasiej((odw > 2) & (odw < 14) & ~twarde, 9, .42, lambda: (rng.uniform(7, 14), rng.choice([5, 0, 1, 2], p=[.35, .4, .2, .05])))
-zasiej(z('park'), 11, .5, n1); szum = gaussian_filter(rng.standard_normal((H // 8, W // 8)), 5); szum = np.kron(szum / szum.std(), np.ones((8, 8)))[:H, :W]
-zasiej(z('ogrodki'), 7, .55, lambda: (rng.uniform(3, 6), 0)); zasiej(z('ogrod'), 9, .5, lambda: (rng.uniform(4, 9), 0))
-traw = z('trawa') | z('laka') | z('podworze') | z('opaska'); zasiej(traw & (szum > .5) & (odb > 4), 8, .7, n1); zasiej(traw & (odb > 3), 13, .55, lambda: (rng.uniform(5, 12), rng.choice([0, 1, 3], p=[.65, .25, .1])))
-zasiej((z('trawa') | z('ogrodki') | z('podworze') | z('park')) & (odb > 1.5), 9, .5, lambda: (rng.uniform(1.4, 2.8), 4))
-# aleje: drzewa uliczne przy głównych drogach
-for l in plan['drogi']:
-    if l['k'] in ('primary', 'secondary') or l['n'] in ('Uckerpromenade', 'Grabowstraße', 'Friedrichstraße', 'Uckerwiek'):
-        L = LineString(l['g'])
-        for st in (-1, 1):
-            for s in np.arange(6, L.length, 13):
-                a, b = L.interpolate(s), L.interpolate(min(s + .5, L.length)); dx, dy = b.x - a.x, b.y - a.y; q = math.hypot(dx, dy)
-                if q > .1 and rng.random() < .62: sadz(a.x - dy / q * st * 6.6, a.y + dx / q * st * 6.6, rng.uniform(7, 10.5), 1, 2.6)
+    if l['k'] in ('city_wall', 'pier'): dr.line([((x + SX/2) * R, (y + SZ/2) * R) for x, y in l['g']], fill=255, width=8)
+ob |= np.asarray(im) > 0; Ns = gaussian_filter(np.where(ob, 0, NAD), 1.0); kor = (Ns > 2.3) & ~ob & ((ZIE > -9) | (Ns > 5)); kor = binary_opening(kor, iterations=1); G2 = gaussian_filter(np.where(kor, Ns, 0), 2.0)
+sz = peak_local_max(G2, min_distance=4, threshold_abs=2.0, labels=kor.astype(int), exclude_border=False); zn = np.zeros((H, W), np.int32); zn[sz[:, 0], sz[:, 1]] = np.arange(1, len(sz) + 1); LB = watershed(-G2, zn, mask=kor); nr = np.arange(1, len(sz) + 1); pow_ = sum_labels(np.ones_like(LB), LB, nr) / R**2; zi = srednia(ZIE, LB, nr); cz = srednia(FOTO[..., 0] - FOTO[..., 1], LB, nr); wys_ = Ns[sz[:, 0], sz[:, 1]]; print('korony', len(sz), 'powierzchnia', round(kor.sum() / R**2))
+for q in np.argsort(-wys_):
+    j, i = sz[q]; h = float(np.clip(wys_[q] * 1.04, 2.6, 32)); r = float(np.clip(math.sqrt(pow_[q] / math.pi) * 1.08, 1.1, min(h * .47, 6.8)))
+    if pow_[q] < 2.5: continue
+    x, y = (i + .5) / R - SX/2, (j + .5) / R - SZ/2
+    if abs(x) > SX/2 - 2 or abs(y) > SZ/2 - 2 or wod[j, i] > 2.5 or jest[j, i]: continue
+    sm = r / h; g = 2 if h > 13 and sm < .17 else 3 if zi[q] > 24 and h > 6 and sm < .27 and cz[q] < 2 else 5 if odw[j, i] < 9 and h < 15 and sm > .33 and rng.random() < .5 else 1 if sm < .30 else 0
+    if h < 3.4: g = 4
+    DRZ.append((x, float(T[j, i]), y, h, r, g, int(rng.integers(256)))); m = int(r * R * .8) + 1; zajete[max(0, j-m):j+m+1, max(0, i-m):i+m+1] = True
+szum = gaussian_filter(rng.standard_normal((H // 8, W // 8)), 5); szum = np.kron(szum / szum.std(), np.ones((8, 8)))[:H, :W]
+# krzewy: niska zieleń widoczna w pomiarze
+ni = gaussian_filter(np.where(ob, 0, NAD), 1.2); nk = (ni > .75) & (ni <= 2.3) & ~ob & (ZIE > 6) & ~twarde & ~zajete; k2 = peak_local_max(np.where(nk, ni, 0), min_distance=5, threshold_abs=.75, exclude_border=6); k2 = k2[np.argsort(-ni[k2[:, 0], k2[:, 1]])][:2600]
+for j, i in k2: DRZ.append(((i + .5) / R - SX/2, float(T[j, i]), (j + .5) / R - SZ/2, float(ni[j, i] * 1.15), float(np.clip(ni[j, i] * .75, .6, 1.6)), 4, int(rng.integers(256))))
 DR = np.array(DRZ); print('drzewa', len(DR), np.bincount(DR[:, 5].astype(int)))
 # --- latarnie
 LAT = []; bl = np.zeros((H // 8 + 1, W // 8 + 1), bool)
@@ -118,10 +115,11 @@ for l in plan['linie']:
                 x, y = a.x - dy / max(q, .1) * t * 3.6, a.y + dx / max(q, .1) * t * 3.6
                 if q > .1 and abs(x) < 490 and abs(y) < 780 and gl(x, y) > 2 and rng.random() < .5: LODZ.append((x, y, math.atan2(-dy, dx) + math.pi / 2, 0))
 JW = [(float(x), float(y)) for x, y in ((rng.uniform(-490, 200), rng.uniform(150, 780)) for _ in range(3000)) if gl(x, y) > 45][:400]; print('łódki przy pomostach', len(LODZ))
-TRZ = []
-for _ in range(60000):
-    x, y = rng.uniform(-498, 498), rng.uniform(-60, 788); j, i = px(x, y)
-    if woda[j, i] and .4 < wod[j, i] < 5.5 and szum[j, i] > -.25 and len(TRZ) < 2600: TRZ.append((x, y))
+TRZ = []; sm = rast(Q['szuwary'])      # trzcina tam, gdzie widać ją na zdjęciu
+for y0 in np.arange(-200, 788, 1.9):
+    for x0 in np.arange(-498, 498, 1.9):
+        x, y = x0 + rng.uniform(-.8, .8), y0 + rng.uniform(-.8, .8)
+        if sm[px(x, y)]: TRZ.append((x, y))
 print('trzcina', len(TRZ))
 # --- światło otoczenia: średnia widoczność nieba na mapie wysokości (drzewa częściowo przepuszczają)
 Zd = Z.copy(); yy, xx = np.mgrid[-14:15, -14:15]
@@ -143,6 +141,13 @@ for x, y, zz, k, h in LAT:
 L2 *= np.clip(.35 + S[::2, ::2], 0, 1); brz = np.where(woda, 128 + np.clip(wod, 0, 63) * 2, 128 - np.clip(odw, 0, 63) * 2)[::2, ::2]
 szc = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 2.2); szc = szc / szc.std() * 38; sz2 = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 14); sz2 = sz2 / sz2.std() * 34
 Image.merge('RGB', [Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)) for q in (brz, L2 * 190, 128 + szc + sz2)]).save(f'{WY}/mapa.webp', quality=88, method=6)
+# kolor gruntu ze zdjęcia lotniczego: bez koron, dachów, aut i cieni, dziury wypełnione otoczeniem
+ja = FOTO.mean(2); ok = (NAD < .8) & ~ob & ~woda & (ja > 74) & (FOTO[..., 2] < FOTO[..., 1] + 5); wag = ok.astype(np.float32); kk = [1.5, 5, 16, 60]; G = np.zeros((H, W, 3), np.float32); br = np.ones((H, W), np.float32)
+for k in kk:
+    m = gaussian_filter(wag, k); f = np.clip(m / (.25 if k < 60 else 1e-3), 0, 1) * br
+    for c in range(3): G[..., c] += f * gaussian_filter(FOTO[..., c] * wag, k) / np.maximum(m, 1e-4)
+    br -= f
+Image.fromarray(np.clip((G[::2, ::2] + G[1::2, 1::2]) / 2, 0, 255).astype(np.uint8)).save(f'{WY}/grunt.webp', quality=84, method=6)
 # --- podłoże: int16 (0,025 m) + klasa, wspólne wierzchołki
 q = np.column_stack([np.round(P * 40).astype(np.int32), K]); un, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.reshape(-1); t3 = inv.reshape(-1, 3); ok = (t3[:, 0] != t3[:, 1]) & (t3[:, 1] != t3[:, 2]) & (t3[:, 0] != t3[:, 2]); t3 = t3[ok].astype(np.uint32)
 open(f'{WY}/podloze.bin', 'wb').write(np.array([len(un), t3.size], np.uint32).tobytes() + un.astype(np.int16).tobytes() + t3.tobytes()); print('podłoże', len(un), len(t3))
