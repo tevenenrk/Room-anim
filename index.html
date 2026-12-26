@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pokój w dżungli – animacja VR</title>
+  <title data-en="Room in the jungle – VR animation">Pokój w dżungli – animacja VR</title>
   <link rel="icon" href="data:,">
   <style>
     html, body { margin: 0; height: 100%; background: #0d130c; overflow: hidden; font-family: system-ui, sans-serif; color: #e4ead8; }
@@ -21,24 +21,26 @@
   </style>
   <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="module" src="./src/jezyk.js"></script>
 </head>
 <body>
   <div id="app"></div>
   <main id="karta">
-    <h1>Pokój w dżungli</h1>
-    <p>Stoisz w swoim pokoju. Przez pierwsze 5 sekund nic się nie dzieje. Potem coś bardzo dużego podchodzi do ściany z telewizorem.</p>
+    <h1 data-en="Room in the jungle">Pokój w dżungli</h1>
+    <p data-en="You are standing in your room. For the first 5 seconds nothing happens. Then something very large walks up to the wall with the TV.">Stoisz w swoim pokoju. Przez pierwsze 5 sekund nic się nie dzieje. Potem coś bardzo dużego podchodzi do ściany z telewizorem.</p>
     <div class="rz">
-      <button id="ar" disabled>Twój pokój na skanie</button>
-      <button id="start" disabled>Podgląd na ekranie</button>
-      <button id="vr" disabled>Samo VR</button>
-      <button id="rakieta" onclick="location.href='./rakieta.html'">Rakieta z salonu</button>
-      <button id="makieta" onclick="location.href='./makieta.html'">Makieta Prenzlau</button>
+      <button id="ar" disabled data-en="Your room on the scan">Twój pokój na skanie</button>
+      <button id="start" disabled data-en="Preview on screen">Podgląd na ekranie</button>
+      <button id="vr" disabled data-en="VR only">Samo VR</button>
+      <button id="rakieta" onclick="location.href='./rakieta.html'" data-en="Living-room rocket">Rakieta z salonu</button>
+      <button id="makieta" onclick="location.href='./makieta.html'" data-en="Prenzlau model">Makieta Prenzlau</button>
+      <button data-jezyk>English</button>
     </div>
-    <p id="stan" role="status">Wczytuję…</p>
-    <p class="uwaga">Prawdziwe ściany i meble zostają na miejscu, nawet gdy w goglach znikną. Stój albo siedź i nie chodź podczas animacji.</p>
-    <p class="male">Quest: potrzebny jest skan pokoju (Ustawienia → Przestrzeń fizyczna) i zgoda na dane przestrzeni. B lub Y przerywa.<br>Komputer: przeciągaj myszą, żeby się rozglądać, WASD to ruch, spacja start, Esc przerywa.</p>
+    <p id="stan" role="status" data-en="Loading…">Wczytuję…</p>
+    <p class="uwaga" data-en="The real walls and furniture stay where they are, even when they vanish in the headset. Stand or sit, and do not walk during the animation.">Prawdziwe ściany i meble zostają na miejscu, nawet gdy w goglach znikną. Stój albo siedź i nie chodź podczas animacji.</p>
+    <p class="male" data-en="Quest: you need a room scan (Settings → Physical space) and permission for spatial data. B or Y stops.&lt;br&gt;Computer: drag with the mouse to look around, WASD to move, Space to start, Esc to stop.">Quest: potrzebny jest skan pokoju (Ustawienia → Przestrzeń fizyczna) i zgoda na dane przestrzeni. B lub Y przerywa.<br>Komputer: przeciągaj myszą, żeby się rozglądać, WASD to ruch, spacja start, Esc przerywa.</p>
   </main>
-  <button id="stop">Przerwij</button>
+  <button id="stop" data-en="Stop">Przerwij</button>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

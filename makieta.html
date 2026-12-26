@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Makieta Prenzlau</title><link rel="icon" href="data:,">
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Prenzlau model">Makieta Prenzlau</title>
+<link rel="icon" href="data:,">
 <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="module" src="./src/jezyk.js"></script>
 <style>
 html, body { margin: 0; height: 100%; background: #0d0f13; color: #eef1f6; font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
 #app canvas { display: block; touch-action: none; }
@@ -18,12 +20,12 @@ input[type=range] { flex: 1; min-width: 0; height: 32px; margin: 0; appearance: 
 .g { position: fixed; bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dol, 220px) + 16px); width: 128px; height: 128px; border-radius: 50%; background: rgba(16, 20, 28, .38); border: 2px solid rgba(255, 255, 255, .35); box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; } #gl { left: 14px; } #gp { right: 14px; } .g i { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 244, 214, .85); pointer-events: none; } .g span { position: absolute; left: 0; right: 0; top: -21px; text-align: center; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px #000; pointer-events: none; } @media (hover: hover) and (pointer: fine) { .g { display: none; } }
 body.xr #gal, body.xr #gora, body.xr #dol { display: none !important; } @media (max-width: 560px) { h1 { flex-basis: 100%; } button, a.p { font-size: 14px; padding: 0 12px; } }
 </style></head><body><div id="app"></div>
-<div id="gora"><h1>Prenzlau 1 : 1000</h1><button id="ar" hidden>W moim pokoju</button><button id="vr" hidden>Samo VR</button><button id="lot" hidden>Polataj śmigłowcem</button><a class="p" href="./index.html">Dinozaury</a><a class="p" href="./rakieta.html">Rakieta</a></div>
-<div id="stan" role="status">Wczytuję makietę…</div>
-<div id="dol"><div id="opis" aria-live="polite"><strong id="on"></strong><p id="ot"></p><div class="w"><button id="leć">Podejdź bliżej</button><button id="zamknij">Zamknij</button></div></div>
-<div class="w" id="lotp"><button id="widok">Leć za helikopterem</button><button id="auto" aria-pressed="false">Leć za mnie</button><button id="koniec">Zakończ lot</button><span id="lic"></span><p id="pod"></p></div>
-<div class="w"><input id="godz" type="range" min="5" max="24" step="0.05" aria-label="Godzina"><span id="ile"></span></div>
-<div class="w makt"><button id="doba" aria-pressed="false">Cała doba</button><button id="nazwy" aria-pressed="true">Nazwy</button><button id="calosc">Cała makieta</button></div>
-<p class="zr">Mapa: © autorzy OpenStreetMap, Overture Maps, Esri, Microsoft · Budynki, teren, drzewa i kolory: © GeoBasis-DE/LGB, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, dane przetworzone</p></div>
-<div id="gal"><div class="g" id="gl"><i></i><span>wysokość · obrót</span></div><div class="g" id="gp"><i></i><span>kierunek lotu</span></div></div>
+<div id="gora"><h1>Prenzlau 1 : 1000</h1><button id="ar" hidden data-en="In my room">W moim pokoju</button><button id="vr" hidden data-en="VR only">Samo VR</button><button id="lot" hidden data-en="Fly the helicopter">Polataj śmigłowcem</button><a class="p" href="./index.html" data-en="Dinosaurs">Dinozaury</a><a class="p" href="./rakieta.html" data-en="Rocket">Rakieta</a><button data-jezyk>English</button></div>
+<div id="stan" role="status" data-en="Loading the model…">Wczytuję makietę…</div>
+<div id="dol"><div id="opis" aria-live="polite"><strong id="on"></strong><p id="ot"></p><div class="w"><button id="leć" data-en="Go closer">Podejdź bliżej</button><button id="zamknij" data-en="Close">Zamknij</button></div></div>
+<div class="w" id="lotp"><button id="widok" data-en="Follow the helicopter">Leć za helikopterem</button><button id="auto" aria-pressed="false" data-en="Autopilot">Leć za mnie</button><button id="koniec" data-en="End flight">Zakończ lot</button><span id="lic"></span><p id="pod"></p></div>
+<div class="w"><input id="godz" type="range" min="5" max="24" step="0.05" aria-label="Godzina" data-en-aria-label="Time of day"><span id="ile"></span></div>
+<div class="w makt"><button id="doba" aria-pressed="false" data-en="Full day">Cała doba</button><button id="nazwy" aria-pressed="true" data-en="Names">Nazwy</button><button id="calosc" data-en="Whole model">Cała makieta</button></div>
+<p class="zr" data-en="Map: © OpenStreetMap contributors, Overture Maps, Esri, Microsoft · Buildings, terrain, trees and colours: © GeoBasis-DE/LGB, &lt;a href=&quot;https://www.govdata.de/dl-de/by-2-0&quot;&gt;dl-de/by-2-0&lt;/a&gt;, processed data">Mapa: © autorzy OpenStreetMap, Overture Maps, Esri, Microsoft · Budynki, teren, drzewa i kolory: © GeoBasis-DE/LGB, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, dane przetworzone</p></div>
+<div id="gal"><div class="g" id="gl"><i></i><span data-en="height · turn">wysokość · obrót</span></div><div class="g" id="gp"><i></i><span data-en="flight direction">kierunek lotu</span></div></div>
 <script type="module" src="./src/makieta/main.js"></script></body></html>

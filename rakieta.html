@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rakieta z salonu</title>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Living-room rocket" data-en="Living-room rocket">Rakieta z salonu</title>
 <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="module" src="./src/jezyk.js"></script>
 <style>
 html, body { margin: 0; height: 100%; background: #05070c; color: #e8eef8; font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
 #app canvas { display: block; touch-action: none; }
@@ -13,11 +14,11 @@ button:hover:not(:disabled), a.p:hover { filter: brightness(1.2); } button:focus
 #pasek { position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; touch-action: none; user-select: none; }
 body.gra #menu, body.xr #menu, body.xr #pasek { display: none; } body.gra:not(.xr) #pasek { display: block; }
 </style></head><body><div id="app"></div>
-<div id="menu"><h1>Rakieta z salonu</h1><p>Odliczanie na telewizorze, start z plaży w Kołobrzegu, orbita, Księżyc i podróż aż po granicę widzialnego Wszechświata.</p>
-<div id="stan" role="status">Wczytuję…</div>
-<div class="rz"><button id="ar" disabled>Twój pokój na skanie</button><button id="start" disabled>Podgląd na ekranie</button><button id="vr" disabled>Samo VR</button><a class="p" href="./index.html">Dinozaury</a><a class="p" href="./makieta.html">Makieta Prenzlau</a></div>
+<div id="menu"><h1 data-en="Living-room rocket">Rakieta z salonu</h1><p data-en="A countdown on the TV, lift-off from the sea by Kołobrzeg, orbit, the Moon and a journey to the edge of the visible Universe.">Odliczanie na telewizorze, start z morza przy Kołobrzegu, orbita, Księżyc i podróż aż po granicę widzialnego Wszechświata.</p>
+<div id="stan" role="status" data-en="Loading…">Wczytuję…</div>
+<div class="rz"><button id="ar" disabled data-en="Your room on the scan">Twój pokój na skanie</button><button id="start" disabled data-en="Preview on screen">Podgląd na ekranie</button><button id="vr" disabled data-en="VR only">Samo VR</button><a class="p" href="./index.html" data-en="Dinosaurs">Dinozaury</a><a class="p" href="./makieta.html" data-en="Prenzlau model">Makieta Prenzlau</a><button data-jezyk>English</button></div>
 <p class="male" id="uwaga"></p>
-<p class="male">Oglądaj na siedząco. Gogle: A pauza, B lub Y pokazuje pasek, prawa gałka przewija i zmienia tempo. Komputer: mysz rozgląda, spacja pauza, ◀ ▶ przewijanie, ▲ ▼ tempo, Esc menu.</p>
-<p class="male">Mapa: © autorzy OpenStreetMap, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · głos: Kokoro-82M</p></div>
-<canvas id="pasek" aria-label="Pasek czasu: spacja pauza, strzałki przewijanie i tempo"></canvas>
+<p class="male" data-en="Watch seated. Headset: A pause, B or Y shows the bar, right stick seeks and changes speed. Computer: mouse looks around, Space pause, ◀ ▶ seek, ▲ ▼ speed, Esc menu.">Oglądaj na siedząco. Gogle: A pauza, B lub Y pokazuje pasek, prawa gałka przewija i zmienia tempo. Komputer: mysz rozgląda, spacja pauza, ◀ ▶ przewijanie, ▲ ▼ tempo, Esc menu.</p>
+<p class="male" data-en="Map: © OpenStreetMap contributors, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · voice: Kokoro-82M">Mapa: © autorzy OpenStreetMap, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · głos: Kokoro-82M</p></div>
+<canvas id="pasek" aria-label="Pasek czasu: spacja pauza, strzałki przewijanie i tempo" data-en-aria-label="Time bar: Space pauses, arrows seek and change speed"></canvas>
 <script type="module" src="./src/rakieta/main.js"></script></body></html>

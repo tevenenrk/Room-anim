@@ -7,6 +7,7 @@ import { Nazwy } from './nazwy.js';
 import { Tablica } from './tablica.js';
 import { sesja, przejdz, poWczytaniu, tlo } from '../przejscia.js';
 import { Lot, Stery } from './lot.js';
+import { J } from '../jezyk.js';
 
 const $ = (i) => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), gl = (x) => { x = zak(x); return x * x * (3 - 2 * x); }, par = new URLSearchParams(location.search), test = par.has('test');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: test }); const PR = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(PR); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0, 0); $('app').append(renderer.domElement);
@@ -33,14 +34,14 @@ function wybierz(l) { G.wyb = l; $('opis').classList.toggle('jest', !!l); if (l)
 function akcja(a, w) {
   if (a === 'godz') { G.doba = false; godzina(w); } else if (a === 'doba') G.doba = !G.doba; else if (a === 'nazwy') G.nazwy = !G.nazwy; else if (a === 'skala') skaluj(w); else if (a === 'przodem') przodem(); else if (a === 'lot') { if (lot.jest) ladowanie(); else lec(); } else if (a === 'widok') { lot.ustawWidok(lot.wid === 'kabina' ? 'ogon' : 'kabina'); if (G.xr) srodek(); } else if (a === 'auto') lot.auto = !lot.auto; else if (a === 'srodek') srodek(); else if (a === 'przelacz') przelacz(); else if (a === 'dino' || a === 'rakieta') przejdz(a, G.ar); else if (a === 'wyjdz') renderer.xr.getSession()?.end(); odswiez();
 }
-function odswiez() { $('doba').setAttribute('aria-pressed', G.doba); $('nazwy').setAttribute('aria-pressed', G.nazwy); $('auto').setAttribute('aria-pressed', !!lot?.auto); $('widok').textContent = lot?.wid === 'ogon' ? 'Usiądź w kabinie' : 'Leć za helikopterem'; }
+function odswiez() { $('doba').setAttribute('aria-pressed', G.doba); $('nazwy').setAttribute('aria-pressed', G.nazwy); $('auto').setAttribute('aria-pressed', !!lot?.auto); $('widok').textContent = lot?.wid === 'ogon' ? J('Usiądź w kabinie', 'Sit in the cockpit') : J('Leć za helikopterem', 'Follow the helicopter'); }
 
 // --- lot śmigłowcem
 new ResizeObserver(() => document.documentElement.style.setProperty('--dol', $('dol').offsetHeight + 'px')).observe($('dol'));
 const stery = new Stery({ l: $('gl'), p: $('gp') });
 async function lec() {
-  if (lot.jest || lot.lad) return; lot.lad = true; $('lot').textContent = 'Wczytuję okolicę…'; try { lot.dzw.start(); await Promise.all([G.reszta, lot.wczytaj()]); } catch (e) { console.error(e); $('lot').textContent = 'Nie udało się. Spróbuj jeszcze raz'; lot.lad = false; return; } $('lot').textContent = 'Polataj śmigłowcem'; lot.lad = false;
-  ch = null; wybierz(null); lot.byly = { nazwy: G.nazwy, M: { ...M } }; G.nazwy = false; oprawa.visible = stol.g.visible = pokoj.visible = false; lot.pokoj = { p: V(), k: 0 }; lot.start(); stery.wl = true; document.body.classList.add('lot'); $('pod').textContent = matchMedia('(hover: hover) and (pointer: fine)').matches ? 'W/S przód i tył · A/D obrót · Q/E na boki · Spacja w górę · Shift w dół · C zmienia widok · mysz: rozglądanie' : 'Lewy krążek w górę: start. Prawy: lot do przodu i zakręty. Palec na obrazie: rozglądanie.'; $('pod').hidden = false; clearTimeout(lot.tp); lot.tp = setTimeout(() => { $('pod').hidden = true; }, 14000); if (G.xr) { srodek(); tabliceObok(); } okno(); odswiez();
+  if (lot.jest || lot.lad) return; lot.lad = true; $('lot').textContent = J('Wczytuję okolicę…', 'Loading the surroundings…'); try { lot.dzw.start(); await Promise.all([G.reszta, lot.wczytaj()]); } catch (e) { console.error(e); $('lot').textContent = J('Nie udało się. Spróbuj jeszcze raz', 'That failed. Try again'); lot.lad = false; return; } $('lot').textContent = J('Polataj śmigłowcem', 'Fly the helicopter'); lot.lad = false;
+  ch = null; wybierz(null); lot.byly = { nazwy: G.nazwy, M: { ...M } }; G.nazwy = false; oprawa.visible = stol.g.visible = pokoj.visible = false; lot.pokoj = { p: V(), k: 0 }; lot.start(); stery.wl = true; document.body.classList.add('lot'); $('pod').textContent = matchMedia('(hover: hover) and (pointer: fine)').matches ? J('W/S przód i tył · A/D obrót · Q/E na boki · Spacja w górę · Shift w dół · C zmienia widok · mysz: rozglądanie', 'W/S forward and back · A/D turn · Q/E sideways · Space up · Shift down · C changes the view · mouse: look around') : J('Lewy krążek w górę: start. Prawy: lot do przodu i zakręty. Palec na obrazie: rozglądanie.', 'Left pad up: take off. Right pad: fly forward and turn. Finger on the picture: look around.'); $('pod').hidden = false; clearTimeout(lot.tp); lot.tp = setTimeout(() => { $('pod').hidden = true; }, 14000); if (G.xr) { srodek(); tabliceObok(); } okno(); odswiez();
 }
 function ladowanie() { lot.stop(); stery.wl = false; document.body.classList.remove('lot'); oprawa.visible = true; pokoj.visible = !G.ar; G.nazwy = lot.byly.nazwy; kamera.near = 0.012; kamera.far = 30; Object.assign(M, lot.byly.M); korzen.quaternion.identity(); korzen.rotation.set(0, 0, 0); ustaw(); if (G.xr) przodem(); okno(); odswiez(); }
 function srodek() { lot.pokoj = { p: glowa.clone(), k: Math.atan2(-przod.x, -przod.z) }; if (lot.jest) tabliceObok(); }      // fotel tam, gdzie teraz jest głowa
@@ -97,7 +98,7 @@ async function wejdz(ar, gotowa) {
   if (!G.gotowe || G.xr) return;
   try { const [s, przel] = await sesja(ar, gotowa); G.xr = true; G.sesja = s; G.przel = przel; G.ar = ar = ar && przel; G.kl = 0; G.ustawic = true; pokoj.visible = !ar && !lot.jest; miasto.jakosc = 0.6; document.body.classList.add('xr'); nazwy.roz.value = 0.030; await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {});
     s.addEventListener('end', () => { G.xr = G.ar = false; ch = null; for (const o of rece) { o.chwyt = false; o.l.visible = false; } tablica.mesh.visible = false; if (lot.jest) ladowanie(); pokoj.visible = true; miasto.jakosc = 1; JAK.p = 0; Object.assign(M, M0); ustaw(); document.body.classList.remove('xr'); okno(); }); }
-  catch (e) { G.xr = false; $('stan').textContent = 'Nie udało się wejść: ' + (e.message || e.name); }
+  catch (e) { G.xr = false; $('stan').textContent = J('Nie udało się wejść: ', 'Could not enter: ') + (e.message || e.name); }
 }
 async function sprawdzXR() { const x = navigator.xr, ma = async (t) => { try { return !!(await x?.isSessionSupported(t)); } catch { return false; } }, [ar, vr] = await Promise.all([ma('immersive-ar'), ma('immersive-vr')]); $('ar').hidden = !ar; $('vr').hidden = !vr; }
 $('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false);
@@ -114,4 +115,4 @@ function klatka(ms) {
 function okno() { if (G.xr) return; const a = innerWidth / innerHeight; kamera.aspect = a; kamera.fov = lot?.jest ? (a < 0.8 ? 74 : 62) : a < 0.8 ? 46 : 38; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (nazwy) nazwy.roz.value = nazwyRoz(); } const nazwyRoz = () => 2 * Math.tan(kamera.fov * Math.PI / 360) * (innerWidth < 700 ? 25 : 28) / innerHeight;
 addEventListener('resize', okno); start0(); okno(); odswiez();
 if (test) window.MAK = { THREE, G, M, OK, CEL, U, renderer, scene, kamera, korzen, akcja, wybierz, godzina, klatka, ustaw, rece, lec, get lot() { return lot; }, stery, get miasto() { return miasto; }, get cien() { return cienie[0]; }, cienie, O, get nazwy() { return nazwy; }, get tablica() { return tablica; }, set wstep(v) { wstep = v; ruszone = true; } };
-start().then(() => { nazwy.roz.value = nazwyRoz(); window.gotowe = true; poWczytaniu(wejdz); }).catch((e) => { console.error(e); $('stan').textContent = 'Nie udało się wczytać makiety. Odśwież stronę.'; });
+start().then(() => { nazwy.roz.value = nazwyRoz(); window.gotowe = true; poWczytaniu(wejdz); }).catch((e) => { console.error(e); $('stan').textContent = J('Nie udało się wczytać makiety. Odśwież stronę.', 'Could not load the model. Reload the page.'); });

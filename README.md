@@ -2,6 +2,9 @@
 
 Animacja VR na gogle Quest (WebXR). Stoisz w swoim pokoju, a jego model leży dokładnie na prawdziwych ścianach.
 
+Wszystkie tryby są po polsku i po angielsku: przycisk *English* / *Polski* na stronie albo `?lang=en` w adresie. Wybór zostaje zapamiętany.
+All modes are available in English: use the *English* button or add `?lang=en` to the address.
+
 | Czas | Co się dzieje |
 |---|---|
 | 0–5 s | nic |

@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 import { ktory } from './arkusze.js';
+import { J } from '../jezyk.js';
 
 // Tabliczki nad zabytkami i nazwy ulic na jezdni. Opisy: tylko to, co podają strony miasta, Uckermarku i Wikipedia (lista źródeł w README).
 export const MIEJSCA = [
-  ['St. Marienkirche', 'Kościół Mariacki, ceglany gotyk. Nawa ma 56 m długości i 43 m do kalenicy, wieże 64 i 68 m. Spalony w 1945 roku i odbudowany.', 3],
-  ['Mitteltorturm', 'Wieża Bramy Środkowej z XV wieku, 30 m: kwadratowy dół, kryty ganek i okrągła góra. Przejazd obok dobudowano w 1928 roku.', 3],
-  ['Dominikanerkloster Prenzlau', 'Klasztor dominikanów, dziś muzeum. Kościół św. Mikołaja budowano od 1275 do 1343 roku, od początku bez wieży.', 3],
-  ['Steintorturm', 'Wieża Bramy Kamiennej, wzmiankowana w 1306 roku. Około 100 stopni prowadzi na taras widokowy.', 2],
-  ['Stettiner Torturm', 'Wieża Bramy Szczecińskiej (Blindower), 32 m: kwadratowy dół, okrągła góra, blanki i murowany hełm.', 2],
-  ['Hexenturm', 'Wieża Czarownic, wstawiona w mur miejski w 1494 roku. Z hełmem ma około 30 m.', 2],
-  ['Pulverturm', 'Okrągła Baszta Prochowa z XV wieku.', 1], ['Seilerturm', 'Baszta Powroźników. W XIX wieku mieścił się tu warsztat powroźnika.', 1],
-  ['Alte Nikolaikirche', 'Najstarszy kościół parafialny miasta, z polnego kamienia, z pierwszej połowy XIII wieku. Została część zachodnia, druga wieża runęła w 1648 roku.', 2],
-  ['St. Jacobi', 'Kościół św. Jakuba. Spłonął w 1945 roku, odbudowany bez dawnego hełmu wieży, która ma dziś około 32 m.', 2], ['Dreifaltigkeitskirche', 'Dawny kościół franciszkanów z około 1235–1250 roku, z granitowych ciosów z ceglanymi obramieniami okien.', 2], ['St. Sabinen', 'Kościół św. Sabiny na przedmieściu po zachodniej stronie.', 1],
-  ['Seepark', 'Park nad jeziorem, na południe od murów starego miasta.', 2, [240, 392]], ['Unteruckersee', 'Jezioro, z którego wypływa rzeka Ucker.', 3, [-190, 560]], ['LAGO N°45', 'Lounge & Bar na nabrzeżu, zaznaczony na Twojej mapie.', 1, [220, 632]], ["LUKE'S Erste Hilfe", 'Kursy pierwszej pomocy, punkt z Twojej mapy.', 1, [-62, 118]], ['Rathaus', 'Ratusz.', 1, [423, 283]], ['Uckerpromenade', 'Promenada wzdłuż jeziora.', 1, [94, 372]],
-  ['Kaufland', 'Supermarket zaznaczony na Twojej mapie.', 1, [840, -707]], ['Kreisvolkshochschule', 'Uniwersytet ludowy powiatu Uckermark, zaznaczony na Twojej mapie.', 1, [1250, -1028]],
+  ['St. Marienkirche', J('Kościół Mariacki, ceglany gotyk. Nawa ma 56 m długości i 43 m do kalenicy, wieże 64 i 68 m. Spalony w 1945 roku i odbudowany.', 'St Mary\'s Church, brick Gothic. The nave is 56 m long and 43 m to the ridge, the towers 64 and 68 m. Burnt in 1945 and rebuilt.'), 3],
+  ['Mitteltorturm', J('Wieża Bramy Środkowej z XV wieku, 30 m: kwadratowy dół, kryty ganek i okrągła góra. Przejazd obok dobudowano w 1928 roku.', '15th-century Middle Gate tower, 30 m: square base, covered walkway and round top. The passage beside it was added in 1928.'), 3],
+  ['Dominikanerkloster Prenzlau', J('Klasztor dominikanów, dziś muzeum. Kościół św. Mikołaja budowano od 1275 do 1343 roku, od początku bez wieży.', 'Dominican friary, now a museum. St Nicholas\' Church was built from 1275 to 1343, without a tower from the start.'), 3],
+  ['Steintorturm', J('Wieża Bramy Kamiennej, wzmiankowana w 1306 roku. Około 100 stopni prowadzi na taras widokowy.', 'Stone Gate tower, mentioned in 1306. About 100 steps lead to the viewing platform.'), 2],
+  ['Stettiner Torturm', J('Wieża Bramy Szczecińskiej (Blindower), 32 m: kwadratowy dół, okrągła góra, blanki i murowany hełm.', 'Szczecin (Blindow) Gate tower, 32 m: square base, round top, battlements and a masonry spire.'), 2],
+  ['Hexenturm', J('Wieża Czarownic, wstawiona w mur miejski w 1494 roku. Z hełmem ma około 30 m.', 'Witches\' Tower, set into the town wall in 1494. About 30 m tall with its spire.'), 2],
+  ['Pulverturm', J('Okrągła Baszta Prochowa z XV wieku.', 'Round Powder Tower from the 15th century.'), 1], ['Seilerturm', J('Baszta Powroźników. W XIX wieku mieścił się tu warsztat powroźnika.', 'Ropemakers\' Tower. It housed a ropemaker\'s workshop in the 19th century.'), 1],
+  ['Alte Nikolaikirche', J('Najstarszy kościół parafialny miasta, z polnego kamienia, z pierwszej połowy XIII wieku. Została część zachodnia, druga wieża runęła w 1648 roku.', 'The town\'s oldest parish church, of fieldstone, from the first half of the 13th century. The west end remains; the second tower collapsed in 1648.'), 2],
+  ['St. Jacobi', J('Kościół św. Jakuba. Spłonął w 1945 roku, odbudowany bez dawnego hełmu wieży, która ma dziś około 32 m.', 'St James\'s Church. Burnt in 1945 and rebuilt without the old spire; the tower is now about 32 m tall.'), 2], ['Dreifaltigkeitskirche', J('Dawny kościół franciszkanów z około 1235–1250 roku, z granitowych ciosów z ceglanymi obramieniami okien.', 'Former Franciscan church from about 1235–1250, of granite ashlar with brick window surrounds.'), 2], ['St. Sabinen', J('Kościół św. Sabiny na przedmieściu po zachodniej stronie.', 'St Sabina\'s Church in the western suburb.'), 1],
+  ['Seepark', J('Park nad jeziorem, na południe od murów starego miasta.', 'Lakeside park south of the old town walls.'), 2, [240, 392]], ['Unteruckersee', J('Jezioro, z którego wypływa rzeka Ucker.', 'The lake from which the river Ucker flows.'), 3, [-190, 560]], ['LAGO N°45', J('Lounge & Bar na nabrzeżu, zaznaczony na Twojej mapie.', 'Lounge & Bar on the waterfront, marked on your map.'), 1, [220, 632]], ["LUKE'S Erste Hilfe", J('Kursy pierwszej pomocy, punkt z Twojej mapy.', 'First-aid courses, a point from your map.'), 1, [-62, 118]], ['Rathaus', J('Ratusz.', 'Town hall.'), 1, [423, 283]], ['Uckerpromenade', J('Promenada wzdłuż jeziora.', 'Promenade along the lake.'), 1, [94, 372]],
+  ['Kaufland', J('Supermarket zaznaczony na Twojej mapie.', 'Supermarket marked on your map.'), 1, [840, -707]], ['Kreisvolkshochschule', J('Uniwersytet ludowy powiatu Uckermark, zaznaczony na Twojej mapie.', 'Adult education centre of the Uckermark district, marked on your map.'), 1, [1250, -1028]],
 ];
 export class Nazwy {
   constructor(plan, wys) {

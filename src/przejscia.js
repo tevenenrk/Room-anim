@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { J } from './jezyk.js';
 // Przejścia w goglach: „mój pokój” ↔ „samo VR” bez wychodzenia oraz między trybami strony.
 // Sesja AR potrafi jedno i drugie (VR to po prostu pełne tło), sesja VR nie pokaże prawdziwego pokoju. Dlatego gdy się da, zawsze bierzemy AR.
 const KLUCZ = 'room-anim-wejdz', STRONY = { dino: './index.html', rakieta: './rakieta.html', makieta: './makieta.html' };
@@ -18,7 +19,7 @@ export async function poWczytaniu(wejdz) {
   await wsparcie; let c = null; try { c = JSON.parse(sessionStorage.getItem(KLUCZ)); sessionStorage.removeItem(KLUCZ); } catch { /* prywatne okno */ } if (c && Date.now() - c.o > 180000) c = null;
   const dana = async () => { const s = await window.xrDana; window.xrDana = null; if (!s || s.po) return false; await wejdz(!!c?.mojPokoj, s); return true; }; addEventListener('xr-dana', dana); if (await dana() || !c) return;
   // gdy sesja nie przeszła sama, wystarczy jedno dotknięcie gdziekolwiek
-  const b = document.createElement('button'); b.id = 'xr-dalej'; b.textContent = c.mojPokoj ? 'Naciśnij, żeby wrócić do swojego pokoju' : 'Naciśnij, żeby wrócić do VR'; b.style.cssText = 'position:fixed;inset:0;z-index:99;width:100%;height:100%;max-width:none;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.9);color:#fff;font:700 34px system-ui,sans-serif;cursor:pointer';
+  const b = document.createElement('button'); b.id = 'xr-dalej'; b.textContent = c.mojPokoj ? J('Naciśnij, żeby wrócić do swojego pokoju', 'Press to go back to your room') : J('Naciśnij, żeby wrócić do VR', 'Press to go back to VR'); b.style.cssText = 'position:fixed;inset:0;z-index:99;width:100%;height:100%;max-width:none;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.9);color:#fff;font:700 34px system-ui,sans-serif;cursor:pointer';
   b.onclick = () => { b.remove(); wejdz(c.mojPokoj); }; document.body.append(b);
 }
 // Pełne czarne tło dla „samego VR” w sesji AR: three.js zawsze czyści tam obraz do przezroczystości i przez szpary byłoby widać prawdziwy pokój.
