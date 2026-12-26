@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sesja, przejdz, poWczytaniu, tlo } from './przejscia.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { V, clamp } from './matma.js';
 import { Pokoj, SW } from './pokoj.js';
@@ -23,7 +24,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(); scene.fog = mgla(); const kamera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 400); scene.add(kamera);
 const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x7a7448, 2.3), sl = new THREE.DirectionalLight(0xfff0d0, 3.7); sl.target.position.set(3.2, 0.8, 0); sl.position.copy(sl.target.position).addScaledVector(SLONCE, 24); sl.castShadow = true; Object.assign(sl.shadow.camera, { left: -8.5, right: 8.5, top: 7.5, bottom: -7.5, near: 4, far: 44 }); sl.shadow.mapSize.set(1536, 1536); sl.shadow.bias = -0.0008; sl.shadow.normalBias = 0.022; const odb = new THREE.DirectionalLight(0xfff0dc, 0.95); odb.position.set(-12, 5, 4); scene.add(hemi, sl, sl.target, odb);     // odb: światło odbite od jasnych ścian, rozjaśnia pyski
 
-const G = { gotowe: false, scenariusz: null, xr: false, ar: false, faza: 'menu', reczne: false }; const dzw = new Dzwieki(kamera, scene), panel = new Panel(); scene.add(panel.mesh);
+const G = { gotowe: false, scenariusz: null, xr: false, ar: false, faza: 'menu', reczne: false }; const dzw = new Dzwieki(kamera, scene), panel = new Panel(); scene.add(panel.mesh); const czarne = tlo(scene);
 let pokoj, dzungla, sc, straz, ust;
 const glowa = V(1.2, 1.65, 0.55), widok = { yaw: 0, pitch: -0.02 };
 
@@ -46,10 +47,10 @@ function pokazPanel() { if (!G.xr) return; const f = V(0, 0, -1).applyQuaternion
 function menu() {
   const L = []; if (!ust.ar) L.push(['VR: usiądź albo stań w pustym miejscu.']); else if (ust.naSkan) { L.push(['Pokój nałożony na skan. Sprawdź, czy ściany się pokrywają.', '#a6e08a']); L.push([ust.pewne ? 'Meble i drzwi też pasują.' : 'Jeśli stoi tyłem do przodu, wybierz „Obróć o 180°”.', ust.pewne ? '#a6e08a' : '#ffcf8a']); } else { L.push([ust.t < 3 ? 'Szukam skanu tego pokoju…' : 'Nie widzę skanu tego pokoju – stoi swobodnie wokół Ciebie.', '#ffcf8a']); if (ust.t > 3) L.push(['Nie chodź: prawdziwe ściany są gdzie indziej.', '#ff9d7a']); }
   L.push([G.reczne ? 'Prawa gałka: przesuń · lewa gałka: obróć' : 'Zostań w miejscu. Prawdziwe meble nadal stoją!', '#f2c566']);
-  const P = [[{ t: '▶  START', act: 'start', duzy: 1, kol: '#7a3a14' }]]; if (ust.ar) { P.push([{ t: G.reczne ? 'Gotowe, zapisz' : 'Dopasuj ręcznie', act: 'reczne', kol: G.reczne ? '#8a6414' : 0 }, { t: 'Obróć o 180°', act: 'obroc' }]); P.push([{ t: 'Usuń poprawkę', act: 'zero' }, { t: 'Zeskanuj pokój', act: 'skan' }]); } P.push([{ t: 'Wyjdź', act: 'wyjdz', kol: '#3c2a26' }]); panel.rysuj({ linie: L, przyciski: P });
+  const P = [[{ t: '▶  START', act: 'start', duzy: 1, kol: '#7a3a14' }]]; if (ust.ar) { P.push([{ t: G.reczne ? 'Gotowe, zapisz' : 'Dopasuj ręcznie', act: 'reczne', kol: G.reczne ? '#8a6414' : 0 }, { t: 'Obróć o 180°', act: 'obroc' }]); P.push([{ t: 'Usuń poprawkę', act: 'zero' }, { t: 'Zeskanuj pokój', act: 'skan' }]); } P.push([...(G.przel ? [{ t: G.ar ? 'Przejdź do VR' : 'Mój pokój', act: 'przelacz', kol: '#24506a' }] : []), { t: 'Wyjdź', act: 'wyjdz', kol: '#3c2a26' }]); P.push([{ t: 'Rakieta', act: 'rakieta' }, { t: 'Makieta Prenzlau', act: 'makieta' }]); panel.rysuj({ linie: L, przyciski: P });
 }
 function akcja(a) {
-  if (a === 'start') start(); else if (a === 'reczne') { G.reczne = !G.reczne; if (!G.reczne) ust.zapisz(); } else if (a === 'obroc') { if (ust.naSkan || ust.wolna) { ust.obroc(); if (!ust.skan && ust.wolna) ust.popraw(0, 0, Math.PI, V(1.7, 0, 0.17)); } } else if (a === 'zero') ust.bezPoprawek(); else if (a === 'wyjdz') renderer.xr.getSession()?.end();
+  if (a === 'start') start(); else if (a === 'przelacz') przelacz(); else if (a === 'rakieta' || a === 'makieta') przejdz(a, G.ar); else if (a === 'reczne') { G.reczne = !G.reczne; if (!G.reczne) ust.zapisz(); } else if (a === 'obroc') { if (ust.naSkan || ust.wolna) { ust.obroc(); if (!ust.skan && ust.wolna) ust.popraw(0, 0, Math.PI, V(1.7, 0, 0.17)); } } else if (a === 'zero') ust.bezPoprawek(); else if (a === 'wyjdz') renderer.xr.getSession()?.end();
   else if (a === 'skan') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); }
 }
 
@@ -65,9 +66,11 @@ function rece(dt) {
     if (G.reczne && G.faza === 'menu') { const os = [2, 3].map((i) => { const v = gp.axes[i] || 0; return Math.abs(v) > 0.2 ? v : 0; }); if (o.zr.handedness === 'left') { if (os[0]) ust.popraw(0, 0, -os[0] * 0.15 * dt, glowa); } else if (os[0] || os[1]) { const f = V(0, 0, -1).applyQuaternion(kamera.quaternion).setY(0).normalize(), v = 0.22 * dt; ust.popraw((-f.z * os[0] - f.x * os[1]) * v, (f.x * os[0] - f.z * os[1]) * v, 0, glowa); } }
   } panel.hover = hov;
 }
-async function wejdz(tryb) {
+async function przelacz() { G.ar = !G.ar; G.reczne = false; panel.mesh.visible = false; await ust.start(G.sesja, G.ar); G.klatki = 0; }
+async function wejdz(ar, gotowa) {
+  if (!G.gotowe || G.xr) return;
   try {
-    dzw.start(); const ar = tryb === 'immersive-ar', s = await navigator.xr.requestSession(tryb, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', ...(ar ? ['plane-detection', 'mesh-detection'] : [])] }); G.xr = true; G.ar = ar; sc.zakoncz(); G.faza = 'menu'; await ust.start(s, ar); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {}); document.body.classList.add('xr'); G.klatki = 0;
+    dzw.start(); const [s, przel] = await sesja(ar, gotowa); G.xr = true; G.sesja = s; G.przel = przel; G.ar = ar = ar && przel; sc.zakoncz(); G.faza = 'menu'; await ust.start(s, ar); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {}); document.body.classList.add('xr'); G.klatki = 0;
     s.addEventListener('end', () => { G.xr = G.ar = false; ust.koniec(); G.reczne = false; panel.mesh.visible = false; for (const o of pady) o.promien.visible = false; document.body.classList.remove('xr', 'gra'); sc.zakoncz(); G.faza = 'menu'; $('start').textContent = 'Start'; SW.uKryj.value = 1; ustawOkno(); glowa.set(1.2, 1.65, 0.55); });
   } catch (e) { console.error(e); info('Nie udało się wejść w tryb gogli: ' + e.message); }
 }
@@ -80,7 +83,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => { mysz = [e.clientX, 
 widok.yaw = Math.atan2(-(3.42 - glowa.x), -(-0.385 - glowa.z));
 function biurko(dt) { const f = (kl.has('KeyW') || kl.has('ArrowUp') ? 1 : 0) - (kl.has('KeyS') || kl.has('ArrowDown') ? 1 : 0), b = (kl.has('KeyD') || kl.has('ArrowRight') ? 1 : 0) - (kl.has('KeyA') || kl.has('ArrowLeft') ? 1 : 0), s = Math.sin(widok.yaw), c = Math.cos(widok.yaw), v = 1.5 * dt; glowa.x = clamp(glowa.x + (-s * f + c * b) * v, 0.25, 3.0); glowa.z = clamp(glowa.z + (-c * f - s * b) * v, -2.4, 2.8); kamera.position.copy(glowa); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); }
 
-$('start').onclick = start; $('ar').onclick = () => wejdz('immersive-ar'); $('vr').onclick = () => wejdz('immersive-vr'); $('stop').onclick = przerwij;
+$('start').onclick = start; $('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false); $('stop').onclick = przerwij;
 // Płynność ponad wszystko: gdy gogle nie wyrabiają, po kolei rzadziej odświeżamy cienie i przerzedzamy najdalsze rośliny.
 const JAK = { p: 0, sr: 0, t: 0, n: 0 }, CIEN = [2, 3, 4, 5], ROSL = [1, 0.8, 0.6, 0.45]; let skalaObrazu = 0.95; try { skalaObrazu = +localStorage.getItem('room-anim-obraz') || 0.95; } catch { /* prywatne okno */ } renderer.xr.setFramebufferScaleFactor(skalaObrazu);
 function jakosc(ms) {
@@ -92,9 +95,9 @@ function klatka(czas, fr) {
   jakosc(czas - ost); const dt = Math.min(0.05, Math.max(0.001, (czas - ost) / 1000)); ost = czas; if (!G.gotowe) return; nr++;
   if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (panel.mesh.visible && ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (!G.reczne) pokazPanel(); } rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
   // w menu przez model widać prawdziwy pokój, żeby sprawdzić dopasowanie
-  const kr = G.ar && G.faza === 'menu' ? 0.6 : 1; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * 6); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
-  sc.krok(dt, glowa); straz.krok(G.ar && ust.naSkan && sc.wyrwa ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); renderer.toneMappingExposure = 1.02 * sc.eksp; if (!!sc.wyrwa !== G.pelne) { G.pelne = !!sc.wyrwa; renderer.setClearColor(0, G.pelne ? 1 : 0); }      // dżungla zakrywa cały obraz, więc tło jest pełne
+  const kr = !G.ar ? 1 : G.faza === 'menu' ? 0.28 : sc.wyrwa ? 1 : 0; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * (kr === 1 && G.faza === 'gra' ? 14 : 6)); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
+  sc.krok(dt, glowa); straz.krok(G.ar && ust.naSkan && sc.wyrwa ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); renderer.toneMappingExposure = 1.02 * sc.eksp; czarne.visible = G.xr && (!G.ar || !!sc.wyrwa); const pel = !!sc.wyrwa || (G.xr && !G.ar); if (pel !== G.pelne) { G.pelne = pel; renderer.setClearColor(0, G.pelne ? 1 : 0); }      // dżungla zakrywa cały obraz, więc tło jest pełne
   if (SW.uDzien.value > 0 && nr % CIEN[JAK.p] === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, kamera);
 }
 Object.assign(window, { GRA: { G, get sc() { return sc; }, get ust() { return ust; }, THREE, V, renderer, scene, kamera, glowa, widok, klatka, start, akcja, panel, SW, SK, get straz() { return straz; }, sl } });
-wczytaj().then(() => { if (!par.has('test')) renderer.setAnimationLoop(klatka); window.gotowe = 1; }).catch((e) => { console.error(e); info('Nie udało się wczytać: ' + e.message); });
+wczytaj().then(() => { if (!par.has('test')) renderer.setAnimationLoop(klatka); window.gotowe = 1; poWczytaniu(wejdz); }).catch((e) => { console.error(e); info('Nie udało się wczytać: ' + e.message); });

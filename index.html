@@ -19,7 +19,8 @@
     #stan { color: #ffcf8a; min-height: 1.5em; } .uwaga { color: #ffcf8a; } .male { font-size: 13.5px; color: #b9c3aa; }
     #stop { position: fixed; right: 20px; top: 20px; display: none; background: rgba(16, 24, 14, 0.8); } body.gra #karta { display: none; } body.gra:not(.xr) #stop { display: block; } body.xr #karta { display: none; }
   </style>
-  <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+  <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
   <div id="app"></div>

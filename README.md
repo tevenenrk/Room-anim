@@ -92,6 +92,12 @@ balkony, kominy, auta i latarnie są dobrane tak, żeby pasowały do miejsca. Za
   © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), dane przetworzone (LoD2, DGM, bDOM, DOP z data.geobasis-bb.de)
 - Opisy zabytków: prenzlau.eu, prenzlau-tourismus.de, uckermark-region.de, uckermark-kirchen.de, Wikipedia (Marienkirche, lista bram i wież w Brandenburgii)
 
+## Przejścia w goglach
+
+Na tabliczce każdego trybu są przyciski *Mój pokój* / *Przejdź do VR* i przejście do pozostałych trybów (`src/przejscia.js`). Gdy gogle potrafią pokazać pokój,
+obie wersje działają w jednej sesji. Przy zmianie strony przeglądarka może przenieść sesję sama, a jeśli tego nie zrobi, wystarczy jedno naciśnięcie.
+W *moim pokoju* model pokoju jest prawie przezroczysty aż do pierwszego uderzenia albo zapłonu rakiety.
+
 ## Bezpieczeństwo
 
 Model zasłania prawdziwy pokój. Meble i ściany **nadal stoją**, nawet gdy w goglach już ich nie ma.

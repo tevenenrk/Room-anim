@@ -4,12 +4,13 @@ import { Miasto, cienProsty, matCienDrobne } from './miasto.js';
 import { przekroj, rama, tabliczka, Stol, wnetrze } from './scena.js';
 import { Nazwy } from './nazwy.js';
 import { Tablica } from './tablica.js';
+import { sesja, przejdz, poWczytaniu, tlo } from '../przejscia.js';
 import { Lot, Stery } from './lot.js';
 
 const $ = (i) => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), gl = (x) => { x = zak(x); return x * x * (3 - 2 * x); }, par = new URLSearchParams(location.search), test = par.has('test');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: test }); const PR = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(PR); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setClearColor(0, 0); $('app').append(renderer.domElement);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(0.7);
-const scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(38, 1, 0.012, 30), korzen = new THREE.Group(), stol = new Stol(), pokoj = wnetrze(); scene.add(pokoj, stol.g, korzen); pokoj.traverse((o) => { o.renderOrder = 2; });
+const scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(38, 1, 0.012, 30), korzen = new THREE.Group(), stol = new Stol(), pokoj = wnetrze(); scene.add(pokoj, stol.g, korzen); pokoj.traverse((o) => { o.renderOrder = 2; }); const czarne = tlo(scene);
 // ustawienie makiety w pokoju: środek, obrót, skala (1 m miasta = s metrów pokoju)
 const M0 = { x: 0, y: 0.80, z: 0, k: 0, s: 0.001 }, M = { ...M0 }, G = { gotowe: false, xr: false, ar: false, h: par.has('h') ? +par.get('h') : 9.6, doba: false, nazwy: true, wyb: null, t: 0 };
 let miasto, cien, nazwy, tablica, lot, oprawa;
@@ -25,7 +26,7 @@ async function start() {
 function godzina(h) { G.h = h; G.eksp = pora(h); renderer.toneMappingExposure = G.eksp; const s = $('godz'); if (+s.value !== h) s.value = h; const g = Math.floor(h) % 24, m = Math.floor((h % 1) * 60); $('ile').textContent = `${String(g).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 function wybierz(l) { G.wyb = l; $('opis').classList.toggle('jest', !!l); if (l) { $('on').textContent = l.n; $('ot').textContent = l.opis; } }
 function akcja(a, w) {
-  if (a === 'godz') { G.doba = false; godzina(w); } else if (a === 'doba') G.doba = !G.doba; else if (a === 'nazwy') G.nazwy = !G.nazwy; else if (a === 'skala') skaluj(w); else if (a === 'przodem') przodem(); else if (a === 'lot') { if (lot.jest) ladowanie(); else lec(); } else if (a === 'widok') { lot.ustawWidok(lot.wid === 'kabina' ? 'ogon' : 'kabina'); if (G.xr) srodek(); } else if (a === 'auto') lot.auto = !lot.auto; else if (a === 'srodek') srodek(); else if (a === 'wyjdz') renderer.xr.getSession()?.end(); odswiez();
+  if (a === 'godz') { G.doba = false; godzina(w); } else if (a === 'doba') G.doba = !G.doba; else if (a === 'nazwy') G.nazwy = !G.nazwy; else if (a === 'skala') skaluj(w); else if (a === 'przodem') przodem(); else if (a === 'lot') { if (lot.jest) ladowanie(); else lec(); } else if (a === 'widok') { lot.ustawWidok(lot.wid === 'kabina' ? 'ogon' : 'kabina'); if (G.xr) srodek(); } else if (a === 'auto') lot.auto = !lot.auto; else if (a === 'srodek') srodek(); else if (a === 'przelacz') przelacz(); else if (a === 'dino' || a === 'rakieta') przejdz(a, G.ar); else if (a === 'wyjdz') renderer.xr.getSession()?.end(); odswiez();
 }
 function odswiez() { $('doba').setAttribute('aria-pressed', G.doba); $('nazwy').setAttribute('aria-pressed', G.nazwy); $('auto').setAttribute('aria-pressed', !!lot?.auto); $('widok').textContent = lot?.wid === 'ogon' ? 'Usiądź w kabinie' : 'Leć za helikopterem'; }
 
@@ -76,7 +77,7 @@ function trzymaj() {      // jedna ręka przesuwa i obraca, dwie także powięks
 function przodem() { M.s = 0.001; M.y = M0.y; M.k = Math.atan2(-przod.x, -przod.z); const d = 0.79 + 0.42; M.x = glowa.x + Math.sin(M.k) * -d; M.z = glowa.z + Math.cos(M.k) * -d; ustaw(); tabliceObok(); }
 function skaluj(s) { if (s === 1000) { przodem(); return; } M.s = 1 / s; M.k = Math.atan2(-przod.x, -przod.z); const cel = V(glowa.x + przod.x * 1.1, s === 100 ? -0.1 : s === 250 ? 0.42 : 0.62, glowa.z + przod.z * 1.1), q = V(40, 14, s === 100 ? 120 : 20).multiplyScalar(M.s).applyEuler(E.set(0, M.k, 0)); M.x = cel.x - q.x; M.y = cel.y - q.y; M.z = cel.z - q.z; ustaw(); tabliceObok(); }
 function tabliceObok() { const k = Math.atan2(-przod.x, -przod.z) + 0.72, d = 0.62; tablica.mesh.position.set(glowa.x - Math.sin(k) * d, glowa.y - 0.30, glowa.z - Math.cos(k) * d); tablica.mesh.rotation.set(-0.42, k, 0, 'YXZ'); tablica.mesh.visible = true; }
-const glowaK = () => { const K = renderer.xr.getCamera(); glowa.setFromMatrixPosition(K.matrixWorld); przod.set(0, 0, -1).transformDirection(K.matrixWorld); przod.y = 0; if (przod.lengthSq() > 0.01) przod.normalize(); }, stanTablicy = () => tablica.rysuj({ h: G.h, doba: G.doba, nazwy: G.nazwy, skala: Math.round(1 / M.s), wyb: G.wyb, lot: lot.jest, wid: lot.wid, auto: lot.auto, hover: rece.map((o) => o.uv).filter(Boolean) });
+const glowaK = () => { const K = renderer.xr.getCamera(); glowa.setFromMatrixPosition(K.matrixWorld); przod.set(0, 0, -1).transformDirection(K.matrixWorld); przod.y = 0; if (przod.lengthSq() > 0.01) przod.normalize(); }, stanTablicy = () => tablica.rysuj({ h: G.h, doba: G.doba, nazwy: G.nazwy, skala: Math.round(1 / M.s), wyb: G.wyb, ar: G.ar, przel: G.przel, lot: lot.jest, wid: lot.wid, auto: lot.auto, hover: rece.map((o) => o.uv).filter(Boolean) });
 function wGoglach(dt) {
   renderer.xr.updateCamera(kamera); glowaK(); if (G.ustawic && ++G.kl > 12) { G.ustawic = false; przodem(); }
   trzymaj(); for (const o of rece) {
@@ -86,23 +87,25 @@ function wGoglach(dt) {
   }
   stanTablicy();
 }
-async function wejdz(tryb) {
-  try { const ar = tryb === 'immersive-ar', s = await navigator.xr.requestSession(tryb, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }); G.xr = true; G.ar = ar; G.kl = 0; G.ustawic = true; pokoj.visible = !ar && !lot.jest; miasto.drz.jakosc = 0.6; miasto.drz.ost.set(1e9, 0, 0); document.body.classList.add('xr'); nazwy.roz.value = 0.030; await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {});
+function przelacz() { G.ar = !G.ar; pokoj.visible = !G.ar && !lot.jest; }
+async function wejdz(ar, gotowa) {
+  if (!G.gotowe || G.xr) return;
+  try { const [s, przel] = await sesja(ar, gotowa); G.xr = true; G.sesja = s; G.przel = przel; G.ar = ar = ar && przel; G.kl = 0; G.ustawic = true; pokoj.visible = !ar && !lot.jest; miasto.drz.jakosc = 0.6; miasto.drz.ost.set(1e9, 0, 0); document.body.classList.add('xr'); nazwy.roz.value = 0.030; await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {});
     s.addEventListener('end', () => { G.xr = G.ar = false; ch = null; for (const o of rece) { o.chwyt = false; o.l.visible = false; } tablica.mesh.visible = false; if (lot.jest) ladowanie(); pokoj.visible = true; miasto.drz.jakosc = 1; JAK.p = 0; Object.assign(M, M0); ustaw(); document.body.classList.remove('xr'); okno(); }); }
   catch (e) { G.xr = false; $('stan').textContent = 'Nie udało się wejść: ' + (e.message || e.name); }
 }
 async function sprawdzXR() { const x = navigator.xr, ma = async (t) => { try { return !!(await x?.isSessionSupported(t)); } catch { return false; } }, [ar, vr] = await Promise.all([ma('immersive-ar'), ma('immersive-vr')]); $('ar').hidden = !ar; $('vr').hidden = !vr; }
-$('ar').onclick = () => wejdz('immersive-ar'); $('vr').onclick = () => wejdz('immersive-vr');
+$('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false);
 
 // gdy gogle nie wyrabiają: najpierw prostsze drzewa z daleka, potem mocniejsze rozmycie na brzegu pola widzenia
 const JAK = { sr: 14, t: 0, p: 0 }; function jakosc(ms) { if (!G.xr || ms > 120) return; JAK.t += ms / 1000; JAK.sr += (ms - JAK.sr) * 0.03; const cel = 1000 / (renderer.xr.getSession()?.frameRate || 72); if (JAK.t < 2 || JAK.sr < cel * 1.12 || JAK.p > 2) return; JAK.t = 0; JAK.p++; miasto.drz.jakosc = [0.6, 0.35, 0.2, 0.1][JAK.p]; miasto.drz.ost.set(1e9, 0, 0); if (JAK.p === 2) renderer.xr.setFoveation(1); }
 let ost = 0; const okoM = V(), kierM = V();
 function klatka(ms) {
   const d = ms - ost, dt = Math.min(0.05, Math.max(0, d / 1000)); ost = ms; G.t += dt; U.uCzas.value = G.t; jakosc(d); if (G.doba) godzina(G.h + dt * 0.42 > 24 ? 5 : G.h + dt * 0.42);
-  if (lot.jest) { if (!G.xr || renderer.xr.isPresenting) wLocie(dt); } else if (G.xr && renderer.xr.isPresenting) wGoglach(dt); else kameraEkran(dt); kamera.updateMatrixWorld(); okoM.setFromMatrixPosition(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).applyMatrix4(U.uInv.value); kierM.set(0, 0, -1).transformDirection(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).transformDirection(U.uInv.value); miasto.drz.rozdziel(okoM, Math.max(1 / M.s, 700), kierM, G.xr ? 1.20 : Math.atan(Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect))); if (lot.jest) lot.drzewa(okoM, kierM, G.xr ? 1.20 : Math.atan(Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect))); miasto.krok(dt, G.t); nazwy.g.visible = G.nazwy && (G.xr || lot.jest || wstep > 3.6); if (nazwy.g.visible) nazwy.krok(dt, G.xr ? renderer.xr.getCamera() : kamera, korzen, G.wyb);
+  czarne.visible = G.xr && (!G.ar || lot.jest); if (lot.jest) { if (!G.xr || renderer.xr.isPresenting) wLocie(dt); } else if (G.xr && renderer.xr.isPresenting) wGoglach(dt); else kameraEkran(dt); kamera.updateMatrixWorld(); okoM.setFromMatrixPosition(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).applyMatrix4(U.uInv.value); kierM.set(0, 0, -1).transformDirection(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).transformDirection(U.uInv.value); miasto.drz.rozdziel(okoM, Math.max(1 / M.s, 700), kierM, G.xr ? 1.20 : Math.atan(Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect))); if (lot.jest) lot.drzewa(okoM, kierM, G.xr ? 1.20 : Math.atan(Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect))); miasto.krok(dt, G.t); nazwy.g.visible = G.nazwy && (G.xr || lot.jest || wstep > 3.6); if (nazwy.g.visible) nazwy.krok(dt, G.xr ? renderer.xr.getCamera() : kamera, korzen, G.wyb);
   G.cz = (G.cz || 0) + 1; if (!G.doba || G.cz % 3 === 0) cien.krok(); renderer.render(scene, kamera);
 }
 function okno() { if (G.xr) return; const a = innerWidth / innerHeight; kamera.aspect = a; kamera.fov = lot?.jest ? (a < 0.8 ? 74 : 62) : a < 0.8 ? 46 : 38; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (nazwy) nazwy.roz.value = nazwyRoz(); } const nazwyRoz = () => 2 * Math.tan(kamera.fov * Math.PI / 360) * (innerWidth < 700 ? 25 : 28) / innerHeight;
 addEventListener('resize', okno); start0(); okno(); odswiez();
 if (test) window.MAK = { THREE, G, M, OK, CEL, U, renderer, scene, kamera, korzen, akcja, wybierz, godzina, klatka, ustaw, rece, lec, get lot() { return lot; }, stery, get miasto() { return miasto; }, get cien() { return cien; }, get nazwy() { return nazwy; }, get tablica() { return tablica; }, set wstep(v) { wstep = v; ruszone = true; } };
-start().then(() => { nazwy.roz.value = nazwyRoz(); window.gotowe = true; }).catch((e) => { console.error(e); $('stan').textContent = 'Nie udało się wczytać makiety. Odśwież stronę.'; });
+start().then(() => { nazwy.roz.value = nazwyRoz(); window.gotowe = true; poWczytaniu(wejdz); }).catch((e) => { console.error(e); $('stan').textContent = 'Nie udało się wczytać makiety. Odśwież stronę.'; });

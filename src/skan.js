@@ -55,7 +55,7 @@ export class Ustawienie {
   async start(sesja, ar) {
     this.koniec(); this.sesja = sesja; this.ar = ar; try { this.baza = await sesja.requestReferenceSpace('local-floor'); } catch { this.baza = await sesja.requestReferenceSpace('local'); this.bezPodlogi = true; }
     // gracz przytrzymał przycisk Meta: gogle przesunęły układ, a pokój ma zostać na swoim miejscu
-    this.baza.addEventListener?.('reset', (e) => { if (e.transform) { const m = new THREE.Matrix4().fromArray(e.transform.matrix).invert(); for (const k of ['skan', 'wolna']) if (this[k]) this[k] = new THREE.Matrix4().multiplyMatrices(m, this[k]); this.zastosuj(); } this.pilne = this.naSkan; this.zegar = 0.2; });
+    const b0 = this.baza; b0.addEventListener?.('reset', (e) => { if (this.baza !== b0) return; if (e.transform) { const m = new THREE.Matrix4().fromArray(e.transform.matrix).invert(); for (const k of ['skan', 'wolna']) if (this[k]) this[k] = new THREE.Matrix4().multiplyMatrices(m, this[k]); this.zastosuj(); } this.pilne = this.naSkan; this.zegar = 0.2; });
   }
   // stojący gdzie indziej gracz trafia przed kanapę, twarzą do telewizora
   postaw(glowa, przod) { const [px, pz] = this.miejsce, cel = Math.atan2(3.42 - px, -0.385 - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
