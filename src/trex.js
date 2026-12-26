@@ -9,7 +9,7 @@ const SZ = ['szyja1', 'szyja2', 'szyja3', 'szyja4', 'glowa'];
 
 export class Trex extends Dino {
   constructor(gltf) {
-    super(gltf, { luski: 0.15, promienOka: 0.074, oko: { bialko: '#3a2412', srodek: '#ffcf4a', tecz: '#d98a16', brzeg: '#6a3208', zr: [7, 27], skora: '#33241a' } });
+    super(gltf, { luski: 0.15, promienOka: 0.062, oko: { bialko: '#3a2412', srodek: '#ffcf4a', tecz: '#d98a16', brzeg: '#6a3208', zr: [7, 27], skora: '#33241a' } });
     this.pos = V(); this.yaw = 0; this.v = 0; this.vb = 0; this.om = 0; this.przod = V(0, 0, 1); this.bok = V(1, 0, 0);
     this.ziemia = () => 0; this.patrz = null; this.droga = null; this.cel = null; this.akcja = null; this.kolejka = [];
     this.nogi = [1, -1].map((s) => new Noga({ s, l: s > 0 ? 'L' : 'P' })); this.czasPodp = 1; this.rozstaw = 0.5;

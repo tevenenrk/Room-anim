@@ -67,16 +67,18 @@ def skora(P, N, gl_):
         poz = dy + n1 * .42 + n2 * .22; K = lp(np.tile(A(.30, .155, .062), (len(P), 1)), A(.070, .040, .024), gl(.0, .80, poz)); K = lp(K, A(.40, .31, .195), gl(-.22, -.92, dy + n1 * .25) * .92); K = lp(K, A(.30, .15, .055), gl(.1, .5, n2) * gl(.5, -.1, poz) * .55)
         faz = s * 5.6 + n2 * 3.6 + n1 * 2.0 + np.sign(P[:, 0]) * .5 * n3 + (dy - .3) * 1.1; pr = np.sin(faz) + n1 * .9 + n3 * .35; pas = gl(.24, .66, pr) * gl(-.65, .1, dy + n1 * .5) * gl(4.1, 3.4, s) * (.72 + .5 * n2); K = lp(K, A(.020, .013, .011), pas * .92)
         obw = gl(.02, .28, pr) * (1 - gl(.30, .5, pr)) * gl(-.3, .3, dy) * gl(4.1, 3.4, s); K = lp(K, A(.42, .23, .085), obw * .55)                 # jaśniejsza obwódka pręg
-        glw = gl(-.15, .3, q[:, 2]) * (y > 3.3); K = lp(K, A(.115, .068, .040), glw * .72); K = lp(K, A(.036, .026, .021), glw * gl(-.1, .5, n1 + n3 * .4) * .55); K = lp(K, A(.26, .066, .028), glw * gl(.17, .33, q[:, 1] + n3 * .05) * gl(.2, .55, q[:, 2]) * gl(1.40, .95, q[:, 2]) * .66)      # czerwony grzebień nad nosem i oczami
+        glw = gl(-.15, .3, q[:, 2]) * (y > 3.3); K = lp(K, A(.115, .068, .040), glw * .72); K = lp(K, A(.036, .026, .021), glw * gl(-.1, .5, n1 + n3 * .4) * .55); K = lp(K, A(.26, .066, .028), glw * gl(.17, .33, q[:, 1] + n3 * .05) * gl(.2, .55, q[:, 2]) * gl(1.40, .95, q[:, 2]) * .46)      # czerwony grzebień nad nosem i oczami
         K = lp(K, A(.030, .020, .016), gl(.20, .08, oko + n3 * .03) * .92); K = lp(K, A(.27, .19, .11), glw * gl(-.05, -.16, q[:, 1] + n3 * .04) * gl(-.45, -.2, N[:, 1]) * .6)
         if gl_:       # blizny po walkach na pysku
             for (c, d, dl) in (((.21, .10, .98), (0, .75, .66), .17), ((.20, .02, .90), (0, .8, .6), .13), ((.22, .16, .80), (0, .9, .43), .10), ((-.21, .05, 1.05), (0, .5, -.86), .16)):
-                v = q - A(*c); d = A(*d); t = v @ d; od = np.linalg.norm(v[:, 1:] - np.outer(t, d)[:, 1:], axis=1); w = gl(.009, .003, od + np.abs(n4) * .004) * (np.abs(t) < dl) * (np.sign(P[:, 0]) == np.sign(c[0])); K = lp(K, A(.36, .22, .16), w * .7)
+                v = q - A(*c); d = A(*d); t = v @ d; od = np.linalg.norm(v[:, 1:] - np.outer(t, d)[:, 1:], axis=1); w = gl(.008, .001, od + np.abs(n4) * .006) * gl(-.25, .15, n3 + n4 * .5) * (np.abs(t) < dl) * (np.sign(P[:, 0]) == np.sign(c[0])); K = lp(K, A(.26, .165, .12), w * .55)
         K = lp(K, A(.030, .024, .020), gl(1.5, .25, y + n1 * .4) * .72); K = lp(K, A(.10, .072, .046), gl(.22, .02, y) * .55 * gl(-.3, .3, n3))      # ciemne nogi, przyschnięte błoto na palcach
         if not gl_: K = lp(K, A(.10, .072, .046), gl(.5, .1, y + n1 * .3) * .35)
     else:
         poz = dy + n1 * .38 + n2 * .22; K = lp(np.tile(A(.205, .175, .118), (len(P), 1)), A(.048, .072, .066), gl(-.12, .66, poz)); K = lp(K, A(.42, .355, .25), gl(-.2, -.92, dy + n1 * .25) * .92); K = lp(K, A(.25, .135, .06), gl(.05, .5, n2 + n3 * .2) * gl(.45, -.1, poz) * .42)
-        plL, plI = luski(P + sz[0].fbm(P, .6, 3)[:, None] * .16, .62, 5); pl = gl(.03, .30, plL + n3 * .10) * gl(-.45, .2, dy + n1 * .3); K = lp(K, A(.024, .036, .036), pl * (.66 + .3 * plI)); K = lp(K, A(.44, .345, .19), (1 - gl(.02, .2, plL + n3 * .08)) * gl(-.4, .1, dy) * gl(1.1, .7, dy) * .72)      # siatka jasnych linii między ciemnymi plamami
+        # miękkie, ciemniejsze siodła na grzbiecie i drobne cętki na bokach – bez ostrych granic
+        s1 = np.sin(s * 2.35 + n1 * 2.6 + n2 * 1.1); K = lp(K, A(.036, .052, .048), gl(.05, .85, s1 + n3 * .22) * gl(-.25, .55, dy + n1 * .5) * .62); K = lp(K, A(.33, .275, .175), gl(.1, .8, -s1 + n2 * .5) * gl(-.45, .05, dy) * gl(.75, .25, dy) * .42)
+        plL, plI = luski(P + sz[0].fbm(P, .5, 3)[:, None] * .10, .15 if not gl_ else .05, 5); K = lp(K, A(.40, .335, .22), gl(.52, .72, plL + n3 * .12) * gl(.55, .7, plI) * gl(-.35, .1, dy + n1 * .3) * .34)
         K = lp(K, A(.050, .046, .038), gl(1.7, .2, y + n1 * .5) * .62); K = lp(K, A(.15, .11, .072), gl(.75, .05, y + n1 * .5) * .55); K = lp(K, A(.034, .030, .026), gl(.13, .05, oko + n3 * .02) * .9); K = lp(K, A(.30, .20, .12), gl(.0, .4, q[:, 2]) * (y > 5) * gl(.02, -.14, q[:, 1]) * .5)
     K = K * np.exp(n3 * .30 + n4 * .22 + n1 * .16)[:, None]
     # drobna skóra: kamyczkowate łuski różnej wielkości, rzadkie duże guzki, ostre zmarszczki między fałdami
@@ -85,8 +87,8 @@ def skora(P, N, gl_):
     L1, i1 = kom(P, sk, 3); h = L1 * sk * .20; L2, i2 = kom(P + .37, sk * 3.3, 9); guz = gl(.66, .74, i2) * gl(.15, .8, L2) * gl(-.3, .4, dy + n1 * .6 if not gl_ else n1 + .2); h += guz * sk * .55
     K *= (.70 + .36 * L1 + (i1 - .5) * .26)[:, None]; K = lp(K, K * 1.6 + .008, guz * .55); szo = np.full(len(P), .60) + n3 * .09 - L1 * .07 - guz * .05
     zm1, zm2 = np.abs(sz[1].fbm(P * A(1, 1.6, 1) + 3, .115 if TREX else .16, 3)), np.abs(sz[2].fbm(P * A(1, 1.3, 1) + 8, .045, 2)); w1 = gl(.10, 0, zm1); w2 = gl(.11, 0, zm2) * gl(-.1, .35, n1 + .15); gr = .35 if gl_ else 1.0
-    h -= (w1 * .0052 + w2 * .0022) * gr * (1 if TREX else 1.5); K *= (1 - .42 * w1 * gr - .22 * w2 * gr)[:, None]; szo += .10 * w1 * gr
-    if b.fal is not None and not gl_: f0 = b.fal(P); K *= (1 - .45 * gl(-.001, -.011, f0))[:, None]; K = lp(K, K * 1.25, gl(.002, .007, f0) * .5)          # brud w bruzdach, przetarte grzbiety
+    h -= (w1 * .0052 + w2 * .0022) * gr * (1 if TREX else 1.05); K *= (1 - (.42 * w1 + .22 * w2) * gr * (1 if TREX else .62))[:, None]; szo += .10 * w1 * gr
+    if b.fal is not None and not gl_: f0 = b.fal(P); K *= (1 - (.45 if TREX else .30) * gl(-.001, -.011, f0))[:, None]; K = lp(K, K * 1.25, gl(.002, .007, f0) * .5)          # brud w bruzdach, przetarte grzbiety
     # paszcza
     pm = np.min([np.abs(o(P)) for o in minus_paszcza], 0); pa = gl(.02, .006, pm) * gl_; jz = np.min([o(P) for o in jez], 0); jm = gl(.02, .008, jz) * gl_; pa = np.maximum(pa, jm)
     KP = np.tile(A(.33, .075, .065), (len(P), 1)) * np.exp(n3 * .5 + n4 * .4)[:, None]; KP = lp(KP, A(.40, .125, .105), jm * .85); KP = lp(KP, A(.045, .010, .010), gl(.62 if TREX else .3, .2, q[:, 2])); KP = lp(KP, A(.12, .03, .035), gl(.1, .5, n1) * .5); K = lerp(K, KP, pa)

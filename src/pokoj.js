@@ -69,7 +69,8 @@ const PEKA = { Telewizor: 0.3, Kallax: 0.42, Stolik_kawowy: 0.36, Stol: 0.42, Ka
 const GEST = { Kanapa: 90, Choinka: 60, Pufa: 60, Wozek: 90, Dywan: 40 };
 
 export class Pokoj {
-  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null } = {}) { this.polysk = polysk;      // polysk: { materiał: 0–1 }, liczba ujemna = tylko podłoga
+  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null, gruz = null } = {}) { this.polysk = polysk; this.gruz = gruz;      // gruz: { mur, meble, dwor } – ile kawałków może zostać na ziemi
+          // polysk: { materiał: 0–1 }, liczba ujemna = tylko podłoga
      this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
 
@@ -187,17 +188,25 @@ export class Pokoj {
     this.reszta = Math.min(0.05, this.reszta + dt); let wydane = 0; while (this.reszta >= this.kr) { const t = performance.now(); this.swiat.step(); this.reszta -= this.kr; this.pobierz(); const ile = performance.now() - t; this.sr += (ile - this.sr) * (ile > this.sr ? 0.2 : 0.04); wydane += ile;
       if (wydane + ile > 6 && this.reszta >= this.kr) { this.reszta = this.kr * 0.99; break; } }      // ciężka chwila: gruz zwalnia o ułamek sekundy, obraz nie staje
     // gdy gogle nie nadążają z fizyką, liczymy ją rzadziej; ruch i tak jest wygładzany między krokami
-    const ch = this.sr > 4.5 ? 1 / 40 : this.sr < 2 ? 1 / 60 : this.kr; if (ch !== this.kr) this.swiat.timestep = this.kr = ch; this.zapiszPozy();
+    const ch = this.sr > 4.5 ? 1 / 40 : this.sr < 2 ? 1 / 60 : this.kr; if (ch !== this.kr) this.swiat.timestep = this.kr = ch; this.sprzataj(dt); this.zapiszPozy();
+  }
+  // porządek w pokoju: na podłodze leży najwyżej parę brył muru i trochę szczątków mebli. Co ponad to, rozsypuje się w pył –
+  // najpierw to, co leży najbliżej środka, więc zostaje rumosz pod ścianami, a pokój dalej widać.
+  sprzataj(dt) {
+    const G = this.gruz; if (!G) return; for (const k of this.ciala) if (k.sk !== undefined && !k.ukryte) { k.sk -= dt * 2.6; k.zm = true; if (k.sk <= 0) { k.sk = 0; k.ukryte = true; } }
+    if ((this.doSprz = (this.doSprz ?? 0) - dt) > 0) return; this.doSprz = 0.12; const L = [[], [], []], sx = (this.x0 + this.x1) / 2, sz = (this.z0 + this.z1) / 2;
+    for (const k of this.ciala) { if (!k.wolne || k.trzymany || k.ukryte || k.sk !== undefined || !(k.pole || k.rodzaj === 'kawalek')) continue; const u = k.a.distanceToSquared(k.b) < 1e-4 || k.spi > 0; k.spok = u ? (k.spok || 0) + 1 : 0; if (k.spok < 3 && !k.trafil) continue; const w = k.p.x < this.x1 + 0.15 && k.p.x > this.x0 - 0.1 && k.p.z > this.z0 - 0.1 && k.p.z < this.z1 + 0.1; L[!w ? 2 : k.pole ? 0 : 1].push([Math.hypot((k.p.x - sx) / 1.9, (k.p.z - sz) / 2.8) - k.r * 0.8, k]); }
+    [G.mur, G.meble, G.dwor].forEach((ile, i) => { const l = L[i]; if (l.length > ile) for (const [, k] of l.sort((a, b) => a[0] - b[0]).slice(0, Math.min(5, l.length - ile))) { k.sk = 1; for (const c of k.kol) c.setEnabled(false); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, false); this.naKruszenie?.(k); } });
   }
   // położenia po kroku fizyki: a – poprzednie, b – bieżące
   pobierz() { for (const k of this.ciala) { if (!k.wolne || k.trzymany || k.ukryte) continue; const s = k.rb.isSleeping(); if (s && k.spi > 1) continue; k.spi = s ? (k.spi || 0) + 1 : 0; const p = k.rb.translation(), q = k.rb.rotation(); if (!k.trafil && p.y < 0.35 && k.b.y > p.y - 0.02 && k.rb.linvel().y > -1) { k.trafil = true; this.naUpadek?.(k); } k.a.copy(k.b); k.qa.copy(k.qb); k.b.set(p.x, p.y, p.z); k.qb.set(q.x, q.y, q.z, q.w); k.zm = true; } }
   odKtorej(k) { k.a ||= V(); k.b ||= V(); k.qa ||= Q(); k.qb ||= Q(); k.a.copy(k.p); k.b.copy(k.p); k.qa.copy(k.q); k.qb.copy(k.q); k.spi = 0; k.zm = true; }
   zapiszPozy(wsz) {
-    let zm = false; const P = this.poz, u = clamp(this.reszta / this.kr); for (const k of this.ciala) { if (!wsz) { if (!k.wolne || (!k.trzymany && !k.zm)) continue; if (!k.trzymany) { k.p.lerpVectors(k.a, k.b, u); k.q.slerpQuaternions(k.qa, k.qb, u); if (k.spi > 1) k.zm = false; } } const i = k.id * 8; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 3] = k.ukryte ? 0 : k.sas && !k.wolne && !k.odsl ? 2 : 1;     // 2: przełom schowany, dopóki sąsiad stoi
+    let zm = false; const P = this.poz, u = clamp(this.reszta / this.kr); for (const k of this.ciala) { if (!wsz) { if (!k.wolne || (!k.trzymany && !k.zm)) continue; if (!k.trzymany) { k.p.lerpVectors(k.a, k.b, u); k.q.slerpQuaternions(k.qa, k.qb, u); if (k.spi > 1) k.zm = false; } } const i = k.id * 8; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 3] = k.ukryte ? 0 : k.sas && !k.wolne && !k.odsl ? 2 : k.sk ?? 1;     // 2: przełom schowany, dopóki sąsiad stoi
       P[i + 4] = k.q.x; P[i + 5] = k.q.y; P[i + 6] = k.q.z; P[i + 7] = k.q.w; zm = true; } if (zm) this.tex.needsUpdate = true;
   }
   // dziury wpuszczające światło: środek ciężkości rozbitych pól na ścianie E, suficie i pozostałych ścianach
   swiatlo() { this.dziuryA ||= [0, 0, 0, 0]; let nS = 0, wS = 0; for (const k of this.murK) if (k.rodzaj === 'sufit') { nS++; if (k.wolne) wS++; } this.dziuraDachu = Math.min(1, (wS / Math.max(1, nS)) * 1.25); const G = [[], [], [], []]; for (const k of this.murK) if (k.wolne) G[k.nazwa === 'Sciana_E' ? 0 : k.rodzaj === 'sufit' ? 1 : k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_W' ? 2 : 3].push(k); G.forEach((L, i) => { const v = SW.uDziury.value[i]; let a = 0, x = 0, y = 0, z = 0; for (const k of L) { a += k.pole; x += k.p0.x * k.pole; y += k.p0.y * k.pole; z += k.p0.z * k.pole; } this.dziuryA[i] = a; if (a > 0) v.set(x / a, y / a, z / a, a); else v.set(0, -50, 0, 0.001); }); }
   // cały pokój od nowa
-  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
+  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.sk = undefined; k.spok = 0; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
 }

@@ -10,7 +10,7 @@ const SZ = [...Array.from({ length: 10 }, (_, i) => 'szyja' + (i + 1)), 'glowa']
 
 export class Diplodok extends Dino {
   constructor(gltf) {
-    super(gltf, { luski: 0.24, promienOka: 0.045, oko: { bialko: '#1c120c', srodek: '#8a5a2a', tecz: '#5a3516', brzeg: '#2c180a', zr: [20, 15], skora: '#3a3c36' } });
+    super(gltf, { luski: 0.24, promienOka: 0.050, oko: { bialko: '#1c120c', srodek: '#8a5a2a', tecz: '#5a3516', brzeg: '#2c180a', zr: [20, 15], skora: '#3a3c36' } });
     this.pos = V(); this.yaw = 0; this.v = 0; this.vb = 0; this.om = 0; this.przod = V(0, 0, 1); this.bok = V(1, 0, 0); this.ziemia = () => 0; this.patrz = null; this.droga = this.cel = null; this.faza = 0; this.szyja = null;
     const K = this.K, mk = (pre, s, of) => { const l = s > 0 ? 'L' : 'P', q = (n) => K[pre + n + l].p0; return new Noga({ s, l, pre, przednia: pre === 'p', of, L1: q('udo').distanceTo(q('lydka')), L2: q('lydka').distanceTo(q('stopa')), dom: q('palce').clone().setY(0), kost: q('stopa').clone().sub(q('palce')), hS: q('palce').y }); };
     this.nogi = [mk('t', 1, 0), mk('p', 1, 0.25), mk('t', -1, 0.5), mk('p', -1, 0.75)]; for (const n of this.nogi) { n.dom.z -= SR; n.dom.x *= 0.86; }
@@ -65,7 +65,7 @@ export class Diplodok extends Dino {
     const g = this.glP.krok(dt, ce, f, 0.9), kd = this.glK.krok(dt, ki, f * 1.4, 0.9); C[0].copy(K.szyja1.P); const kon = this.swi(g, V()), dirP = V(0, 0.36, 1).normalize().applyQuaternion(K.barki.R), kier = V(kd.x * this.bok.x + kd.z * this.przod.x, kd.y, kd.x * this.bok.z + kd.z * this.przod.z).normalize(), dirK = kier.clone().lerp(_b.copy(kon).sub(C[0]).normalize(), 0.45).add(V(0, 0.12, 0)).normalize(), n1 = SZ.length - 1; this.luk(C, this.dl, this.zasieg, kon, dirP, dirK, 8, 0.5, true);
     const gK = K.glowa; _b.crossVectors(Y, kier).normalize(); obrotMiedzy(gK.R, Z0, B0, kier, _b); gK.P.copy(C[n1]); this.szyjaKosci(SZ, C, V(1, 0, 0).applyQuaternion(K.barki.R), gK.R, dt, 0.35);
     // żucie i ryk
-    const zu = this.zucie ? this.zucie * (0.35 + 0.35 * Math.sin(t * 7)) : 0, pk = S.pysk.krok(dt, Math.max(pysk, zu)); this.dziecko('zuchwa', 'glowa', obr(lerp(-0.215, 0.2, pk), this.zucie * Math.sin(t * 3.5) * 0.05, 0, _q2));
+    const zu = this.zucie ? this.zucie * (0.35 + 0.35 * Math.sin(t * 7)) : 0, pk = S.pysk.krok(dt, Math.max(pysk, zu)); this.dziecko('zuchwa', 'glowa', obr(lerp(-0.268, 0.2, pk), this.zucie * Math.sin(t * 3.5) * 0.05, 0, _q2));
     // ---------- ogon ----------
     const oy = S.ogY.krok(dt, this.ogonBok || 0); for (let i = 0; i < 16; i++) { const o = this.og[i], w = i / 15; o.y.krok(dt, -this.om * 0.2 * (0.5 + w) + oy * 0.1 + Math.sin(t * (0.55 + pr * 0.9) - i * 0.42) * (0.012 + 0.022 * w) * (0.7 + pr)); o.p.krok(dt, (i < 4 ? 0.02 : 0.008) + Math.sin(t * 0.8 - i * 0.35) * 0.006 * (1 + w)); this.dziecko('ogon' + (i + 1), i ? 'ogon' + i : 'miednica', obr(-o.p.x - (i ? 0 : px * 0.5), o.y.x, 0, _q2)); }
     for (const n of this.nogi) this.noga(n);

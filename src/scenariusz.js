@@ -16,6 +16,7 @@ export class Scenariusz {
     D.naKrok = (p, s) => this.kroczek(p, 1.0 * s, D); T.naKrok = (p, s) => this.kroczek(p, 0.75 * s, T);
     P.naPekniecie = (p, n) => { this.dzw.graj('mur', p, clamp(0.35 + n * 0.05), { tempo: n > 12 ? 0.85 : 1.1, ref: 4, przerwa: 0.16 }); if (n > 5) this.dzw.graj('osuwa', p, clamp(n * 0.04), { ref: 3, przerwa: 0.8 }); this.wibracja(clamp(0.3 + n * 0.05), 90 + n * 8); this.sprawdzRzeczy(); };
     P.naUpadek = (k) => { const m = clamp(k.r * 2.2); this.dzw.graj(k.mur || k.pole ? 'gruz' : 'drewno', k.p, 0.25 + 0.6 * m, { tempo: 1.35 - 0.5 * m, ref: 1.6, przerwa: 0.045 }); if (k.pole && Math.random() < 0.5) this.pyl.chmura(V(k.p.x, 0.1, k.p.z), 0.24, 1, V(0, 0.2, 0), 0.28); };
+    P.naKruszenie = (k) => { this.pyl.okruchy(k.p, k.pole ? 5 : 3, V(0, 0.5, 0), k.rodzaj === 'sufit' ? 2 : k.pole ? 1 : 3, 0.9, 0.011); if (Math.random() < 0.6) this.pyl.chmura(V(k.p.x, k.p.y + 0.05, k.p.z), 0.18 + k.r * 0.3, 1, V(0, 0.15, 0), 0.26); };
     P.naSpada = (k) => { this.dzw.graj('trzask', k.p, 0.6, { ref: 2, przerwa: 0.09 }); }; P.naLampa = () => { this.lampaPekla = true; this.dzw.graj('trzask', V(1.7, 2.3, 0.2), 0.8); const k = P.lampa; this.za(0.62, () => { if (!k || k.ukryte) return; k.ukryte = k.zm = true; for (const c of k.kol) c.setEnabled(false); this.pyl.okruchy(k.p, 45, V(0, 0.8, 0), 0, 1.9, 0.013); this.dzw.graj('szklo', k.p, 1, { ref: 3 }); }); };
     // części ciała, które wyłamują mur i spychają meble
     this.czT = [['glowa', 0, -0.02, 1.0, 0.30], ['glowa', 0, 0.05, 0.35, 0.40], ['szyja3', 0, 0, 0, 0.42], ['szyja1', 0, 0, 0, 0.55], ['klatka', 0, 0, 0, 0.80], ['lydkaL', 0, 0, 0, 0.36], ['lydkaP', 0, 0, 0, 0.36], ['stopaL', 0, 0, 0, 0.24], ['stopaP', 0, 0, 0, 0.24], ['palceL', 0, 0, 0.1, 0.28], ['palceP', 0, 0, 0.1, 0.28], ['ogon3', 0, 0, 0, 0.42], ['ogon5', 0, 0, 0, 0.32], ['ogon7', 0, 0, 0, 0.24], ['miednica', 0, 0, 0, 0.85]].map(([n, x, y, z, r]) => ({ n, o: V(x, y, z), r, p: V(0, -50, 0), v: V() }));
@@ -85,7 +86,7 @@ export class Scenariusz {
   *kes(cel, { szuk, ile = 1, r = 0.55, bok = 1, rzut = V(5, 4.5, 3), chwyt = 3, zDolu = 0, przechyl = 0.35 } = {}) {
     const T = this.trex, P = this.pokoj; T.gryz(cel, { chwyt: szuk ? chwyt : 0, zDolu, przechyl, rzutBok: bok, naKlap: () => { const p = T.pg(0, -0.1, 1.05); this.gloz('klap', 1, { ref: 4 }); if (szuk) { const L = P.zlap(p, r, ile, T.K.glowa, szuk); if (L.length) { this.dzw.graj('trzask', p, 1, { ref: 4 }); this.pyl.chmura(p, 0.35, 3, V(), 0.4); this.gloz('warkot', 0.8, { tempo: 1.3 }); } } P.uderz(p, 0.42, V(rnd(-1, 1), 1.0, rnd(-1, 1)), { rozrzut: 1.2 }); }, naRzut: () => { P.pusc(rzut.clone(), 0.45); this.gloz('fuk', 0.9); } }); yield this.wolny();
   }
-  *cios(a, b, { r = 0.95, kier, sila = 5, T = 1.9 } = {}) { const t = this.trex, P = this.pokoj; t.taran(a, b, { kier, T, naCios: () => { const n = t.pg(0, 0.05, 0.9), d = b.clone().sub(a).normalize().multiplyScalar(sila); P.uderz(n, r, d, { rozrzut: 1.4 }); this.dzw.graj('mur', n, 1, { ref: 5, tempo: 0.8 }); this.dudni(n, 1.4); this.pyl.chmura(n, 0.6, 5, d.multiplyScalar(0.5), 0.5); } }); this.gloz('fuk', 0.7); yield this.wolny(); }
+  *cios(a, b, { r = 0.95, kier, sila = 5, T = 1.9, wyrwij = false } = {}) { const t = this.trex, P = this.pokoj; t.taran(a, b, { kier, T, naCios: () => { const n = t.pg(0, 0.05, 0.9), d = b.clone().sub(a).normalize().multiplyScalar(sila); if (wyrwij) d.set(sila * 0.95, 2.2, d.z * 0.5); P.uderz(n, r, d, { rozrzut: 1.2 }); this.dzw.graj('mur', n, 1, { ref: 5, tempo: 0.8 }); this.dudni(n, 1.4); this.pyl.chmura(n, 0.6, 5, d.multiplyScalar(0.5), 0.5); } }); this.gloz('fuk', 0.7); yield this.wolny(); }
 
   // ================= SCENARIUSZ =================
   *akcja() {
@@ -114,7 +115,7 @@ export class Scenariusz {
     // kłapnięcie tuż przed graczem
     { const c = V(g.x, clamp(g.y - 0.35, 0.8, 1.5), g.z), d = V(4.6, 1.9, tvZ).sub(c).setY(0).normalize(); c.addScaledVector(d, 1.0); c.x = Math.max(c.x, 2.15); yield* this.kes(c, { przechyl: 0.25 }); } yield 0.4; yield* this.ryk(g, 2.6, 'rykKr');
     // ---------- 3. rozwala mur po obu stronach dziury ----------
-    yield* this.podejdz(7.7, 0.5); yield* this.cios(V(5.2, 3.0, -0.6), V(4.1, 1.95, 1.25), { r: 1.0, kier: V(-1, -0.12, 0.35).normalize() }); yield 0.3; yield* this.cios(V(5.1, 2.9, 0.4), V(4.0, 1.9, -1.75), { r: 1.0, kier: V(-1, -0.12, -0.3).normalize() }); yield 0.7;
+    yield* this.podejdz(7.7, 0.5); yield* this.cios(V(5.2, 3.0, -0.6), V(4.1, 1.95, 1.25), { r: 1.0, wyrwij: true, kier: V(-1, -0.12, 0.35).normalize() }); yield 0.3; yield* this.cios(V(5.1, 2.9, 0.4), V(4.0, 1.9, -1.75), { r: 1.0, wyrwij: true, kier: V(-1, -0.12, -0.3).normalize() }); yield 0.7;
     // ---------- 4. wyrywa kawał sufitu ----------
     yield* this.podejdz(7.1, -0.2); const suf = (k) => k.rodzaj === 'sufit' || k.nazwa === 'Lampa'; { const c = this.najblizszy(suf, V(2.3, P.H, -0.2)); if (c) yield* this.kes(c, { szuk: suf, ile: 5, r: 0.75, bok: 1, chwyt: 4 }); } yield 0.4; T.patrz = g; this.gloz('warkot', 0.8); yield 1.0;
     // ---------- 5. wchodzi do środka ----------
@@ -127,9 +128,10 @@ export class Scenariusz {
     // ---------- 6. południowa część: stół, drzwi, sufit ----------
     yield* this.podejdz(6.2, 1.3, V(1.6, 0, 1.9)); { const c = this.najblizszy(suf, V(1.7, P.H, 1.6)); if (c) yield* this.kes(c, { szuk: suf, ile: 5, r: 0.8, bok: -1, rzut: V(5, 5, 4) }); } yield* this.cios(V(4.3, 3.1, 1.6), V(2.9, 1.75, 2.2), { r: 1.15, kier: V(-0.35, -0.2, 1).normalize(), sila: 5.5 });
     { const c = this.dalekoOdGracza(V(2.5, 0, 1.6), 1.25); T.stan(5.6, 0.9, Math.atan2(-4.2, 0.4), 1); yield 0.8; T.tup(1, Math.max(c.x, 2.3), c.z, { naTup: (p) => this.zgniec(p) }); yield this.stoi(5); }
-    // ---------- 7. zrywa resztę dachu i zachodnią ścianę ----------
+    // ---------- 7. zrywa resztę dachu ----------
     yield* this.podejdz(5.6, -0.2); { const c = this.najblizszy(suf, V(1.2, P.H, 0.3)); if (c) yield* this.kes(c, { szuk: suf, ile: 6, r: 0.9, bok: 1, rzut: V(4, 6, 3) }); }
-    { const zs = g.z > 0 ? -1.3 : 1.5; yield* this.podejdz(5.1, zs * 0.4, V(0, 0, zs)); yield* this.cios(V(2.6, 3.4, zs * 0.8), V(1.35, 2.15, zs), { r: 1.1, kier: V(-1, -0.15, 0.1 * Math.sign(zs)).normalize(), sila: 5 }); }
+    // ściana za plecami gracza zostaje cała: to ona trzyma wrażenie, że wciąż jesteśmy w swoim pokoju
+    yield* this.podejdz(5.4, 0.3, g); this.gloz('warkot', 0.8); yield 0.9;
     this.reszta(); T.nisko = 0; yield 1.2;
     // ---------- finał: ryk nad graczem ----------
     yield* this.podejdz(6.2, clamp(g.z, -0.9, 1.1), g); { const h = T.K.glowa.P.clone(), d = V(T.pos.x - g.x, 0, T.pos.z - g.z).normalize(), a = V(g.x, g.y + 0.35, g.z).addScaledVector(d, 2.75), k1 = d.clone().negate().setY(-0.12).normalize(); T.glowaPo([{ t: 0, p: h, kier: k1 }, { t: 2.0, p: a, kier: k1, kuc: 0.2 }, { t: 3.4, p: a.clone().addScaledVector(d, -0.12), kier: k1, kuc: 0.22, roll: 0.16 }, { t: 4.6, p: a, kier: k1, kuc: 0.2, roll: -0.1, pysk: 0.25 }], { f: 1.2 }); this.za(2.2, () => this.gloz('oddech', 1, { ref: 3 })); this.za(3.4, () => this.gloz('warkot', 1, { ref: 4 })); yield this.wolny(); }
@@ -146,5 +148,5 @@ export class Scenariusz {
   zgniec(p) { const P = this.pokoj; P.uderz(p, 0.8, V(-0.6, 1.4, 0), { rozrzut: 1.5, promien: 2.4 }); this.dzw.graj('drewno', p, 1, { ref: 3, tempo: 0.8 }); this.pyl.chmura(V(p.x, 0.2, p.z), 0.5, 6, V(0, 0.4, 0), 0.4); }
   najblizszy(f, p) { let b = null, bd = 9; for (const k of this.pokoj.murK) if (!k.wolne && f(k)) { const d = k.p.distanceTo(p); if (d < bd) { bd = d; b = k; } } return b && this.dalekoOdGracza(b.p.clone(), 0.75); }
   // osłabione resztki muru sypią się jedna po drugiej, z dala od gracza
-  reszta() { const P = this.pokoj; for (const k of P.murK) if (!k.wolne && !k.spada && (k.rodzaj === 'sufit' || (k.p.y > 1.15 && Math.random() < 0.6))) { k.spada = true; const d = Math.hypot(k.p.x - this.glowa.x, k.p.z - this.glowa.z); P.opoznione.push([P.czas + rnd(0.3, 5) + (d < 1 ? 2 : 0), k]); } }
+  reszta() { const P = this.pokoj; for (const k of P.murK) if (!k.wolne && !k.spada && (k.rodzaj === 'sufit' || (k.nazwa !== 'Sciana_W' && k.p.y > 1.5 && Math.random() < 0.35))) { k.spada = true; const d = Math.hypot(k.p.x - this.glowa.x, k.p.z - this.glowa.z); P.opoznione.push([P.czas + rnd(0.3, 5) + (d < 1 ? 2 : 0), k]); } }
 }
