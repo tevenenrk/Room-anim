@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SLONCE } from './dzungla.js';
+import { szumTex } from './szum.js';
 
 // Cieniowanie dinozaurów: słońce z cieniem i lekkim przenikaniem światła przez skórę, światło otoczenia i odbicia
 // z prawdziwego widoku dżungli (jedna mała mapa sześcienna, zrobiona przy wczytywaniu), przyciemnione zagłębienia i mokre miejsca.
@@ -14,7 +16,7 @@ import * as THREE from 'three';
     ` + C.shadowmap_pars_fragment.slice(b); }
 
 // wspólne dla obu zwierząt: otoczenie i pokój (uDach: 1 = pokój cały, 0 = rozebrany)
-export const SK = { uOt: { value: null }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) }, uAmb: { value: 1.75 }, uOdb: { value: 1.2 }, uDach: { value: 1 }, uDet: { value: null } };
+export const SK = { uOt: { value: null }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) }, uAmb: { value: 1.75 }, uOdb: { value: 1.2 }, uDach: { value: 1 }, uDet: { value: null }, uSzum: { value: null }, uSl: { value: SLONCE } };
 
 // drobna skóra z bliska: kafelek z łuskami (R, G – nachylenie, B – wysokość)
 function detal() {
@@ -37,7 +39,7 @@ export function otoczenie(renderer, scene, widoczne, p) {
 }
 
 const GLOWICA = `
-  uniform samplerCube uOt; uniform vec3 uSH[9]; uniform float uAmb, uOdb, uDach; varying vec3 vSw;
+  uniform samplerCube uOt; uniform sampler2D uSzum; uniform vec3 uSl; uniform vec3 uSH[9]; uniform float uAmb, uOdb, uDach; varying vec3 vSw;
   #ifdef SKORA
   uniform sampler2D uDet; uniform float uDetSk;
   #endif
@@ -48,8 +50,10 @@ const SWIATLO = `
     #if NUM_DIR_LIGHTS > 0
       vec3 L = directionalLights[0].direction, Lc = directionalLights[0].color; float ci = 1.0, NL = dot(normal, L);
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        if (receiveShadow) { DirectionalLightShadow cs = directionalLightShadows[0]; ci = getShadow(directionalShadowMap[0], cs.shadowMapSize, cs.shadowIntensity, cs.shadowBias, cs.shadowRadius, vDirectionalShadowCoord[0]); }
+        if (receiveShadow && dot(gN, L) > -0.08) { DirectionalLightShadow cs = directionalLightShadows[0]; ci = getShadow(directionalShadowMap[0], cs.shadowMapSize, cs.shadowIntensity, cs.shadowBias, cs.shadowRadius, vDirectionalShadowCoord[0]); }
       #endif
+      // plamy słońca spod koron: ten sam wzór co na ziemi i roślinach, więc przesuwają się po idącym zwierzęciu
+      float odl = length(max(abs(vSw.xz - vec2(1.7, 0.17)) - vec2(1.8, 3.1), 0.0)); if (odl > 1.0) { vec2 cs = (vSw.xz - uSl.xz / uSl.y * vSw.y) * 0.052; float ko = smoothstep(0.40, 0.60, textureLod(uSzum, cs, 0.5).r * 0.7 + textureLod(uSzum, cs * 3.1, 1.0).b * 0.3); ci *= mix(1.0, 0.22 + 0.78 * mix(ko, 1.0, smoothstep(7.0, 15.0, vSw.y) * 0.8), smoothstep(1.0, 5.0, odl)); }
       ci *= smoothstep(-0.08, 0.12, dot(gN, L)); vec3 owi = vec3(0.26, 0.10, 0.05) * (1.0 + mok), cz = mix(vec3(pow(ci, 0.72), ci, ci * ci * 0.3 + ci * 0.7), vec3(ci), abs(2.0 * ci - 1.0));
       reflectedLight.directDiffuse = Lc * cz * saturate((NL + owi) / (1.0 + owi)) * BRDF_Lambert(material.diffuseColor);
       reflectedLight.directSpecular = Lc * ci * saturate(NL) * BRDF_GGX(L, Vk, normal, material) * mix(0.55, 1.0, ao);
@@ -66,13 +70,13 @@ const SWIATLO = `
   }`;
 // rodzaj: 'skora' (tekstury), 'twarde' (zęby i pazury, kolor w wierzchołkach), 'oko'
 export function material(rodzaj, o = {}) {
-  SK.uDet.value ??= detal(); const { orm, skala = 1, ...r } = o, m = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1, ...r }); if (orm) m.roughnessMap = orm; m.defines = { ...m.defines, [rodzaj.toUpperCase()]: 1 }; m.customProgramCacheKey = () => 'dino-' + rodzaj;
+  SK.uDet.value ??= detal(); SK.uSzum.value ??= szumTex(); const { orm, skala = 1, ...r } = o, m = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1, ...r }); if (orm) m.roughnessMap = orm; m.defines = { ...m.defines, [rodzaj.toUpperCase()]: 1 }; m.customProgramCacheKey = () => 'dino-' + rodzaj;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, SK, { uDetSk: { value: skala } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSw;').replace('#include <project_vertex>', '#include <project_vertex>\nvSw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     let f = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + GLOWICA);
     if (rodzaj === 'skora') {
-      f = f.replace('#include <roughnessmap_fragment>', 'vec3 orm = texture2D(roughnessMap, vRoughnessMapUv).rgb, det = texture2D(uDet, vNormalMapUv * uDetSk).rgb; float ao = orm.r, mok = orm.b, roughnessFactor = orm.g; det.xy = (det.xy * 2.0 - 1.0) * (1.0 - mok); diffuseColor.rgb *= mix(0.80 + 0.36 * det.z, 1.0, mok); roughnessFactor = clamp(roughnessFactor + 0.10 - 0.18 * det.z * (1.0 - mok), 0.12, 1.0);')
+      f = f.replace('#include <roughnessmap_fragment>', 'vec3 orm = texture2D(roughnessMap, vRoughnessMapUv).rgb, det = texture2D(uDet, vNormalMapUv * uDetSk).rgb; float ao = orm.r, mok = orm.b, roughnessFactor = orm.g; det.xy = (det.xy * 2.0 - 1.0) * (1.0 - mok); diffuseColor.rgb *= mix(0.80 + 0.36 * det.z, 1.0, mok); roughnessFactor = clamp(roughnessFactor + 0.10 - 0.18 * det.z * (1.0 - mok), 0.12, 1.0); { float bl = smoothstep(0.75, 0.0, vSw.y + (det.z - 0.5) * 0.35) * (1.0 - mok); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.47, 0.35), bl * 0.7); }')      // błoto na stopach
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy = mapN.xy * normalScale + det.xy * 0.62; normal = normalize(tbn * mapN);');
     } else f = f.replace('#include <roughnessmap_fragment>', rodzaj === 'oko' ? 'float mok = 1.0, ao = 0.55 + 0.45 * smoothstep(0.75, -0.1, inverseTransformDirection(normalize(vNormal), viewMatrix).y), roughnessFactor = roughness;' : 'float mok = 0.5, ao = 0.42, roughnessFactor = roughness; diffuseColor.rgb *= vec3(0.78, 0.72, 0.60);');
     s.fragmentShader = f.replace('#include <lights_fragment_begin>', SWIATLO).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '');

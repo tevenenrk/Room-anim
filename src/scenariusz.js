@@ -2,6 +2,7 @@ import { V, clamp, lerp, rnd, zak, gl } from './matma.js';
 import { SW } from './pokoj.js';
 import { teren, odPokoju } from './dzungla.js';
 import { SK } from './skora.js';
+import { Drgania } from './drgania.js';
 
 // Reżyseria. Scenariusz to jedna funkcja z „yield”: liczba = tyle sekund czekaj, funkcja = czekaj, aż zwróci prawdę.
 // 0–5 s cisza → kroki coraz bliżej → stopa diplodoka przebija ścianę z telewizorem i kawałek sufitu → dżungla → tyranozaur po trochu rozbiera pokój.
@@ -10,7 +11,7 @@ const NA_ZACH = -Math.PI / 2;           // przodem do pokoju
 export class Scenariusz {
   constructor(o) {
     Object.assign(this, o);              // pokoj, dzungla, trex, dip, dzw, pyl, wibracja(sila, ms)
-    const { trex: T, dip: D, pokoj: P } = this; this.glowa = V(1.7, 1.65, 1.4); this.stan = 'stop'; this.lampaA = V(); this.lampaV = V(); this.eksp = 1; this.zdarzenia = [];
+    const { trex: T, dip: D, pokoj: P } = this; this.glowa = V(1.7, 1.65, 1.4); this.stan = 'stop'; this.lampaA = V(); this.lampaV = V(); this.eksp = 1; this.zdarzenia = []; this.drg = new Drgania(P); this.zasl = [0, 0];
     T.g.visible = D.g.visible = false; const ziemia = (x, z) => (odPokoju(x, z) < 0.05 ? 0 : teren(x, z)); T.ziemia = D.ziemia = ziemia;
     D.naKrok = (p, s) => this.kroczek(p, 1.0 * s, D); T.naKrok = (p, s) => this.kroczek(p, 0.75 * s, T);
     P.naPekniecie = (p, n) => { this.dzw.graj('mur', p, clamp(0.35 + n * 0.05), { tempo: n > 12 ? 0.85 : 1.1, ref: 4, przerwa: 0.16 }); if (n > 5) this.dzw.graj('osuwa', p, clamp(n * 0.04), { ref: 3, przerwa: 0.8 }); this.wibracja(clamp(0.3 + n * 0.05), 90 + n * 8); this.sprawdzRzeczy(); };
@@ -24,7 +25,7 @@ export class Scenariusz {
 
   start() { this.zakoncz(); this.stan = 'gra'; this.t = 0; this.czek = 0; this.bieg = this.akcja(); this.dalej(); }
   zakoncz() {
-    this.stan = 'stop'; this.bieg = null; this.trex.nisko = this.trex.nis = 0; this.pokoj.odNowa(); this.pyl.czysc(); this.dzw.cisza(); this.zdarzenia.length = 0; this.dzungla.g.visible = this.trex.g.visible = this.dip.g.visible = false; this.trexGra = this.dipGra = false; this.wyrwa = 0; this.lampaPekla = false; this.swieci = 1; this.lampaA.set(0, 0, 0); this.lampaV.set(0, 0, 0); this.znikle = {}; this.las = 0; this.dip.podn = 0; this.dip.zucie = 0; this.dip.glowaDo(null);
+    this.stan = 'stop'; this.bieg = null; this.trex.nisko = this.trex.nis = 0; this.pokoj.odNowa(); this.drg.czysc(); this.zasl.fill(0); this.podst.zacznij(); this.podst.koniec(); this.dzungla.poryw = 0; this.pyl.czysc(); this.dzw.cisza(); this.zdarzenia.length = 0; this.dzungla.g.visible = this.trex.g.visible = this.dip.g.visible = false; this.trexGra = this.dipGra = false; this.wyrwa = 0; this.lampaPekla = false; this.swieci = 1; this.lampaA.set(0, 0, 0); this.lampaV.set(0, 0, 0); this.znikle = {}; this.las = 0; this.dip.podn = 0; this.dip.zucie = 0; this.dip.glowaDo(null);
     SW.uLampa.value = 1; SW.uDzien.value = 0; SK.uDach.value = 1; this.pokoj.dziuraDachu = 0; this.eksp = 1; for (const c of [...this.czT, ...this.czD]) c.p.set(0, -50, 0);
   }
   dalej(w) { const r = this.bieg.next(w); if (r.done) { this.bieg = null; this.stan = 'koniec'; this.naKoniec?.(); return; } this.czek = r.value; this.czekT = 0; }
@@ -32,7 +33,7 @@ export class Scenariusz {
 
   // ---------- drobne efekty ----------
   // tąpnięcie: lampa, kurz, wibracja kontrolerów
-  dudni(p, s) { const d = Math.max(1, p.distanceTo(this.glowa)), k = clamp(s * 3.2 / (d + 1.5)); this.lampaV.x += rnd(-1, 1) * k * 0.9; this.lampaV.z += (Math.random() < 0.5 ? -1 : 1) * k * 0.9; if (k > 0.18) this.pyl.sypnij(this.pokoj, k * (this.wyrwa ? 0.4 : 1)); this.wibracja(clamp(k * 1.1), 60 + 120 * k); }
+  dudni(p, s) { const d = Math.max(1, p.distanceTo(this.glowa)), k = clamp(s * 3.2 / (d + 1.5)); this.lampaV.x += rnd(-1, 1) * k * 0.9; this.lampaV.z += (Math.random() < 0.5 ? -1 : 1) * k * 0.9; this.drg.uderz(p, k); this.dzungla.poryw = Math.max(this.dzungla.poryw, k * 0.5); if (k > 0.55) this.migot = Math.max(this.migot || 0, 0.12 + 0.2 * k); if (k > 0.3 && this.wyrwa && odPokoju(p.x, p.z) < 2.5) this.drg.podrzuc(p, k * 1.5); if (k > 0.18) this.pyl.sypnij(this.pokoj, k * (this.wyrwa ? 0.4 : 1)); this.wibracja(clamp(k * 1.1), 60 + 120 * k); }
   kroczek(p, s, kto) { const w = odPokoju(p.x, p.z) < 0.3; this.dzw.graj(this.wyrwa ? 'krok' : 'daleki', p, clamp(0.55 + s * 0.3), { tempo: kto === this.trex ? 1.12 : 0.85, ref: 5, przerwa: 0.1 }); this.dudni(p, s); if (kto.g.visible) this.pyl.chmura(V(p.x, p.y + 0.1, p.z), 0.35, w ? 3 : 2, V(0, 0.3, 0), 0.32, w ? undefined : [0.5, 0.42, 0.3]); if (w) this.pokoj.uderz(p, 0.42, V(0, 0.5, 0), { rozrzut: 0.8, promien: 1.3 }); }
   sprawdzRzeczy() { for (const [n, d, t] of [['Telewizor', 'szklo', 1], ['Witryna', 'szklo', 0.9], ['Kallax', 'drewno', 0.8], ['Stolik_kawowy', 'drewno', 1], ['Stol', 'drewno', 0.8], ['Regal_narozny', 'drewno', 0.95]]) { if (this.znikle[n]) continue; const k = this.pokoj.ciala.find((c) => c.nazwa === n && c.wolne); if (k) { this.znikle[n] = 1; this.dzw.graj(d, k.p, 1, { tempo: t, ref: 3 }); } } }
   gloz(n, vol = 1, o = {}) { this.dzw.graj(n, this.trex.nos, vol, { ref: 6, za: this.trex.nos, ...o }); }
@@ -51,9 +52,16 @@ export class Scenariusz {
       const G = []; if (T.g.visible) for (const c of this.czT) G.push({ x: c.p.x, y: c.p.y - c.r, z: c.p.z, r: c.r + 0.35 }); if (D.g.visible) for (const n of D.nogi) G.push({ x: n.p.x, y: n.p.y, z: n.p.z, r: 0.75 }); const dl = (q) => Math.hypot(q.x - this.glowa.x, q.z - this.glowa.z); J.gniecenie(G.filter((q) => q.y < 2).sort((x, y) => dl(x) - dl(y))); J.krok(dt);
       this.las += ((this.cicho ? 0.10 : 0.34) - this.las) * Math.min(1, dt * 0.8); this.dzw.petla('las', 'las', this.las); this.dzw.petla('wiatr', 'wiatr', 0.10);
     }
-    P.krok(dt, this.glowa); let n = 0; while (P.pylKolejka.length && n++ < 9) { const k = P.pylKolejka.shift(), w = k.rb.linvel(), vv = V(w.x, w.y, w.z).multiplyScalar(0.35); if (n % 2) this.pyl.chmura(k.p, 0.34, 1, vv, 0.42); this.pyl.okruchy(k.p, 3, vv.multiplyScalar(1.6), k.rodzaj === 'sufit' ? 2 : 1); if (this.wyrwa) this.swiat = true; } if (P.pylKolejka.length > 60) P.pylKolejka.length = 60; if (this.swiat) { this.swiat = false; P.swiatlo(); }
+    this.zaslona(dt); this.cienie(); P.krok(dt, this.glowa); this.drg.krok(dt); let n = 0; while (P.pylKolejka.length && n++ < 9) { const k = P.pylKolejka.shift(), w = k.rb.linvel(), vv = V(w.x, w.y, w.z).multiplyScalar(0.35); if (n % 2) this.pyl.chmura(k.p, 0.34, 1, vv, 0.42); this.pyl.okruchy(k.p, 3, vv.multiplyScalar(1.6), k.rodzaj === 'sufit' ? 2 : 1); if (this.wyrwa) this.swiat = true; } if (P.pylKolejka.length > 60) P.pylKolejka.length = 60; if (this.swiat) { this.swiat = false; P.swiatlo(); }
     if (this.wyrwa) { this.doOsyp = (this.doOsyp ?? 2) - dt; if (this.doOsyp < 0) { this.doOsyp = rnd(1.2, 4); const k = P.murK[Math.floor(Math.random() * P.murK.length)]; if (!k.wolne && k.odsl) { this.pyl.okruchy(k.p, 4, V(0, -0.2, 0), 1, 0.3, 0.009); this.dzw.graj('gruz', k.p, 0.18, { tempo: 1.6, ref: 1.2 }); } } }
     SK.uDach.value += (1 - P.dziuraDachu - SK.uDach.value) * Math.min(1, dt * 1.5); this.pyl.krok(dt, this.skala, SW.uDzien.value); this.dzw.krok();
+  }
+  // zwierzę w dziurze zabiera światło: gdy łeb albo tułów staje w wyrwie, w pokoju robi się ciemniej
+  zaslona(dt) {
+    const Z = SW.uDziury.value, A = this.pokoj.dziuryA; if (!this.wyrwa || !A) return; const T = this.trex, D = this.dip; for (let i = 0; i < 2; i++) { const h = Z[i]; let s = 0; if (A[i] > 0.01) { const d = (k, r) => { const q = k.P, l = Math.hypot(q.x - h.x, q.y - h.y, q.z - h.z), z = r + Math.sqrt(A[i] / 3.14); s += 3.1 * r * r * clamp(1 - l / (z + 0.9)) * 1.8; }; if (T.g.visible) { d(T.K.glowa, 0.5); d(T.K.szyja2, 0.5); d(T.K.klatka, 0.9); } if (D.g.visible) { d(D.K.glowa, 0.3); d(D.K.plydkaP, 0.45); d(D.K.barki, 0.9); } s = clamp(s / (A[i] + 0.8)); } this.zasl[i] += (s - this.zasl[i]) * Math.min(1, dt * 7); h.w = A[i] * (1 - 0.6 * this.zasl[i]); }
+  }
+  cienie() {
+    const C = this.podst; C.zacznij(); if (this.wyrwa) for (const [Z, stopa, dl, sz] of [[this.trex, 0.62, 2.1, 1.0], [this.dip, 0.55, 3.0, 1.5]]) { if (!Z.g.visible) continue; for (const n of Z.nogi) { const y = Z.ziemia(n.p.x, n.p.z), h = Math.max(0, n.p.y - y); C.dodaj(n.p.x, y + 0.035, n.p.z, n.yaw, stopa * (1 + h * 0.5), stopa * 1.25 * (1 + h * 0.5), 0.72 * (1 - clamp(h / 0.9))); } const m = Z.K.klatka.P, w = zak(8.5, 12.5, m.x); if (w > 0) C.dodaj(m.x - 1.0, Z.ziemia(m.x, m.z) + 0.05, m.z - 0.5, Z.yaw, sz, dl, 0.55 * w); } C.koniec();
   }
   ciala(L, dino, dt, meble) {
     const P = this.pokoj; for (const c of L) { const k = dino.K[c.n], p = V(c.o.x, c.o.y, c.o.z).applyQuaternion(k.R).add(k.P); if (c.p.y > -40 && dt > 0) c.v.lerp(p.clone().sub(c.p).divideScalar(dt).clampLength(0, 9), 0.5); c.p.copy(p); if (p.x > P.x1 + 0.55 + c.r || p.x < P.x0 - 1 || p.z < P.z0 - 1 || p.z > P.z1 + 1 || p.y > P.H + 0.4 + c.r) continue; P.przebij(p, c.r, c.v, meble && p.y < 1.4); }
@@ -73,7 +81,7 @@ export class Scenariusz {
   *podejdz(x, z, cel, v = 1.5) { this.trex.stan(x, z, cel ? Math.atan2(cel.x - x, cel.z - z) : NA_ZACH, v); yield this.stoi(); }
   *ryk(cel = this.glowa, T = 4.2, dz = 'ryk') { this.trex.ryk(cel, { T, naRyk: () => { this.gloz(dz, 1, { ref: 9 }); this.wibracja(0.7, 900); this.podmuch(); } }); yield this.wolny(); }
   // ryk z bliska wydmuchuje kurz z paszczy w stronę gracza i zrzuca luźny tynk
-  podmuch() { const T = this.trex; for (let i = 0; i < 7; i++) this.za(i * 0.28, () => { const n = T.pg(0, -0.1, 1.3), d = V(0, 0, 1).applyQuaternion(T.K.glowa.R).multiplyScalar(3.2); if (n.x < 5.5) this.pyl.chmura(n.addScaledVector(d, 0.1), 0.22, 1, d, 0.15); this.dudni(n, 0.35); }); }
+  podmuch() { const T = this.trex; for (let i = 0; i < 7; i++) this.za(i * 0.28, () => { const n = T.pg(0, -0.1, 1.3), d = V(0, 0, 1).applyQuaternion(T.K.glowa.R).multiplyScalar(3.2); this.dzungla.poryw = 1.5; for (let j = 0; j < 4; j++) this.pyl.cz.dodaj({ x: n.x + rnd(-0.12, 0.12), y: n.y - 0.1, z: n.z + rnd(-0.12, 0.12), vx: d.x * rnd(0.5, 1) + rnd(-0.4, 0.4), vy: d.y * rnd(0.5, 1) + rnd(0, 0.8), vz: d.z * rnd(0.5, 1) + rnd(-0.4, 0.4), life: rnd(0.5, 0.9), s: rnd(0.010, 0.022), typ: 3, r: 0.75, g: 0.8, b: 0.75, a: 0.5, unos: -7, opor: 0.3 }); if (n.x < 5.5) this.pyl.chmura(n.addScaledVector(d, 0.1), 0.22, 1, d, 0.15); this.dudni(n, 0.35); }); }
   *kes(cel, { szuk, ile = 1, r = 0.55, bok = 1, rzut = V(5, 4.5, 3), chwyt = 3, zDolu = 0, przechyl = 0.35 } = {}) {
     const T = this.trex, P = this.pokoj; T.gryz(cel, { chwyt: szuk ? chwyt : 0, zDolu, przechyl, rzutBok: bok, naKlap: () => { const p = T.pg(0, -0.1, 1.05); this.gloz('klap', 1, { ref: 4 }); if (szuk) { const L = P.zlap(p, r, ile, T.K.glowa, szuk); if (L.length) { this.dzw.graj('trzask', p, 1, { ref: 4 }); this.pyl.chmura(p, 0.35, 3, V(), 0.4); this.gloz('warkot', 0.8, { tempo: 1.3 }); } } P.uderz(p, 0.42, V(rnd(-1, 1), 1.0, rnd(-1, 1)), { rozrzut: 1.2 }); }, naRzut: () => { P.pusc(rzut.clone(), 0.45); this.gloz('fuk', 0.9); } }); yield this.wolny();
   }

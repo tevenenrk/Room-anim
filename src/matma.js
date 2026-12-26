@@ -31,8 +31,9 @@ export function klatki(K, t) {
 }
 // zgięcie dwóch odcinków: staw środkowy między a i c; c zostaje przysunięte, gdy jest poza zasięgiem
 const _d = V(), _p = V();
+// Przy samym wyproście noga nie „strzela”: zgięcie maleje łagodnie, a odcinki wydłużają się najwyżej o parę procent.
 export function staw(out, a, c, L1, L2, biegun) {
-  _d.copy(c).sub(a); let D = _d.length() || 1e-5; _d.divideScalar(D); const mx = (L1 + L2) * 0.998, mn = Math.abs(L1 - L2) + 0.03; if (D > mx || D < mn) { D = clamp(D, mn, mx); c.copy(a).addScaledVector(_d, D); }
+  _d.copy(c).sub(a); let D = _d.length() || 1e-5; _d.divideScalar(D); { const L = L1 + L2, ds = L * 0.95, z = L - ds; if (D > ds) { const s = Math.min(1.045, D / (ds + z * (1 - Math.exp((ds - D) / z)))); L1 *= s; L2 *= s; } } const mx = (L1 + L2) * 0.998, mn = Math.abs(L1 - L2) + 0.03; if (D > mx || D < mn) { D = clamp(D, mn, mx); c.copy(a).addScaledVector(_d, D); }
   const x = (D * D + L1 * L1 - L2 * L2) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)); _p.copy(biegun).addScaledVector(_d, -biegun.dot(_d)); if (_p.lengthSq() < 1e-6) _p.set(0, 1, 0); _p.normalize(); return out.copy(a).addScaledVector(_d, x).addScaledVector(_p, h);
 }
 // obrót przenoszący układ (kierunek d0, bok b0) na (d1, b1)

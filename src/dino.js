@@ -52,9 +52,19 @@ export class Dino {
     // długa szyja: nadmiar długości idzie w łagodny łuk ku górze, a nie w pętlę
     const wyg = this._wyg ||= V(); if (wGore) { od.normalize(); wyg.set(0, 1, 0).addScaledVector(dirP, 0.35); wyg.addScaledVector(od, -wyg.dot(od)).normalize(); hMax = 2; lo = 0.05; }
     const licz = (h) => { let s = 0, H = h, W = 0; if (wGore) { H = 0.42 * cel * Math.min(h, 1); W = Math.max(0, h - 1) * zasieg * 1.3; } for (let i = 0; i <= N; i++) { const u = i / N, v = 1 - u, b = 3 * v * v * u, c = 3 * v * u * u, a0 = v * v * v + b, d0 = c + u * u * u; const p = pt[i]; p.x = A.x * a0 + kon.x * d0 + dirP.x * b * H - dirK.x * c * H; p.y = A.y * a0 + kon.y * d0 + dirP.y * b * H - dirK.y * c * H; p.z = A.z * a0 + kon.z * d0 + dirP.z * b * H - dirK.z * c * H; if (W) p.addScaledVector(wyg, W * 3 * u * v); if (i) s += p.distanceTo(pt[i - 1]); cum[i] = s; } return s; };
-    let hi = hMax, s = 0; for (let i = 0; i < 9; i++) { const h = (lo + hi) / 2; if (licz(h) < zasieg) lo = h; else hi = h; } s = licz((lo + hi) / 2);
+    let hi = hMax, s = 0; for (let i = 0; i < 9; i++) { const h = (lo + hi) / 2; if (licz(h) < zasieg) lo = h; else hi = h; } const hN = (lo + hi) / 2; this._h = this._h === undefined ? hN : this._h + (hN - this._h) * (1 - Math.exp(-(this._dt || 0.014) * 14)); s = licz(this._h);      // wygięcie zmienia się płynnie, nie przeskakuje między dwoma rozwiązaniami
+   
     let sk = 0, j = 0; for (let i = 1; i < n1; i++) { sk += dl[i - 1]; const w = (sk / zasieg) * s; while (j < N - 1 && cum[j + 1] < w) j++; C[i].lerpVectors(pt[j], pt[j + 1], clamp((w - cum[j]) / Math.max(1e-5, cum[j + 1] - cum[j]))); }
-    for (let it = 0; it < 3; it++) { C[n1].copy(kon); for (let i = n1 - 1; i > 0; i--) C[i].sub(C[i + 1]).setLength(dl[i]).add(C[i + 1]); for (let i = 1; i <= n1; i++) C[i].sub(C[i - 1]).setLength(dl[i - 1]).add(C[i - 1]); }
+    C[n1].copy(kon);      // kręgi leżą wprost na krzywej; chwilowe wydłużenie szyi to najwyżej parę procent
+  }
+  // kierunek, w którym zgina się kolano: zawsze ta sama strona osi biodro–stopa, więc nie ma chwili, w której zgięcie przeskakuje
+  zgiecie(n, a, c, bok, przod, wBok, dt) { const o = this._z1 ||= V(), p = this._z2 ||= V(); o.copy(c).sub(a).normalize(); p.crossVectors(o, bok).multiplyScalar(przod).addScaledVector(bok, wBok); const b = n.bg ||= p.clone(); return b.lerp(p, 1 - Math.exp(-dt * 16)).addScaledVector(o, -b.dot(o)).normalize(); }
+  // boki kolejnych kręgów szyi: przenoszone z kręgu na krąg najkrótszym obrotem, a skręt głowy rozłożony równo na całą szyję
+  szyjaKosci(SZ, C, bok, R, dt, kon) {
+    const n = SZ.length - 1, K = this.K, D = this._sd ||= Array.from({ length: n }, () => V()), B = this._sb ||= Array.from({ length: n }, () => V()), q = this._q; for (let i = 0; i < n; i++) D[i].copy(C[i + 1]).sub(C[i]).normalize();
+    B[0].copy(bok).addScaledVector(D[0], -bok.dot(D[0])).normalize(); for (let i = 1; i < n; i++) B[i].copy(B[i - 1]).applyQuaternion(q.setFromUnitVectors(D[i - 1], D[i])).addScaledVector(D[i], -B[i].dot(D[i])).normalize();
+    const e = D[n - 1], g = this._a.set(1, 0, 0).applyQuaternion(R).addScaledVector(e, -this._a.dot(e)), s = this._b.crossVectors(B[n - 1], g).dot(e); let k = Math.atan2(s, B[n - 1].dot(g)); if (this._skr !== undefined) { k = this._skr + Math.atan2(Math.sin(k - this._skr), Math.cos(k - this._skr)) * (1 - Math.exp(-dt * 12)); k = clamp(k, -2.2, 2.2); } this._skr = k;
+    for (let i = 0; i < n; i++) { const kk = K[SZ[i]]; kk.P.copy(C[i]); B[i].applyQuaternion(q.setFromAxisAngle(D[i], k * (i + 1) / n)); obrotMiedzy(kk.R, this._a.copy(K[SZ[i + 1]].p0).sub(kk.p0), X, D[i], B[i]); if (i === n - 1) kk.R.slerp(R, kon); }
   }
   // miękka część ciała: wlecze się za kością-rodzicem na sprężynie i dobija z opóźnieniem
   miekkie(dt, nazwa, rodzic, f, z, maks) { const k = this.K[nazwa]; if (!k) return null; this.dziecko(k, rodzic); const s = k.spr ||= new SprezynaV(k.P, f, z); if (s.x.distanceTo(k.P) > 1.5) s.ustaw(k.P); s.krok(dt, k.P); this._a.copy(s.x).sub(k.P).clampLength(0, maks); k.P.add(this._a); return k; }
@@ -68,6 +78,8 @@ export class Dino {
   zapisz() { this.kosci.forEach((k, i) => this.B[i].matrixWorld.compose(k.P, k.R, k.S || this._s)); this.szkielet.update(); }
 }
 const Z1 = V(0, 0, 1);
+// wysokość stopy w kroku: miękkie oderwanie, szybsze opadnięcie
+const luk = (u) => { const v = Math.pow(u, 0.86); return Math.pow(Math.max(0, Math.sin(Math.PI * v)), v < 0.5 ? 1.7 : 1.15); };
 
 // Noga: stopa stoi w miejscu, dopóki ciało nie odjedzie; wtedy robi krok po łuku na przewidziane miejsce.
 export class Noga {
@@ -77,7 +89,7 @@ export class Noga {
   krok(dt, ziemia) {
     if (!this.wPow) { this.podb = Math.max(0, this.podb - dt * 6); return false; }
     this.u += dt / this.T; const u = clamp(this.u), s = u < 0.12 ? 0 : gl((u - 0.12) / 0.8), y0 = this.od.y, y1 = ziemia(this.do_.x, this.do_.z);
-    this.p.lerpVectors(this.od, this.do_, s); this.h = this.wys * Math.pow(Math.sin(Math.PI * Math.pow(clamp((u - 0.05) / 0.95), 0.8)), 1.1) * (u < 0.05 ? 0 : 1); this.p.y = lerp(y0, y1, s) + this.h; let d = this.doYaw - this.odYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw = this.odYaw + d * s;
+    this.p.lerpVectors(this.od, this.do_, s); this.h = this.wys * luk(clamp((u - 0.04) / 0.96)); this.p.y = lerp(y0, y1, s) + this.h; let d = this.doYaw - this.odYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw = this.odYaw + d * s;
     if (u >= 1) { this.wPow = false; this.h = 0; this.p.y = y1; this.podb = 1; return true; } return false;
   }
 }

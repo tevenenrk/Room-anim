@@ -33,10 +33,12 @@ const NIEBO = `
     return k; }`;
 
 export class Dzungla {
-  constructor(scene) { this.g = new THREE.Group(); this.g.name = 'dzungla'; this.g.visible = false; scene.add(this.g); this.czas = 0; this.uni = { uT: { value: 0 }, uWiatr: { value: 1 }, uS: { value: SLONCE }, uGn: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, -99, 0, 1)) }, szum: { value: szumTex() } }; }
+  constructor(scene) { this.g = new THREE.Group(); this.g.name = 'dzungla'; this.g.visible = false; scene.add(this.g); this.czas = 0; this.poryw = 0; this.uni = { uT: { value: 0 }, uWiatr: { value: 1 }, uS: { value: SLONCE }, uGn: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, -99, 0, 1)) }, szum: { value: szumTex() } }; }
 
   rosliny(s, mapa, lisc) {
     const m = new THREE.MeshBasicMaterial({ map: mapa, side: lisc ? THREE.DoubleSide : THREE.FrontSide, alphaTest: lisc ? 0.42 : 0, fog: true });
+    // brzegi liści wygładza antyaliasing obrazu (alfa jako pokrycie próbek), zamiast ząbków; alfa obrazu zostaje bez zmian
+    if (lisc) Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     m.onBeforeCompile = (o) => {
       Object.assign(o.uniforms, this.uni); o.vertexShader = o.vertexShader.replace('#include <common>', `#include <common>
         attribute vec3 cechy; uniform float uT, uWiatr; uniform vec4 uGn[10]; uniform vec3 uS; uniform sampler2D szum; varying vec3 vL; varying float vPrz;`).replace('#include <project_vertex>', `
@@ -109,6 +111,6 @@ export class Dzungla {
   }
   // części dinozaurów rozgarniające zarośla: [{x,y,z,r}]
   gniecenie(L) { this.uni.uGn.value.forEach((v, i) => { const q = L[i]; if (q) v.set(q.x, q.y, q.z, q.r); else v.set(0, -99, 0, 1); }); }
-  krok(dt) { this.czas += dt; this.uni.uT.value = this.czas; this.uni.uWiatr.value = 0.8 + 0.5 * szum1(this.czas * 0.13, 3); }
+  krok(dt) { this.czas += dt; this.uni.uT.value = this.czas; this.poryw *= Math.exp(-dt * 1.7); this.uni.uWiatr.value = 0.8 + 0.5 * szum1(this.czas * 0.13, 3) + this.poryw; }
 }
 export const mgla = () => new THREE.FogExp2(MGLA, 0.0135);

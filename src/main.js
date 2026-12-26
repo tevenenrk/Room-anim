@@ -9,6 +9,7 @@ import { Pyl } from './pyl.js';
 import { Dzwieki } from './dzwieki.js';
 import { Scenariusz } from './scenariusz.js';
 import { Straz } from './straz.js';
+import { Podstawy } from './drgania.js';
 import { otoczenie, SK } from './skora.js';
 import { Ustawienie } from './skan.js';
 import { Panel } from './panel.js';
@@ -28,11 +29,13 @@ const glowa = V(1.2, 1.65, 0.55), widok = { yaw: 0, pitch: -0.02 };
 
 async function wczytaj() {
   const ld = new GLTFLoader(); info('Wczytuję pokój i dinozaury…'); let n = 0; const licz = (p) => p.then((x) => { info(`Wczytuję… ${Math.round((++n / 4) * 100)}%`); return x; });
-  pokoj = new Pokoj(scene); const [gT, gD, gJ] = await Promise.all([licz(ld.loadAsync('./assets/tyranozaur.glb')), licz(ld.loadAsync('./assets/diplodok.glb')), licz(ld.loadAsync('./assets/dzungla.glb')), licz(pokoj.wczytaj('./assets/salon_na_skan.glb'))]);
+  // odbicia dżungli i Słońca w podłodze i meblach oraz zielony odblask liści wpadający przez wyrwę
+  Object.assign(SW, { uBok: { value: [V(0.93, -0.22, 0.2).normalize(), V(0, 1, 0)] }, uBokK: { value: [new THREE.Color(0.10, 0.17, 0.06), new THREE.Color(0, 0, 0)] }, uTv: { value: new THREE.Color(0, 0, 0) }, uTvP: { value: V(3.2, 1.2, -0.385) }, uOdbG: { value: new THREE.Color(0.62, 0.80, 0.72) }, uOdbD: { value: new THREE.Color(0.15, 0.24, 0.09) }, uSlKier: { value: SLONCE }, uSlKol: { value: new THREE.Color(1, 0.90, 0.70) } });
+  pokoj = new Pokoj(scene, { polysk: { sciany_podloga_sufit: -0.8, szafki_okna_drzwi: 0.45, wozek_biurko_drobiazgi: 0.3, kanapa_stol_dywan: 0.12, kolory: 0.8, szklo: 0.9, szklo_kolor: 0.9 } }); const [gT, gD, gJ] = await Promise.all([licz(ld.loadAsync('./assets/tyranozaur.glb')), licz(ld.loadAsync('./assets/diplodok.glb')), licz(ld.loadAsync('./assets/dzungla.glb')), licz(pokoj.wczytaj('./assets/salon_na_skan.glb'))]);
   dzungla = new Dzungla(scene).zbuduj(gJ, renderer); const trex = new Trex(gT), dip = new Diplodok(gD); scene.add(trex.g, dip.g); const pyl = new Pyl(scene);
-  sc = G.scenariusz = new Scenariusz({ pokoj, dzungla, trex, dip, dzw, pyl, wibracja }); straz = new Straz(scene, pokoj); ust = new Ustawienie(renderer, pokoj.dane); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = 'Jeszcze raz'; document.body.classList.remove('gra'); };
+  sc = G.scenariusz = new Scenariusz({ pokoj, dzungla, trex, dip, dzw, pyl, wibracja, podst: new Podstawy(scene) }); straz = new Straz(scene, pokoj); ust = new Ustawienie(renderer, pokoj.dane); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = 'Jeszcze raz'; document.body.classList.remove('gra'); };
   // rozgrzewka: każda rzecz rysuje się raz teraz, żeby obraz nie przyciął w chwili uderzenia
-  info('Przygotowuję obraz…'); await new Promise((r) => setTimeout(r, 30)); sc.zakoncz(); dzungla.g.visible = trex.g.visible = dip.g.visible = true; trex.ustaw(9, -0.5, -Math.PI / 2); dip.ustaw(14, 4, -1); trex.update(0.016); dip.update(0.016); dzungla.krok?.(0.016); otoczenie(renderer, scene, [dzungla.g], V(8.5, 3.2, 0)); pyl.chmura(V(3, 1, 0), 0.3, 3); pyl.okruchy(V(3, 1, 0), 3); pyl.krok(0.05, 800, 1); straz.m.visible = panel.mesh.visible = true; const kul = []; scene.traverse((o) => { if (o.frustumCulled) { kul.push(o); o.frustumCulled = false; } });
+  info('Przygotowuję obraz…'); await new Promise((r) => setTimeout(r, 30)); sc.zakoncz(); dzungla.g.visible = trex.g.visible = dip.g.visible = true; trex.ustaw(9, -0.5, -Math.PI / 2); dip.ustaw(14, 4, -1); trex.update(0.016); dip.update(0.016); dzungla.krok?.(0.016); otoczenie(renderer, scene, [dzungla.g], V(8.5, 3.2, 0)); pyl.chmura(V(3, 1, 0), 0.3, 3); pyl.okruchy(V(3, 1, 0), 3); pyl.krok(0.05, 800, 1); sc.podst.zacznij(); sc.podst.dodaj(5, 0, 0, 0, 1, 1, 0.5); sc.podst.koniec(); straz.m.visible = panel.mesh.visible = true; const kul = []; scene.traverse((o) => { if (o.frustumCulled) { kul.push(o); o.frustumCulled = false; } });
   kamera.position.copy(glowa); renderer.shadowMap.needsUpdate = true; renderer.render(scene, kamera); for (const o of kul) o.frustumCulled = true; straz.m.visible = panel.mesh.visible = false; sc.zakoncz(); try { dzw.start(); } catch (e) { console.warn('dźwięk', e.message); } G.gotowe = true; info(''); $('start').disabled = false; document.body.classList.add('gotowe'); sprawdzXR(); if (par.has('t')) { start(); for (let t = +par.get('t'); t > 0; t -= 1 / 60) sc.krok(1 / 60, glowa); }
 }
 
@@ -90,7 +93,8 @@ function klatka(czas, fr) {
   if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (panel.mesh.visible && ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (!G.reczne) pokazPanel(); } rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
   // w menu przez model widać prawdziwy pokój, żeby sprawdzić dopasowanie
   const kr = G.ar && G.faza === 'menu' ? 0.6 : 1; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * 6); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
-  sc.krok(dt, glowa); straz.krok(G.ar && ust.naSkan && sc.wyrwa ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); renderer.toneMappingExposure = 1.02 * sc.eksp; if (SW.uDzien.value > 0 && nr % CIEN[JAK.p] === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, kamera);
+  sc.krok(dt, glowa); straz.krok(G.ar && ust.naSkan && sc.wyrwa ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); renderer.toneMappingExposure = 1.02 * sc.eksp; if (!!sc.wyrwa !== G.pelne) { G.pelne = !!sc.wyrwa; renderer.setClearColor(0, G.pelne ? 1 : 0); }      // dżungla zakrywa cały obraz, więc tło jest pełne
+  if (SW.uDzien.value > 0 && nr % CIEN[JAK.p] === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, kamera);
 }
 Object.assign(window, { GRA: { G, get sc() { return sc; }, get ust() { return ust; }, THREE, V, renderer, scene, kamera, glowa, widok, klatka, start, akcja, panel, SW, SK, get straz() { return straz; }, sl } });
 wczytaj().then(() => { if (!par.has('test')) renderer.setAnimationLoop(klatka); window.gotowe = 1; }).catch((e) => { console.error(e); info('Nie udało się wczytać: ' + e.message); });

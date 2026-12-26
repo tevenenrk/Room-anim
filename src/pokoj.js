@@ -18,18 +18,20 @@ const WIERZ = `attribute float cialo; uniform highp sampler2D uPoza; varying vec
 void wczytajPoze(){ int i = int(cialo + 0.5) * 2; ivec2 t = ivec2(i % ${SZER}, i / ${SZER}); pozaP = texelFetch(uPoza, t, 0); pozaQ = texelFetch(uPoza, t + ivec2(1, 0), 0); }\n`;
 // dodatkowe światło (tryb rakiety): łuna silników, blask Ziemi, poświata telewizora, odbicie nieba i Słońca w gładkich powierzchniach
 const DOD_DEKL = 'uniform vec3 uBok[2], uBokK[2], uTv, uTvP, uOdbG, uOdbD, uSlKier, uSlKol; uniform float uPolysk;\n', DOD = `
-      { vec3 Vv = normalize(cameraPosition - vSwiat), R = reflect(-Vv, nS), dT = uTvP - vSwiat; float nv = max(dot(nS, Vv), 0.0), fr = 0.045 + 0.955 * pow(1.0 - nv, 5.0), gl = uPolysk;
-      if (gl < 0.0) gl = -gl * smoothstep(0.8, 0.95, nS.y) * step(vSwiat.y, 0.2);
+      { float gl = uPolysk; if (gl < 0.0) gl = -gl * smoothstep(0.8, 0.95, nS.y) * step(vSwiat.y, 0.2);
+      if (gl > 0.0 && uDzien > 0.0) { vec3 Vv = normalize(cameraPosition - vSwiat), R = reflect(-Vv, nS); float nv = max(dot(nS, Vv), 0.0), fr = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
       float ot = smoothstep(-0.25, 0.45, R.x + max(R.y, 0.0) * 0.6) * min(o * 1.6, 1.0), sw = clamp(dot(reflectedLight.directDiffuse, vec3(1.2)) / (dot(alb, vec3(1.0)) + 0.02), 0.0, 1.0);
-      dod += gl * (fr * ot * mix(uOdbD, uOdbG, smoothstep(-0.12, 0.3, R.y)) + sw * uSlKol * (0.5 * pow(max(dot(R, uSlKier), 0.0), 140.0) + 0.10 * pow(max(dot(R, uSlKier), 0.0), 18.0)));
-      for (int i = 0; i < 2; i++) { float w = dot(nS, uBok[i]) * 0.5 + 0.5; dod += alb * uBokK[i] * w * w; }
-      tv = alb * uTv * max(dot(nS, normalize(dT)), 0.0) * smoothstep(0.05, 0.4, dT.x) / (1.0 + 0.9 * dot(dT, dT)); }`;
+      dod += gl * (fr * ot * mix(uOdbD, uOdbG, smoothstep(-0.12, 0.3, R.y)) + sw * uSlKol * (0.5 * pow(max(dot(R, uSlKier), 0.0), 140.0) + 0.10 * pow(max(dot(R, uSlKier), 0.0), 18.0))); }
+      for (int i = 0; i < 2; i++) if (uBokK[i].g > 0.0) { float w = dot(nS, uBok[i]) * 0.5 + 0.5; dod += alb * uBokK[i] * w * w; }
+      if (uTv.g > 0.0) { vec3 dT = uTvP - vSwiat; tv = alb * uTv * max(dot(nS, normalize(dT)), 0.0) * smoothstep(0.05, 0.4, dT.x) / (1.0 + 0.9 * dot(dT, dT)); } }`;
+// cień Słońca liczymy tylko tam, gdzie Słońce może padać; wynik jest ten sam, a w pokoju większość powierzchni to pomija
+const SLONCE_TANIO = THREE.ShaderChunk.lights_fragment_begin.replaceAll('( directLight.visible && receiveShadow )', '( directLight.visible && receiveShadow && uDzien > 0.0 && dot( geometryNormal, directLight.direction ) > 0.0 )');
 function zCialem(m, swiatlo, polysk) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoza = poza; s.vertexShader = WIERZ + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = obrocQ(pozaQ, position) * (pozaP.w > 1.5 ? (fract(cialo + 0.1) > 0.2 ? 0.0 : 1.0) : pozaP.w) + pozaP.xyz; vSwiat = transformed;').replace('void main() {', 'void main() { wczytajPoze();');
     if (!swiatlo) return; Object.assign(s.uniforms, SW); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = obrocQ(pozaQ, normal);');
-    const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
-      for (int i = 0; i < 4; i++) { vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
+    const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <lights_fragment_begin>', SLONCE_TANIO).replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
+      if (uDzien > 0.0) for (int i = 0; i < 4; i++) { if (uDziury[i].w < 0.01) continue; vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
       vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce, tv = vec3(0.0); ${ma ? DOD : ''} outgoingLight = alb * uLampa + tv + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
       #include <opaque_fragment>`).replace('#include <dithering_fragment>', 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
   };
@@ -195,7 +197,7 @@ export class Pokoj {
       P[i + 4] = k.q.x; P[i + 5] = k.q.y; P[i + 6] = k.q.z; P[i + 7] = k.q.w; zm = true; } if (zm) this.tex.needsUpdate = true;
   }
   // dziury wpuszczające światło: środek ciężkości rozbitych pól na ścianie E, suficie i pozostałych ścianach
-  swiatlo() { let nS = 0, wS = 0; for (const k of this.murK) if (k.rodzaj === 'sufit') { nS++; if (k.wolne) wS++; } this.dziuraDachu = Math.min(1, (wS / Math.max(1, nS)) * 1.25); const G = [[], [], [], []]; for (const k of this.murK) if (k.wolne) G[k.nazwa === 'Sciana_E' ? 0 : k.rodzaj === 'sufit' ? 1 : k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_W' ? 2 : 3].push(k); G.forEach((L, i) => { const v = SW.uDziury.value[i]; let a = 0, x = 0, y = 0, z = 0; for (const k of L) { a += k.pole; x += k.p0.x * k.pole; y += k.p0.y * k.pole; z += k.p0.z * k.pole; } if (a > 0) v.set(x / a, y / a, z / a, a); else v.set(0, -50, 0, 0.001); }); }
+  swiatlo() { this.dziuryA ||= [0, 0, 0, 0]; let nS = 0, wS = 0; for (const k of this.murK) if (k.rodzaj === 'sufit') { nS++; if (k.wolne) wS++; } this.dziuraDachu = Math.min(1, (wS / Math.max(1, nS)) * 1.25); const G = [[], [], [], []]; for (const k of this.murK) if (k.wolne) G[k.nazwa === 'Sciana_E' ? 0 : k.rodzaj === 'sufit' ? 1 : k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_W' ? 2 : 3].push(k); G.forEach((L, i) => { const v = SW.uDziury.value[i]; let a = 0, x = 0, y = 0, z = 0; for (const k of L) { a += k.pole; x += k.p0.x * k.pole; y += k.p0.y * k.pole; z += k.p0.z * k.pole; } this.dziuryA[i] = a; if (a > 0) v.set(x / a, y / a, z / a, a); else v.set(0, -50, 0, 0.001); }); }
   // cały pokój od nowa
   odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
 }

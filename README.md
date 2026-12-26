@@ -80,6 +80,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 - `src/scenariusz.js`: przebieg animacji, tu zmienia się kolejność i czasy
 - `src/dino.js`, `trex.js`, `diplodok.js`: chód, oddech, spojrzenia, ryk, gryzienie, ogon (liczone na żywo)
+- `src/drgania.js`: meble, gruz i pokój drżące od kroków, miękkie cienie pod stopami
 - `src/skora.js`: cieniowanie skóry, oczu i zębów (odbicia dżungli, światło otoczenia, prześwitywanie, tanie miękkie cienie)
 - `src/pokoj.js`: podział pokoju na kawałki i fizyka rozpadu
 - `src/skan.js`: dopasowanie modelu do skanu z gogli

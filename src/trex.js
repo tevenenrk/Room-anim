@@ -26,7 +26,7 @@ export class Trex extends Dino {
 
   ustaw(x, z, yaw) {
     this.pos.set(x, this.ziemia(x, z), z); this.yaw = yaw; this.v = this.vb = this.om = 0; this.osie(); this.droga = null; this.cel = null; this.akcja = null; this.kolejka.length = 0;
-    for (const n of this.nogi) { this.idealna(n, 0, _a); _a.y = this.ziemia(_a.x, _a.z); n.ustaw(_a, yaw); } this.sp.y.ustaw(0); this.glP.ustaw(V(0, 4.3, 3.5)); this.glK.ustaw(V(0, 0, 1));
+    for (const n of this.nogi) { this.idealna(n, 0, _a); _a.y = this.ziemia(_a.x, _a.z); n.ustaw(_a, yaw); } this.sp.y.ustaw(0); this.doTup = null; this._h = this._skr = undefined; for (const n of this.nogi) n.bg = n.zd = undefined; this.glP.ustaw(V(0, 4.3, 3.5)); this.glK.ustaw(V(0, 0, 1));
   }
   osie() { this.przod.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.bok.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
   lok(p, out = V()) { const x = p.x - this.pos.x, z = p.z - this.pos.z; return out.set(x * this.bok.x + z * this.bok.z, p.y - this.pos.y, x * this.przod.x + z * this.przod.z); }
@@ -55,7 +55,8 @@ export class Trex extends Dino {
     this.yaw += this.om * dt; this.osie(); this.pos.addScaledVector(this.przod, this.v * dt).addScaledVector(this.bok, this.vb * dt);
     // ---------- kroki ----------
     const [L, P] = this.nogi, wPow = L.wPow || P.wPow, pr = Math.hypot(this.v, this.vb); this.czasPodp = wPow ? 0 : this.czasPodp + dt;
-    if (!wPow && this.czasPodp > lerp(0.16, 0.05, clamp(pr / 2.5))) {
+    if (!wPow && this.doTup) { this.doTup(); this.doTup = null; }
+    else if (!wPow && this.czasPodp > lerp(0.16, 0.05, clamp(pr / 2.5))) {
       let naj = null, bl = 0; for (const n of this.nogi) { this.idealna(n, 0, _a); const e = Math.hypot(_a.x - n.p.x, _a.z - n.p.z), y = Math.abs(wrap(this.yaw - n.yaw)); let b = e + y * 0.55; if (pr > 0.4 && n !== this.ostatnia) b += 0.25; if (n.zakaz) b = 0; if (b > bl) { bl = b; naj = n; } }
       const dlk = clamp(0.75 + pr * 0.5, 0.75, 1.9); if (naj && bl > (pr > 0.25 ? dlk * 0.46 : 0.3)) {
         const T = clamp(0.86 - pr * 0.13, 0.46, 0.82); this.idealna(naj, T, _a); const vx = this.przod.x * this.v + this.bok.x * this.vb, vz = this.przod.z * this.v + this.bok.z * this.vb; if (pr > 0.2) { _a.x += (vx / pr) * dlk * 0.42 * clamp(pr); _a.z += (vz / pr) * dlk * 0.42 * clamp(pr); }
@@ -66,7 +67,7 @@ export class Trex extends Dino {
   }
 
   update(dt) {
-    this.czas += dt; const t = this.czas, S = this.sp, K = this.K; this.nis += (this.nisko - this.nis) * Math.min(1, dt * 1.1); this.ruch(dt);
+    this._dt = dt; this.czas += dt; const t = this.czas, S = this.sp, K = this.K; this.nis += (this.nisko - this.nis) * Math.min(1, dt * 1.1); this.ruch(dt);
     // ---------- akcje: kanały głowy, paszczy i ciała ----------
     const k = this.kan; Object.assign(k, { gl: null, kier: null, pysk: 0.04 + 0.05 * this.zadyszka * (1 + Math.sin(this.oddech)), roll: 0, kuc: 0, f: 1.25, fk: 1.7, ogY: 0, ogP: 0, drz: 0, zm: 0, lapy: 0 });
     if (this.akcja) { const A = this.akcja; A.t += dt * (A.tempo || 1); while (A.zdarzenia && A.zd < A.zdarzenia.length && A.zdarzenia[A.zd][0] <= A.t) A.zdarzenia[A.zd++][1](this); A.f(this, A.t, k); if (A.t >= A.T) { this.akcja = this.kolejka.shift() || null; if (this.akcja) { this.akcja.t = 0; this.akcja.zd = 0; } A.koniec?.(this); } }
@@ -94,10 +95,11 @@ export class Trex extends Dino {
     const b = 0.5 + 0.5 * od; K.klatka.S ||= V(); K.klatka.S.set(1 + 0.028 * b, 1 + 0.02 * b, 1); K.ledzwie.S ||= V(); K.ledzwie.S.set(1 + 0.018 * (1 - b), 1 + 0.02 * (1 - b), 1);
     // ---------- szyja: łańcuch od klatki do stawu głowy ----------
     const C = this.szP; this.dziecko('szyja1', 'klatka'); C[0].copy(K.szyja1.P); _q2.copy(K.klatka.R); for (let i = 1; i < 5; i++) C[i].copy(K[SZ[i]].p0).sub(K[SZ[i - 1]].p0).applyQuaternion(_q2).add(C[i - 1]);
-    const koniec = this.swi(g, V()), kg = this.swiatKier(kd.x, kd.y, kd.z, V()).normalize(), dirP = V(0, 0.52, 0.85).applyQuaternion(K.klatka.R), dirK = kg.clone().lerp(_b.copy(koniec).sub(C[0]).normalize(), 0.45).add(V(0, 0.10, 0)).normalize(); this.luk(C, this.dl, this.zasieg, koniec, dirP, dirK, this.zasieg * 1.5);
+    const g1 = _a.copy(g); { const dz = g1.z - this.lok(C[0], _b).z; if (dz < 1.3) g1.z += 0.5 + 0.8 * Math.exp((dz - 1.3) / 0.8) - dz; }      // głowa nie wchodzi we własną pierś
+    const koniec = this.swi(g1, V()), kg = this.swiatKier(kd.x, kd.y, kd.z, V()).normalize(), dirP = V(0, 0.52, 0.85).applyQuaternion(K.klatka.R), dirK = kg.clone().lerp(_b.copy(koniec).sub(C[0]).normalize(), 0.45).add(V(0, 0.10, 0)).normalize(); this.luk(C, this.dl, this.zasieg, koniec, dirP, dirK, this.zasieg * 1.5);
     // głowa: kierunek + przechył
     const gK = K.glowa, kier = this.swiatKier(kd.x, kd.y, kd.z, _c).normalize(); S.roll.krok(dt, k.roll); _b.crossVectors(Y, kier).normalize(); obrotMiedzy(gK.R, Z0, B0, kier, _b); gK.R.multiply(_q2.setFromAxisAngle(Z0, S.roll.x)); gK.P.copy(C[4]);
-    const b1 = V(1, 0, 0).applyQuaternion(K.klatka.R), b2 = V(1, 0, 0).applyQuaternion(gK.R); for (let i = 0; i < 4; i++) { const kk = K[SZ[i]]; kk.P.copy(C[i]); _d.copy(K[SZ[i + 1]].p0).sub(kk.p0); obrotMiedzy(kk.R, _d, B0, _b.copy(C[i + 1]).sub(C[i]), _c.lerpVectors(b1, b2, (i + 1) / 5)); if (i === 3) kk.R.slerp(gK.R, 0.25); }
+    this.szyjaKosci(SZ, C, V(1, 0, 0).applyQuaternion(K.klatka.R), gK.R, dt, 0.25);
     // żuchwa, język
     const pk = S.pysk.krok(dt, k.pysk, k.fp || 5); const zu = K.zuchwa; zu.P.copy(zu.p0).sub(gK.p0).multiplyScalar(this.glS).applyQuaternion(gK.R).add(gK.P); zu.R.copy(gK.R).multiply(obrX(lerp(-26, 21, pk) * RAD, _q2));
     const je = K.jezyk; je.P.copy(je.p0).sub(zu.p0).multiplyScalar(this.glS).applyQuaternion(zu.R).add(zu.P); je.R.copy(zu.R).multiply(obrX((-0.10 * pk + Math.sin(t * 31) * 0.05 * k.drz) * 1, _q2));
@@ -117,13 +119,14 @@ export class Trex extends Dino {
   swiatKier(x, y, z, out) { return out.set(x * this.bok.x + z * this.przod.x, y, x * this.bok.z + z * this.przod.z); }
   noga(n) {
     const K = this.K, l = n.l, h = this.pkt('miednica', K['udo' + l].p0, _a), fp = V(Math.sin(n.yaw), 0, Math.cos(n.yaw)), fb = V(Math.cos(n.yaw), 0, -Math.sin(n.yaw)), mt = V(n.p.x, n.p.y + 0.24, n.p.z), u = n.wPow ? clamp(n.u) : 0;
-    const x = (h.x - mt.x) * fp.x + (h.z - mt.z) * fp.z; let th = this.kat3 + 0.05 - 0.5 * clamp(x / 1.0, -0.7, 1.35), pal = 0; if (n.wPow) { const s = Math.sin(Math.PI * Math.min(1, u * 1.05)); th = lerp(th, 1.25, s * clamp(n.h / 0.35)); pal = klatki([[0, 0], [0.12, 0.55], [0.35, 1.0], [0.62, 0.55], [0.85, -0.28], [1, 0]], u); }
-    mt.y += Math.max(0, pal) * 0.10; const an = V(), L12 = (this.L1 + this.L2) * 0.992; for (let i = 0; i < 7; i++) { an.copy(mt).addScaledVector(Y, Math.cos(th) * this.L3).addScaledVector(fp, -Math.sin(th) * this.L3); an.addScaledVector(fb, -n.s * 0.0); if (an.distanceTo(h) < L12) break; th -= 0.16; }
-    const pb = fb.clone().lerp(this.bok, 0.4).normalize(), ko = V(), bieg = fp.clone().addScaledVector(pb, n.s * 0.24); staw(ko, h, an, this.L1, this.L2, bieg);
+    const x = (h.x - mt.x) * fp.x + (h.z - mt.z) * fp.z; let th = this.kat3 + 0.05 - 0.5 * clamp(x / 1.0, -0.7, 1.35), pal = 0; if (n.wPow) { const s = Math.sin(Math.PI * Math.min(1, u * 1.05)); th = lerp(th, 1.25, s * gl(n.h / Math.max(0.35, n.wys * 0.75))); pal = klatki([[0, 0], [0.12, 0.55], [0.35, 1.0], [0.62, 0.55], [0.85, -0.28], [1, 0]], u); }
+    mt.y += Math.max(0, pal) * 0.10; const an = V(), L12 = (this.L1 + this.L2) * 0.992; const kost = (d) => an.copy(mt).addScaledVector(Y, Math.cos(th - d) * this.L3).addScaledVector(fp, -Math.sin(th - d) * this.L3).distanceTo(h) - L12; let zd = 0; if (kost(0) > 0) { let a = 0, b = clamp(th - Math.atan2(-x, h.y - mt.y), 0, 1.12); for (let i = 0; i < 9; i++) { zd = (a + b) / 2; if (kost(zd) > 0) a = zd; else b = zd; } } n.zd = lerp(n.zd ?? 0, zd, 1 - Math.exp(-this._dt * 25)); kost(n.zd);      // śródstopie prostuje się dokładnie tyle, ile brakuje nodze
+   
+    const pb = fb.clone().lerp(this.bok, 0.4).normalize(), ko = V(); staw(ko, h, an, this.L1, this.L2, this.zgiecie(n, h, an, pb, 1, n.s * 0.24, this._dt));
     const d = (a, b) => _d.copy(K[b + l].p0).sub(K[a + l].p0); this.odcinek('udo' + l, d('udo', 'lydka'), h, ko, B0, pb); this.odcinek('lydka' + l, d('lydka', 'stopa'), ko, an, B0, pb); this.odcinek('stopa' + l, d('stopa', 'palce'), an, mt, B0, fb);
     // mięśnie pracują: udo i łydka grubieją, gdy noga dźwiga ciężar albo mocno się zgina
     const zg = clamp(1 - h.distanceTo(an) / (this.L1 + this.L2)), nap = n.nap = lerp(n.nap ?? 0, n.wPow ? 0.25 + zg * 1.6 : 0.75 + zg, 0.12), g1 = 1 + 0.045 * nap; (K['udo' + l].S ||= V()).set(g1, 1, g1); (K['lydka' + l].S ||= V()).set(1 + 0.055 * nap, 1, 1 + 0.055 * nap);
-    const pa = K['palce' + l]; pa.P.copy(mt); pa.R.setFromAxisAngle(Y, n.yaw).multiply(obrX(pal, _q)); this.dziecko('czubki' + l, pa, obrX(pal * 0.75 - n.podb * 0.22 * (n.wPow ? 0 : 1), _q));
+    const pa = K['palce' + l]; pa.P.copy(mt); pa.R.setFromAxisAngle(Y, n.yaw).multiply(obrX(pal, _q)); this.dziecko('czubki' + l, pa, obrX(pal * 0.75 - n.podb * (1 - n.podb) * 0.9 * (n.wPow ? 0 : 1), _q));
   }
 
   // ---------- gotowe ruchy ----------
@@ -153,6 +156,6 @@ export class Trex extends Dino {
     return this.glowaPo([{ t: 0, p: od, kier: k0 }, { t: 0.6, p: a, kier: d, pysk, kuc: 0.05 }, { t: 0.72, p: a, kier: d, pysk, kuc: 0.12 }, { t: 1.0, p: b, kier: d, pysk, kuc: 0.22 }, { t: 1.14, p: b, kier: d, pysk: pysk + 0.1, kuc: 0.22 }, { t: T, p: dom, kier: this.przod.clone().setY(-0.1), pysk: 0.12 }], { zdarzenia: [[0.94, () => naCios?.()]], f: 3.6 });
   }
   // wysokie tupnięcie wskazaną nogą w punkt
-  tup(strona, x, z, { T = 1.05, wys = 1.25, sila = 2.2, naTup } = {}) { const n = this.nogi[strona > 0 ? 0 : 1], in_ = this.nogi[strona > 0 ? 1 : 0]; if (in_.wPow) in_.u = 1; n.start(V(x, 0, z), this.yaw, T, wys); n.sila = sila; n.potem = naTup; this.ostatnia = n; return this; }
+  tup(strona, x, z, { T = 1.05, wys = 1.25, sila = 2.2, naTup } = {}) { this.doTup = () => { const n = this.nogi[strona > 0 ? 0 : 1]; n.start(V(x, 0, z), this.yaw, T, wys); n.sila = sila; n.potem = naTup; this.ostatnia = n; }; return this; }      // rusza, gdy obie stopy stoją
 }
 const Z0 = V(0, 0, 1);
