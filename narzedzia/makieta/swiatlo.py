@@ -134,6 +134,30 @@ for k in range(KIER):
 S /= KIER; S = np.where(jest, 1, S); m = gaussian_filter(np.where(jest, 0, S), 1.2) / np.maximum(gaussian_filter((~jest).astype(np.float32), 1.2), .02); S = np.where(jest, m, .5 * S + .5 * m)
 # pod dachami nieistotne; na brzegu budynku trzyma wartość z ulicy
 Image.fromarray((np.clip(S, 0, 1) ** .7 * 255).astype(np.uint8)).save(f'{WY}/niebo.webp', quality=82, method=6)
+# światło w objętości: ile nieba widać z każdego punktu (co 4 m, 12 pięter po 2,5 m) w stronę wschodu, zachodu, południa i północy; ściany i korony czytają je z tekstury 3D
+def objetosc():
+    ny, KA = 12, 24; o = 8; mz, mx = np.arange(o // 2, H, o), np.arange(o // 2, W, o); nz, nx = len(mz), len(mx); Zm = maximum_filter(Zd, 3); Zp = np.pad(Zm, 160, mode='edge'); V4 = np.zeros((4, ny, nz, nx), np.float32); G0 = T[np.ix_(mz, mx)]; budz = np.where(jest, Z - T, 0)[np.ix_(mz, mx)]
+    for l in range(ny):
+        y = G0 + 1.25 + 2.5 * l; w_ = np.zeros((4, 1, 1), np.float32)
+        for k in range(KA):
+            a = (k + .5) / KA * 2 * math.pi; ca, sa = math.cos(a), math.sin(a); hor = np.zeros((nz, nx), np.float32)
+            for s in (2.5, 4, 6, 9, 13, 18, 25, 35, 50, 70): dx, dz = round(ca * s * R), round(sa * s * R); np.maximum(hor, (Zp[np.ix_(mz + 160 + dz, mx + 160 + dx)] - y) / s, out=hor)
+            wid = 1 / (1 + hor * hor)
+            for q, c in enumerate((ca, -ca, sa, -sa)):
+                if c > 0: V4[q, l] += wid * c; w_[q] += c
+        V4[:, l] /= w_
+        wn = budz > 1.25 + 2.5 * l      # wewnątrz brył: wartość z najbliższego miejsca na zewnątrz
+        if wn.any(): _, (jj, ii_) = distance_transform_edt(wn, return_indices=True); V4[:, l] = V4[:, l][:, jj, ii_]
+    A = np.zeros((nz * 6, nx * 8), np.uint8)
+    for q in range(4):
+        for l in range(ny): n = q * ny + l; j, i = n // 8, n % 8; A[j * nz:(j + 1) * nz, i * nx:(i + 1) * nx] = np.clip(V4[q, l], 0, 1) ** .7 * 255
+    Image.fromarray(A).save(f'{WY}/objetosc.webp', quality=86, method=6); print('objętość', nx, ny, nz, V4.mean().round(3))
+objetosc()
+# przeszkody dla śmigłowca: wysokość nad gruntem co 1 m (0,35 m na stopień)
+Zk = Z.copy()
+for x, y, zz, h, r, g, _ in DR:
+    j, i = px(x, zz); m = int(r * R) + 1; j0, j1, i0, i1 = max(0, j-m), min(H, j+m+1), max(0, i-m), min(W, i+m+1); q = np.hypot(*np.mgrid[j0-j:j1-j, i0-i:i1-i]) < r * R * .85; Zk[j0:j1, i0:i1] = np.where(q, np.maximum(Zk[j0:j1, i0:i1], y + h * .94), Zk[j0:j1, i0:i1])
+Zk = np.clip((Zk - T) / .35, 0, 255); Image.fromarray(np.ceil(np.maximum(np.maximum(Zk[::2, ::2], Zk[1::2, ::2]), np.maximum(Zk[::2, 1::2], Zk[1::2, 1::2]))).astype(np.uint8)).save(f'{WY}/przeszkody.webp', lossless=True, method=6)
 # mapa pomocnicza 1 m: R odległość od brzegu (woda/ląd), G światło latarń, B plamistość roślin
 L2 = np.zeros((H // 2, W // 2), np.float32)
 for x, y, zz, k, h in LAT:

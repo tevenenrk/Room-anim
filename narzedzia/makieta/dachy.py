@@ -33,8 +33,8 @@ W = []; st = {}
 for nr, i in enumerate(bierz):
     b, ob = L[i], OB[i]; ob = max(pol(ob), key=lambda p: p.area); gz = b['ob'][0][0][1]; sas = [bierz[k] for k in T.query(ob.buffer(.6), 'intersects') if bierz[k] != i]
     # --- połacie: łączenie współpłaszczyznowych trójkątów
-    GR = []
-    for r in b['dach']:
+    GR = []; pw = lambda r: np.linalg.norm(sum(np.cross(np.subtract(r[k], r[0]), np.subtract(r[k+1], r[0])) for k in range(1, len(r) - 1))) if len(r) > 2 else 0
+    for r in sorted(b['dach'], key=pw, reverse=True):      # od największych; zwichrowane połacie urząd podaje jako trójkąty, stąd luźniejszy próg dla nich
         a = np.array(r)
         if len(a) < 3: continue
         c = a.mean(0); n = np.zeros(3)
@@ -45,12 +45,15 @@ for nr, i in enumerate(bierz):
         if n[1] < .08: continue
         p2 = Polygon(a[:, [0, 2]]).buffer(0)
         for g in GR:
-            if n @ g[0] > .9975 and abs((c - g[1]) @ g[0]) < .30 and p2.distance(g[2][0]) < .05: g[2].append(p2); g[2][0] = g[2][0].union(p2); g[3] += list(a); break
+            if n @ g[0] > .9975 and abs((c - g[1]) @ g[0]) < (.45 if len(a) == 3 and n[1] < .97 else .30) and p2.distance(g[2][0]) < .05: g[2].append(p2); g[2][0] = g[2][0].union(p2); g[3] += list(a); break
         else: GR.append([n, c, [p2], list(a)])
-    P = []
-    for n, c, g, w_ in GR:
+    P = []; wsz = [shapely.union_all(g[2]) for g in GR]; drz = [g[0][1] > .97 and w.buffer(-.3).is_empty for g, w in zip(GR, wsz)]; pel = []      # drz: prawie płaskie drzazgi w szparach połaci
+    for gi, (n, c, g, w_) in enumerate(GR):
         c = c + np.array([0, min(.4, max(0, max((q - c) @ n for q in w_) / n[1])), 0])      # połać lekko zwichrowana: płaszczyzna nad najwyższym punktem, żeby ściany nie wystawały
-        for p in pol(shapely.union_all(g).buffer(.015, join_style=2).buffer(-.015, join_style=2).simplify(.06), .3): P.append((n, c, p))
+        u = shapely.union_all(g).buffer(.015, join_style=2).buffer(-.015, join_style=2)
+        if n[1] < .97: u = u.union(u.buffer(.3, join_style=2).buffer(-.3, join_style=2).intersection(ob).difference(shapely.union_all([w for k, w in enumerate(wsz) if k != gi and not drz[k]]).buffer(.01))) if len(GR) > 1 else u      # wąskie szpary między zwichrowanymi trójkątami jednej połaci
+        for p in pol(u.buffer(-.004).buffer(.004, join_style=2).simplify(.06), .3): P.append((n, c, p)); pel.append(drz[gi])
+    P = [q for k, q in enumerate(P) if not (pel[k] and shapely.union_all([w[2] for e, w in enumerate(P) if not pel[e] and w[0][1] < .97]).intersection(q[2]).area > .7 * q[2].area)]
     if not P or max(q[1] for r in b['dach'] for q in r) - np.mean([wys(*q) for q in ob.exterior.coords]) < 1.6: continue
     caly = shapely.union_all([p for _, _, p in P]); obce = shapely.union_all([OB[k].buffer(.35, join_style=2) for k in sas]) if sas else Polygon(); dach, okapy, attyka, kpo = [], [], [], []; ymax = -1e9; kolP = []
     for n, c, p in P:

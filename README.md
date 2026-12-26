@@ -77,14 +77,17 @@ Nic się tu nie rozpada. Suwak zmienia godzinę od świtu do nocy, a wskazanie t
 
 - **Gogle:** *W moim pokoju* stawia stół w prawdziwym pokoju, *Samo VR* w spokojnym wnętrzu. Chwyt boczny albo spust przesuwa makietę, dwie ręce
   ją powiększają, prawa gałka obraca i podnosi, lewa zmienia godzinę, B lub Y chowa tabliczkę, A lub X nazwy. Skale: 1:1000, 1:500, 1:250, 1:100.
+- **Śmigłowiec:** *Polataj śmigłowcem* (na stronie i na tabliczce w goglach) przenosi do skali 1:1. Dwa widoki: z kabiny i za maszyną. *Leć za mnie* prowadzi trasą nad miastem.
+  Gogle i pad: prawa gałka lot do przodu, w tył i na boki, lewa w górę, w dół i obrót, A lub X zmienia widok, B lub Y tabliczka. Klawiatura: W/S, A/D, Q/E, spacja, Shift, C widok, P trasa, Esc koniec. Telefon: dwa krążki.
+  Nad dachami i drzewami maszyna się zatrzymuje, lądować można na ziemi i płaskich dachach. Lot sięga około 1,8 km od środka makiety.
 - **Telefon i komputer:** przeciąganie obraca, dwa palce (albo prawy przycisk myszy) przesuwają, szczypanie lub kółko przybliża.
 
 Skąd co pochodzi: kształt i wysokość budynków z dachami to bryły LoD2 urzędu geodezyjnego Brandenburgii, teren jest z pomiaru co 1 m, drzewa stoją tam,
 gdzie widać je w modelu powierzchni, a kolor dachów, gruntu i zasięg trzcin jest ze zdjęcia lotniczego. Ulice, woda i mury są z mapy. Kolory elewacji, okna,
 balkony, kominy, auta i latarnie są dobrane tak, żeby pasowały do miejsca. Zabytki (`narzedzia/makieta/zabytki.mjs`) mają wymiary z opisów, a detale uproszczone.
 
-- `src/makieta/`: `main.js` obsługa, `miasto.js` budynki i zieleń, `swiatlo.js` pory dnia i cienie, `scena.js` rama i stół, `nazwy.js` tabliczki, `tablica.js` panel w goglach
-- `narzedzia/makieta/`: `pobierz.py` → `urzad.py` → `podloze.py` → `dachy.py` → `budynki.mjs` → `swiatlo.py` tworzą `assets/makieta`
+- `src/makieta/`: `main.js` obsługa, `miasto.js` budynki i zieleń, `swiatlo.js` pory dnia i cienie, `scena.js` rama i stół, `nazwy.js` tabliczki, `tablica.js` panel w goglach, `lot.js` lot i sterowanie, `smiglowiec.js` maszyna z kabiną, `okolica.js` niebo i teren 4 × 4 km, `silnik.js` dźwięk
+- `narzedzia/makieta/`: `pobierz.py` → `urzad.py` → `podloze.py` → `dachy.py` → `budynki.mjs` → `swiatlo.py` → `okolica.py` tworzą `assets/makieta`
 - Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation, Esri Community Maps, Microsoft ML Buildings;
   © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), dane przetworzone (LoD2, DGM, bDOM, DOP z data.geobasis-bb.de)
 - Opisy zabytków: prenzlau.eu, prenzlau-tourismus.de, uckermark-region.de, uckermark-kirchen.de, Wikipedia (Marienkirche, lista bram i wież w Brandenburgii)

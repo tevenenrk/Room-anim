@@ -7,6 +7,7 @@ export const SX = 1000, SZ = 1580;
 export const U = {
   uInv: { value: new THREE.Matrix4() }, uSl: { value: V(0.4, 0.8, 0.3) }, uSlK: { value: K(2.6, 2.4, 2.1) }, uNieb: { value: K(0.6, 0.75, 1) }, uZiem: { value: K(0.3, 0.27, 0.22) }, uHor: { value: K(0.8, 0.85, 0.9) }, uNoc: { value: 0 }, uOkna: { value: 0 },
   uCien: { value: null }, uCienM: { value: new THREE.Matrix4() }, uNiebo: { value: null }, uMapa: { value: null }, uSzum: { value: null }, uCzas: { value: 0 }, uPx: { value: 1 },
+  uObj: { value: null }, uMgla: { value: 0 }, uHel: { value: new THREE.Vector4() }, uHelK: { value: V(0, 0, -1) },      // światło w objętości, mgła dali, śmigłowiec (miejsce, włączony) i jego oś do cienia
 };
 // kolejne pory dnia: godzina, kierunek i barwa Słońca, niebo, odbicie od ziemi, horyzont, noc, okna, ekspozycja
 const PORY = [
@@ -26,15 +27,31 @@ export function pora(h) {
 }
 export const GLSL_V = `uniform mat4 uInv; varying vec3 vM, vOko;
   void rzut(vec3 m){ vM = m; vOko = (uInv * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * (modelViewMatrix * vec4(m, 1.0)); }`;
-export const GLSL_F = `precision highp sampler2DShadow; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien; uniform mat4 uCienM; uniform sampler2D uNiebo, uMapa, uSzum; varying vec3 vM, vOko;
+export const GLSL_F = `precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D uObj; uniform float uMgla; uniform vec4 uHel; uniform vec3 uHelK; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien; uniform mat4 uCienM; uniform sampler2D uNiebo, uMapa, uSzum; varying vec3 vM, vOko;
   vec2 naMape(vec2 p){ return vec2(p.x / ${SX.toFixed(1)} + 0.5, 0.5 - p.y / ${SZ.toFixed(1)}); }
   vec3 lin(vec3 c){ return c * c * (c * 0.305306 + 0.682171) + c * 0.012522878; }
-  float cien(vec3 p, vec3 n){ if (dot(n, uSl) <= 0.0) return 0.0; vec4 q = uCienM * vec4(p + n * 0.45, 1.0); vec3 s = q.xyz; float d = 0.00030; return (texture(uCien, s + vec3(-d, -d * 0.4, 0.0)) + texture(uCien, s + vec3(d * 0.4, -d, 0.0)) + texture(uCien, s + vec3(d, d * 0.4, 0.0)) + texture(uCien, s + vec3(-d * 0.4, d, 0.0))) * 0.25; }
+  float cienM(vec3 p, vec3 n){ if (dot(n, uSl) <= 0.0) return 0.0; vec4 q = uCienM * vec4(p + n * 0.45, 1.0); vec3 s = q.xyz; if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.4995) return 1.0; float d = 0.00030; return (texture(uCien, s + vec3(-d, -d * 0.4, 0.0)) + texture(uCien, s + vec3(d * 0.4, -d, 0.0)) + texture(uCien, s + vec3(d, d * 0.4, 0.0)) + texture(uCien, s + vec3(-d * 0.4, d, 0.0))) * 0.25; }
+  // cień śmigłowca liczony wprost: kadłub z belką i przejrzysty krąg wirnika
+  float cien(vec3 p, vec3 n){ float c = cienM(p, n); if (uHel.w > 0.0 && c > 0.0) { vec3 k = p - uHel.xyz; float t = -dot(k, uSl); if (t > 0.0 && t < 260.0 && uSl.y > 0.05) { vec3 q = k + uSl * t; float a = dot(q, uHelK), m = 0.12 + t * 0.012, l = length(q - uHelK * a), g = a > -1.6 ? 1.0 : mix(1.0, 0.24, smoothstep(-1.6, -3.0, a)); float b = smoothstep(g + m, g - m, l) * smoothstep(-6.4 - m, -6.4 + m, a) * smoothstep(2.6 + m, 2.6 - m, a); vec2 w = k.xz + uSl.xz * ((2.0 - k.y) / uSl.y); b = max(b, 0.20 * smoothstep(5.1 + m, 5.1 - m, length(w))); c *= 1.0 - b * smoothstep(260.0, 120.0, t); } } return c; }
+  // widoczność nieba z objętości: h = metry nad gruntem, n = normalna
+  float obj(vec3 p, vec3 n, float h){ float l = clamp((h - 1.25) / 2.5, 0.0, 11.0), l0 = floor(l); vec3 q = vec3(p.x / 1000.0 + 0.5, p.z / 1580.0 + 0.5, (l + 0.5) / 12.0); vec4 o = texture(uObj, q), w = vec4(max(n.x, 0.0), max(-n.x, 0.0), max(n.z, 0.0), max(-n.z, 0.0)) + 0.12 + 0.5 * abs(n.y); return pow(dot(o, w) / dot(w, vec4(1.0)), 1.43); }
+  vec3 mglaK(vec3 k){ float s = max(dot(k, uSl), 0.0); return uHor * 0.93 + uSlK * (pow(s, 6.0) * 0.07 + pow(s, 48.0) * 0.10) * smoothstep(-0.05, 0.10, uSl.y); }
+  vec3 mgla(vec3 c){ if (uMgla <= 0.0) return c; vec3 k = vM - vOko; float d = length(k); return mix(c, mglaK(k / d), 1.0 - exp(-pow(d * uMgla, 1.35))); }
   vec3 niebo(vec3 r){ float h = clamp(r.y, 0.0, 1.0); return mix(uHor, uNieb * 0.95, pow(h, 0.45)); }
   // rozproszone: Słońce z cieniem, niebo z przysłanianiem, odbicie od ziemi, latarnie
-  vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK * max(dot(n, uSl), 0.0) * sl + mix(uZiem, uNieb, n.y * 0.5 + 0.5) * ao + lamp; }
+  vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK * max(dot(n, uSl), 0.0) * sl + mix(uZiem, uNieb, n.y * 0.5 + 0.5) * ao + uSlK * (max(uSl.y, 0.0) * (1.0 - ao) * 0.075) * vec3(1.0, 0.90, 0.72) + lamp; }
   const vec3 LAMPA = vec3(1.0, 0.60, 0.27);
-  vec4 wyjscie(vec3 c){ return vec4(max(c, 0.0), 1.0); }`;
+  vec4 wyjscie(vec3 c){ return vec4(max(mgla(c), 0.0), 1.0); }`;
+export const WODA = `
+  // br: metry od brzegu
+  vec3 woda(vec2 p, float br, vec3 oko, float od, float ao, vec3 lampy, float szr){
+    float g = 1.0 - exp(-br * 0.075); vec3 dno = mix(vec3(0.105, 0.115, 0.058), vec3(0.010, 0.040, 0.048), g); vec2 po = mat2(0.80, 0.60, -0.60, 0.80) * p;
+    vec2 w1 = texture2D(uSzum, po * 0.018 + vec2(uCzas * 0.006, uCzas * 0.004)).rb - 0.5, w2 = texture2D(uSzum, p * 0.071 - vec2(uCzas * 0.011, -uCzas * 0.007)).br - 0.5, w3 = texture2D(uSzum, po * 0.31 + vec2(uCzas * 0.045, uCzas * 0.031)).ra - 0.5; w2 *= mix(0.35, 1.0, smoothstep(700.0, 150.0, od)); w1 *= mix(0.30, 1.0, smoothstep(0.10, 0.75, oko.y)); w1 += w3 * 0.7 * smoothstep(240.0, 30.0, od); float fala = (0.05 + 0.10 * smoothstep(0.0, 30.0, br)) * mix(1.0, 0.30, smoothstep(350.0, 1300.0, od));
+    // podmuch wirnika: kręgi na wodzie
+    if (uHel.w > 0.0) { vec2 k = p - uHel.xz; float r = length(k), m = smoothstep(26.0, 6.0, uHel.y - 14.0) * smoothstep(24.0, 9.0, r) * smoothstep(1.0, 5.0, r); w1 += k / max(r, 0.1) * sin(r * 3.4 - uCzas * 15.0 + w3.x * 5.0) * m * 1.6; }
+    vec3 n = normalize(vec3((w1.x + w2.x * 0.7) * fala, 1.0, (w1.y + w2.y * 0.7) * fala)); float sl = cien(vM, vec3(0.0, 1.0, 0.0)), nv = max(dot(n, oko), 0.0), fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 r = reflect(-oko, n), od2 = niebo(r); float brzeg = smoothstep(26.0, 3.0, br) * smoothstep(0.75, 0.15, r.y); od2 = mix(od2, (uNieb * 0.22 + uSlK * 0.05) * vec3(0.32, 0.42, 0.18), brzeg * 0.75);
+    vec3 c = dno * (uSlK * max(uSl.y, 0.0) * mix(0.35, 1.0, sl) + uNieb) * mix(ao, 1.0, 0.4); c = mix(c, od2, fr * 0.95 + 0.03); float bl = max(dot(r, uSl), 0.0); c += uSlK * (pow(bl, 420.0) * 7.0 + pow(bl, 40.0) * 0.10) * sl; c += lampy * 0.35 * (0.6 + w2.x * 2.0); return mix(c, c + (uNieb + uSlK * 0.3 * sl) * 0.16, smoothstep(1.4, 0.2, br + szr * 1.1) * 0.45);
+  }`;
 export const KONIEC = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 export function mat(o) { const { uni = {}, v, f, ...r } = o; return new THREE.ShaderMaterial({ uniforms: { ...U, ...uni }, vertexShader: GLSL_V + v, fragmentShader: GLSL_F + f, ...r }); }
 
@@ -53,7 +70,11 @@ export class Cien {
     const r = this.r, xr = r.xr.enabled, rt = r.getRenderTarget(), ac = r.autoClear; r.xr.enabled = false; r.setRenderTarget(this.rt); r.autoClear = true; r.render(this.scena, k); r.setRenderTarget(rt); r.xr.enabled = xr; r.autoClear = ac;
   }
 }
+export async function piksele(u) { const o = await createImageBitmap(await (await fetch(u)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = o.width; c.height = o.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(o, 0, 0); return x.getImageData(0, 0, c.width, c.height); }
+// atlas 8 × 6 → tekstura 3D: 12 pięter, w kanałach cztery strony świata
+function objetosc({ data: d, width: w, height: h }) { const nx = w / 8, nz = h / 6, D = new Uint8Array(nx * nz * 12 * 4); for (let q = 0; q < 4; q++) for (let l = 0; l < 12; l++) { const n = q * 12 + l, x0 = (n % 8) * nx, y0 = Math.floor(n / 8) * nz; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) D[((l * nz + j) * nx + i) * 4 + q] = d[((y0 + j) * w + x0 + i) * 4]; } const t = new THREE.Data3DTexture(D, nx, nz, 12); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }
+export async function obrazek(u, renderer) { const o = await createImageBitmap(await (await fetch(u)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = new THREE.Texture(o); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; }
 export async function wczytajMapy(kat, renderer) {
   const obraz = async (n) => { const o = await createImageBitmap(await (await fetch(kat + n)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return o; }, tex = (o, f) => { const t = new THREE.Texture(o); t.flipY = false; t.format = f; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
-  const [a, b, c] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp'), obraz('grunt.webp')]); U.uGrunt = { value: tex(c, THREE.RGBAFormat) }; U.uNiebo.value = tex(a, THREE.RedFormat); U.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value = szumTex();
+  const [a, b, c, ob] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp'), obraz('grunt.webp'), piksele(kat + 'objetosc.webp')]); U.uObj.value = objetosc(ob); U.uGrunt = { value: tex(c, THREE.RGBAFormat) }; U.uNiebo.value = tex(a, THREE.RedFormat); U.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value = szumTex();
 }
