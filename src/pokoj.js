@@ -59,7 +59,7 @@ const PEKA = { Telewizor: 0.3, Kallax: 0.42, Stolik_kawowy: 0.36, Stol: 0.42, Ka
 const GEST = { Kanapa: 90, Choinka: 60, Pufa: 60, Wozek: 90, Dywan: 40 };
 
 export class Pokoj {
-  constructor(scene, { pekaPodloga = 0 } = {}) { this.pekaPodloga = pekaPodloga;      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
+  constructor(scene, { pekaPodloga = 0, peka = {} } = {}) { this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
 
   async wczytaj(url) {
@@ -96,7 +96,7 @@ export class Pokoj {
     }
     // ---------- meble i lampa ----------
     for (const o of [...grupa('Meble').children, grupa('Lampa')]) {
-      const T = troj(o), pudlo = new THREE.Box3(); for (const [, t] of T) for (const q of t) for (const v of q) pudlo.expandByPoint(V(v[0], v[1], v[2])); const d = PEKA[o.name], roz = pudlo.getSize(V());
+      const T = troj(o), pudlo = new THREE.Box3(); for (const [, t] of T) for (const q of t) for (const v of q) pudlo.expandByPoint(V(v[0], v[1], v[2])); const d = this.peka[o.name], roz = pudlo.getSize(V());
       if (!d) { const S = pudlo.getCenter(V()), k = this.nowe(o.name, S, 'mebel', { gest: GEST[o.name] || 220 }); for (const [m, t] of T) for (const q of t) this.skl(m).wielokat(q, k.id, S); k.klocki = this.klocki(T, S, pudlo); if (o.name === 'Choinka') { const h = pudlo.getSize(V()); k.klocki = [0.07, 0.24, 0.42, 0.60, 0.78, 0.93].map((u) => [0, (u - 0.5) * h.y, 0, Math.max(0.05, h.x * 0.46 * (1 - u)), h.y * 0.085, Math.max(0.05, h.z * 0.46 * (1 - u))]); } continue; }
       // pękający mebel: przestrzenne komórki Woronoja
       const P = []; for (let i = 0; i < 4000 && P.length < 16; i++) { const p = V(rnd(pudlo.min.x, pudlo.max.x), rnd(pudlo.min.y, pudlo.max.y), rnd(pudlo.min.z, pudlo.max.z)); if (P.every((q) => q.distanceTo(p) > d)) P.push(p); } void roz;

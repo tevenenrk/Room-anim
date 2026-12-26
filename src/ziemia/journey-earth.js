@@ -13,14 +13,14 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export function createJourneyEarth({ renderer }) {
+export function createJourneyEarth({ renderer, pomin = null }) {     // pomin(x, z, zapas): tu stoi dokładniejsze miasto, bez drugich domów i drzew
   const own = [], keep = o => (own.push(o), o);
   const b = enu(LAT, LON), P0 = ecef(LAT, LON, 4);
   const toE = v => [0, 1, 2].map(i => b.east[i] * v[0] + b.up[i] * v[1] - b.north[i] * v[2]);
   const mPad = new THREE.Matrix3().set(b.east[0], b.up[0], -b.north[0], b.east[1], b.up[1], -b.north[1], b.east[2], b.up[2], -b.north[2]);
   const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, clear: { lat: LAT, lon: LON, radiusKm: 28 }, scaled: true }), EU = earth.uniforms;
   EU.uStars.value = 0; EU.uGlow.value = 0;                         // gwiazdy rysuje scena Podróży
-  const land = createKolobrzeg({ keep, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+  const land = createKolobrzeg({ keep, pomin, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
   const clouds = createCumulus({ renderer, U: land.U, keep, seed: 11, count: 90, near: [] });
   for (const c of clouds.list) if (Math.hypot(c.x - HUMAN[0], c.z - HUMAN[1] - 1100) < 2600 + c.R) c.R = 0.5;      // droga w górę bez chmur
   const pad = new THREE.Group(); pad.add(land.group, clouds.group);

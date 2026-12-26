@@ -38,7 +38,7 @@ const VLOG = `#include <common>
 #include <logdepthbuf_pars_fragment>
 `;
 
-export function createKolobrzeg({ keep, path = 'assets/ziemia/kolobrzeg/', aniso = 4, complex = true }) {
+export function createKolobrzeg({ keep, path = 'assets/ziemia/kolobrzeg/', aniso = 4, complex = true, pomin = null }) {
   const group = new THREE.Group(); group.name = 'kolobrzeg';
   let disposed = false;
   const px1 = (r, g, b) => { const t = keep(new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1)); t.needsUpdate = true; return t; };
@@ -276,7 +276,7 @@ void main() {
   async function buildTown(buf) {
     const d = new DataView(buf), nG = d.getUint32(0, true), nF = d.getUint32(4, true), S = 3000, key = (x, z) => Math.floor((x + HALF) / S) + Math.floor((z + HALF) / S) * 10, A = new Map(), B = new Map();
     const put = (M, k, i) => { let l = M.get(k); if (!l) M.set(k, l = []); l.push(i); };
-    const skip = (x, z) => (Math.abs(x + 8765) < 45 && z < 1650) || Math.hypot(x + 9434, z - 1647) < 25 || Math.hypot(x + 7966, z - 2806) < 45;    // tu stoją dokładniejsze modele
+    const skip = (x, z) => (pomin && pomin(x, z, 5)) || (Math.abs(x + 8765) < 45 && z < 1650) || Math.hypot(x + 9434, z - 1647) < 25 || Math.hypot(x + 7966, z - 2806) < 45;    // tu stoją dokładniejsze modele
     let o = 8;
     for (let i = 0; i < nG; i++, o += 18) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; if (!skip(x, z)) put(A, key(x, z), o); }
     for (let i = 0; i < nF; i++) { const n = d.getUint16(o, true), x = d.getInt16(o + 10, true) / 2, z = d.getInt16(o + 12, true) / 2; if (!skip(x, z)) put(B, key(x, z), o); o += 10 + n * 4; }
@@ -348,14 +348,15 @@ void main() {
 
   // ---------------------------------------------------------------- las: drzewa stojące osobno (blisko) i kępy (dalej)
   const treeMats = [];       // drzewa.webp: górny rząd – sosna, brzoza, dąb, sosna 2; dolny – kępy (skraj lasu)
+  const drzewa = [];                                                      // położenia i wysokości, dla bliskich koron w 3D
   function buildTrees(buf) {
     const d = new DataView(buf), n = [d.getUint32(0, true), d.getUint32(4, true)], atlas = { value: px1(40, 60, 30) }, base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); let o = 8;
     loader.loadAsync(path + 'drzewa.webp').then(t => { if (disposed) return t.dispose(); t.anisotropy = 4; keep(t); atlas.value = t; }).catch(() => console.info('[teren] brak drzewa.webp'));
     for (let c = 0; c < 2; c++) {
       const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.attributes.position = base.attributes.position; g.attributes.uv = base.attributes.uv;
       const P = new Float32Array(n[c] * 3), T = new Uint8Array(n[c] * 4);
-      for (let i = 0; i < n[c]; i++, o += 8) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; P[i * 3] = x; P[i * 3 + 1] = heightAt(x, z) - 0.3; P[i * 3 + 2] = z; T[i * 4] = d.getUint8(o + 4); T[i * 4 + 1] = d.getUint8(o + 5); T[i * 4 + 2] = d.getUint8(o + 6); }
-      g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 3)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4)); g.instanceCount = n[c];
+      for (let i = 0; i < n[c]; i++, o += 8) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; P[i * 3] = x; P[i * 3 + 1] = heightAt(x, z) - (pomin && pomin(x, z, 2) ? 60 : 0.3); P[i * 3 + 2] = z; T[i * 4] = d.getUint8(o + 4); T[i * 4 + 1] = d.getUint8(o + 5); T[i * 4 + 2] = d.getUint8(o + 6); }
+      g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 3)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4)); g.instanceCount = n[c]; drzewa.push(P, T);
       const mat = keep(new THREE.ShaderMaterial({
         uniforms: { ...U, uAtlas: atlas, uFar2: { value: c ? 9000 : 2600 } }, alphaToCoverage: true, side: THREE.DoubleSide,
         vertexShader: VLOG + `attribute vec3 aP; attribute vec4 aT; uniform vec3 uEye; uniform float uFar2; uniform sampler2D uFar; varying vec2 vUv; varying vec3 vPos, vTint; varying float vH, vK;
@@ -400,7 +401,7 @@ void main() {
 
   let opaque = true;
   return {
-    group, U, heightAt, ready, collector, shadowOf, LOOKOUT,
+    group, U, heightAt, ready, drzewa, collector, shadowOf, LOOKOUT,
     // światło: sunP – kierunek na Słońce w układzie wyrzutni
     setSun(sunP) {
       const mu = sunP[1], T = sunTransmittance(0, Math.max(mu, -0.12)), day = smooth(-0.15, 0.4, mu);

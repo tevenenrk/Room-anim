@@ -9,12 +9,14 @@ export function krzywa(K) {
   return (t) => { if (t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1]; let i = 0; while (t > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], u = (t - K[i][0]) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * K[i][1] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * K[i + 1][1] + (u3 - u2) * h * m[i + 1]; };
 }
 export const LY = 9.4607e15, R_KSIEZYCA = 1.7374e6, D_KSIEZYCA = 3.844e8, AU = 1.496e11;
-export const WYS_POKOJU = 62;                    // podłoga pokoju nad plażą na starcie
+export const WYS_POKOJU = 70.7;                  // podłoga pokoju nad płytą startową (stół 6 m + rakieta)
 export const AZ_KATEDRY = 153;                   // azymut z plaży na katedrę: tam patrzy dziura w czasie pionowego lotu
 
 // ---------- scenariusz (sekundy) ----------
 export const T = { licz: 5, zero: 10, sciana: 12.2, start: 21, obrot: 47, orbita: 84, odlot: 122, ksiezyc: 153, uklad: 178, gwiazdy: 198, galaktyka: 216, grupa: 234, siec: 250, koniec: 272 };
-export const SCENY = [[0, 'Cisza w pokoju'], [T.licz, 'Odliczanie'], [T.zero, 'Zapłon, pokój się rozpada'], [T.start, 'Start pionowo, widok na katedrę'], [T.obrot, 'Obrót i pochylenie na zachód'], [T.orbita, 'Orbita nad Europą i Atlantykiem'], [T.odlot, 'Zejście z orbity, widok za siebie'], [T.ksiezyc - 9, 'Mijamy Księżyc'], [T.uklad - 9, 'Układ Słoneczny'], [T.gwiazdy - 8, 'Sąsiednie gwiazdy'], [T.galaktyka - 9, 'Droga Mleczna'], [T.grupa - 9, 'Galaktyki'], [T.siec - 9, 'Sieć kosmiczna'], [T.koniec - 12, 'Granica widzialnego Wszechświata']];
+// [początek, nazwa, krótki podpis na pasku]
+export const SCENY = [[0, 'Cisza w pokoju', 'Pokój'], [T.licz, 'Odliczanie'], [T.zero, 'Zapłon, pokój się rozpada', 'Zapłon'], [T.start, 'Start, widok na katedrę', 'Start'], [T.obrot, 'Obrót na zachód', 'Na zachód'], [T.orbita, 'Orbita nad Europą i Atlantykiem', 'Orbita'], [T.odlot, 'Zejście z orbity', 'Odlot'], [T.ksiezyc - 9, 'Mijamy Księżyc', 'Księżyc'], [T.uklad - 9, 'Układ Słoneczny', 'Planety'], [T.gwiazdy - 8, 'Sąsiednie gwiazdy', 'Gwiazdy'], [T.galaktyka - 9, 'Droga Mleczna', 'Droga Mleczna'], [T.grupa - 9, 'Galaktyki', 'Galaktyki'], [T.siec - 9, 'Sieć kosmiczna', 'Sieć'], [T.koniec - 12, 'Granica widzialnego Wszechświata', 'Granica']];
+export const ZWOLNIENIA = [[T.sciana + 1.2, 0.5, 1.5], [T.ksiezyc + 1, 0.5, 2.5]];      // domyślne strefy: [chwila, prędkość, połowa długości]
 const lg = Math.log10;
 // log10 wysokości nad plażą; po zejściu z orbity log10 odległości od środka Ziemi
 const wys = krzywa([[T.start, 0], [T.start + 3, lg(8)], [T.start + 7, lg(70)], [T.start + 12, lg(230)], [T.start + 19, lg(620)], [T.obrot, lg(2400)], [T.obrot + 12, lg(22000)], [T.obrot + 24, lg(110000)], [T.orbita, lg(290000)], [T.orbita + 14, lg(400000)], [T.odlot, lg(400000)]]);

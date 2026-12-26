@@ -1,81 +1,158 @@
 import * as THREE from 'three';
 import { V, clamp } from '../matma.js';
 import { Pokoj, SW } from '../pokoj.js';
+import { Ustawienie } from '../skan.js';
+import { Straz } from '../straz.js';
 import { createJourneyEarth, HUMAN } from '../ziemia/journey-earth.js';
 import { R_EARTH } from '../ziemia/earth.js';
 import { City } from '../miasto/godzilla/city.js';
 import { kolobrzeg } from '../miasto/godzilla/kolobrzeg.js';
-import { Lot, T, SCENY, WYS_POKOJU, krzywa } from './lot.js';
-import { Rakieta, stanowisko, Dym } from './rakieta.js';
+import { Lot, T, SCENY, ZWOLNIENIA, WYS_POKOJU, krzywa } from './lot.js';
+import { Rakieta, stanowisko, korony, Dym } from './rakieta.js';
 import { Kosmos } from './kosmos.js';
+import { Rozpad, PylRozpadu, nagraj } from './rozpad.js';
+import { Czas } from './czas.js';
+import { Pasek } from './pasek.js';
+import { Dzwiek } from './dzwiek.js';
 
-// Tryb rakiety: SZKIELET. Dwa obrazy jeden na drugim: najpierw świat (Kołobrzeg, Ziemia, kosmos), na nim pokój z rakietą.
-const $ = (id) => document.getElementById(id), par = new URLSearchParams(location.search), ss = THREE.MathUtils.smoothstep, info = (t) => { $('stan').textContent = t; };
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: par.has('test') }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.autoClear = false; renderer.setClearColor(0, 1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; $('app').append(renderer.domElement);
-const swiat = new THREE.Scene(), scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 1e9); swiat.matrixWorldAutoUpdate = true;
-const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x8a8a84, 1.7), sl = new THREE.DirectionalLight(0xfff0d8, 3.2); sl.castShadow = true; Object.assign(sl.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 50 }); sl.shadow.mapSize.set(1536, 1536); sl.shadow.bias = -0.0008; sl.shadow.normalBias = 0.022; scene.add(hemi, sl, sl.target);
+// Tryb rakiety. Cały obraz i dźwięk wynikają z jednej liczby: chwili na osi czasu, więc można ją dowolnie przewijać.
+// Dwa obrazy jeden na drugim: najpierw świat (Kołobrzeg, Ziemia, kosmos), na nim pokój z rakietą.
+const $ = (id) => document.getElementById(id), par = new URLSearchParams(location.search), test = par.has('test'), ss = THREE.MathUtils.smoothstep, info = (t) => { $('stan').textContent = t; };
+let skala = 0.95; try { skala = +localStorage.getItem('room-anim-rakieta-obraz') || 0.95; } catch { /* prywatne okno */ }
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: test }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.autoClear = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; $('app').append(renderer.domElement);
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(skala);
+const swiat = new THREE.Scene(), scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 1e9), trzes = new THREE.Group(); scene.add(trzes);
+const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x8a8a84, 1.7), sl = new THREE.DirectionalLight(0xfff0d8, 3.2); sl.castShadow = true; Object.assign(sl.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 2, far: 50 }); sl.shadow.mapSize.set(1536, 1536); sl.shadow.bias = -0.0008; sl.shadow.normalBias = 0.022; scene.add(hemi, sl, sl.target);
 const warstwa = new THREE.Group(); warstwa.matrixAutoUpdate = false; swiat.add(warstwa);
-export const SLON = V(-0.60, 0.66, 0.46).normalize();      // południowy zachód, dość wysoko: miasto oświetlone zza pleców
-const RAK = V(271, 0, -40);                                // stanowisko na plaży (układ terenu)
-const glowa = V(0.72, 1.22, -0.30), widok = { yaw: -Math.PI / 2, pitch: -0.03 }, S = { t: 0, gra: false, gotowe: false };
-let pokoj, W, lot, rak, dym, kos, miasto, zdarz = [], licznik, wieza;
+const SLON = V(-0.60, 0.66, 0.46).normalize(), RAK = V(271, 0, -40), MIASTO = [-149, 224];      // Słońce z południowego zachodu; stanowisko na plaży i miasto (układ terenu)
+const MIEJSCE = V(0.72, 1.22, -0.30), glowa = MIEJSCE.clone(), widok = { yaw: -Math.PI / 2, pitch: -0.03 }, G = { gotowe: false, xr: false, ar: false, klatki: 0, reczne: false, start: false };
+let pamiec = null; try { pamiec = localStorage; } catch { /* prywatne okno */ }
+const czas = new Czas(T.koniec, ZWOLNIENIA, pamiec), dzw = new Dzwiek(), pasek = new Pasek(czas, SCENY, $('pasek')), pasekVR = new Pasek(czas, SCENY); pasekVR.rozmiar(1024, 1.25);
+let las = null, pokoj, W, lot, rak, dym, kos, miasto = null, rozpad, pyl, tv, straz, ust, stan;
 
 // ---------- telewizor odlicza ----------
-class Licznik { constructor(tv) { this.c = document.createElement('canvas'); this.c.width = 512; this.c.height = 288; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.m = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.80).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.t })); this.m.position.set(3.195, 1.215, tv.z); this.n = null; scene.add(this.m); }
-  pokaz(n) { if (n === this.n) return; this.n = n; const g = this.c.getContext('2d'); g.fillStyle = '#04070d'; g.fillRect(0, 0, 512, 288); if (n === '') { this.t.needsUpdate = true; return; } g.fillStyle = '#9fc4e8'; g.font = '600 26px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(n === 'LIFTOFF' ? '' : 'LAUNCH IN', 256, 52); g.fillStyle = n === 'LIFTOFF' ? '#ffb14a' : '#ffffff'; g.font = `800 ${n === 'LIFTOFF' ? 90 : 210}px system-ui, sans-serif`; g.fillText(n, 256, n === 'LIFTOFF' ? 175 : 245); this.t.needsUpdate = true; } }
-
+class Licznik {
+  constructor() { this.c = document.createElement('canvas'); this.c.width = 512; this.c.height = 466; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.m = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.80).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.t })); this.m.position.set(3.195, 1.215, pokoj.tv.z); this.n = null; trzes.add(this.m); }
+  krok(t) {
+    this.m.visible = t < T.sciana + 0.02; if (!this.m.visible) return; const n = t < T.licz ? '' : t < T.zero ? String(clamp(5 - Math.floor(t - T.licz), 1, 5)) : 'IGNITION', f = n && n.length < 3 ? Math.floor(((t - T.licz) % 1) * 20) / 20 : 0, kl = n + f; if (kl === this.n) return; this.n = kl; const g = this.c.getContext('2d'), W = 512, H = 466; g.fillStyle = '#04070d'; g.fillRect(0, 0, W, H); this.t.needsUpdate = true; if (!n) return; const zap = n === 'IGNITION'; g.textAlign = 'center';
+    if (!zap) { g.lineWidth = 12; g.strokeStyle = '#1b2c47'; g.beginPath(); g.arc(256, 262, 158, 0, 7); g.stroke(); g.strokeStyle = '#ff9a3c'; g.beginPath(); g.arc(256, 262, 158, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); g.stroke(); g.fillStyle = '#9fc4e8'; g.font = '600 34px system-ui, sans-serif'; g.fillText('LAUNCH IN', 256, 66); g.fillStyle = '#fff'; g.font = '800 230px system-ui, sans-serif'; g.fillText(n, 256, 344); } else { g.fillStyle = '#ff7a26'; g.fillRect(0, 170, W, 126); g.fillStyle = '#120600'; g.font = '800 84px system-ui, sans-serif'; g.fillText(n, 256, 262, 480); }
+  }
+}
+const oddech = () => new Promise((r) => setTimeout(r, 0));
 async function wczytaj() {
-  info('Wczytuję pokój…'); pokoj = new Pokoj(scene, { pekaPodloga: 1.72 }); await pokoj.wczytaj('./assets/salon_na_skan.glb'); pokoj.g.traverse((o) => { if (o.material) o.material.toneMapped = false; });
-  info('Wczytuję Kołobrzeg i Ziemię…'); W = createJourneyEarth({ renderer }); warstwa.add(W.pad); swiat.add(W.shell); await W.ready; RAK.y = W.groundAt(RAK.x, RAK.z);
-  const C = V(-HUMAN[0], 0, -HUMAN[1]); { const p = W.fromLatLon(54.2013, 15.697, 0), q = W.fromLatLon(54.2013, 15.697, 1000); C.copy(p).addScaledVector(q.sub(p).normalize(), -R_EARTH); }
-  lot = new Lot(C, RAK.clone().add(V(0, WYS_POKOJU, 0))); rak = new Rakieta(scene); licznik = new Licznik(pokoj.tv);
-  const st = stanowisko(); st.g.position.copy(RAK); warstwa.add(st.g); wieza = st.W; dym = new Dym(st.g); { lot.krok(0); const x = V(1, 0, 0).applyQuaternion(lot.Q), z = V(0, 0, 1).applyQuaternion(lot.Q); wieza.position.copy(x).multiplyScalar(-9.5).addScaledVector(z, -4.5); st.g.children.forEach((o) => { void o; }); }
-  if (!par.has('bezmiasta')) { info('Buduję Kołobrzeg…'); await new Promise((r) => setTimeout(r, 20)); const g = new THREE.Group(); g.rotation.y = Math.PI; g.position.set(-149, W.groundAt(-300, 500) + 0.5, 224); warstwa.add(g); miasto = new City(g, 7, kolobrzeg()); miasto.g = g; g.traverse((o) => { const p = o.geometry?.parameters?.width; if (p === 4400) { o.visible = false; return; } if (!o.isMesh || o.isInstancedMesh) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (Math.abs(b.max.x - b.min.x - 4700) < 3) o.visible = false; });      // morze i dalekie okolice rysuje teren satelitarny
-    const h2 = new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6), s2 = new THREE.DirectionalLight(0xfff0dc, 1.9); swiat.add(h2, s2, s2.target); miasto.s = s2; }
-  lot.krok(T.koniec); kos = new Kosmos(swiat, lot.U.clone(), V(0, 0, 1).applyQuaternion(lot.Q), V(0, 1, 0).applyQuaternion(lot.Q), SLON);
-  odNowa(); S.gotowe = true; info(''); document.body.classList.add('gotowe'); if (par.has('t')) { S.gra = true; skocz(+par.get('t')); }
+  dzw.pobierz(); info('Wczytuję pokój…'); pokoj = new Pokoj(trzes, { pekaPodloga: 1.72, peka: { Dywan: 0.36 } }); const [, nagranie] = await Promise.all([pokoj.wczytaj('./assets/salon_na_skan.glb'), fetch('./assets/rakieta/rozpad.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  if (par.has('nagraj')) window.nagranie = nagraj(pokoj); try { rozpad = new Rozpad(pokoj, window.nagranie || nagranie); } catch (e) { console.info('rozpad liczony na miejscu:', e.message); info('Przygotowuję rozpad pokoju…'); await oddech(); rozpad = new Rozpad(pokoj, nagraj(pokoj)); } pyl = new PylRozpadu(trzes, pokoj, rozpad); { const { z0, z1 } = pokoj; straz = new Straz(scene, pokoj, (x, y, z) => x > (z < z0 + 0.02 || z > z1 - 0.02 ? 0.4 : 1.9)); }      // tylko to, czego już nie widać, a naprawdę nadal stoi
+  ust = new Ustawienie(renderer, pokoj.dane, [MIEJSCE.x, MIEJSCE.z]); tv = new Licznik();
+  info('Buduję Kołobrzeg…'); await oddech(); const gm = new THREE.Group(); let pomin = null; if (!par.has('bezmiasta')) {
+    miasto = new City(gm, 7, kolobrzeg()); miasto.g = gm; gm.rotation.y = Math.PI; gm.traverse((o) => { const p = o.geometry?.parameters?.width; if (p === 4400) { o.visible = false; return; } if (!o.isMesh || o.isInstancedMesh) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (Math.abs(b.max.x - b.min.x - 4700) < 3) o.visible = false; });      // morze i dalekie okolice rysuje teren satelitarny
+    // gdzie stoją domy dokładniejszego miasta, tam teren nie stawia drugich
+    const KR = 40, M = new Map(); for (const b of miasto.buildings) { const c = Math.cos(b.kat), s = Math.sin(b.kat), w = miasto.CW || 4; for (let i = 0; i <= b.nx; i++) for (let j = 0; j <= b.nz; j++) { const u = b.x0 + i * w, v = b.z0 + j * w, k = `${Math.floor((u * c - v * s) / KR)},${Math.floor((u * s + v * c) / KR)}`; let L = M.get(k); if (!L) M.set(k, L = []); if (!L.includes(b)) L.push(b); } }
+    pomin = (cx, cz, z) => { const x = -(cx - HUMAN[0] - MIASTO[0]), y = -(cz - HUMAN[1] - MIASTO[1]), L = M.get(`${Math.floor(x / KR)},${Math.floor(y / KR)}`); return !!L && L.some((b) => { const c = Math.cos(b.kat), s = Math.sin(b.kat), u = x * c + y * s - b.x0, v = y * c - x * s - b.z0, w = miasto.CW || 4; return u > -z && v > -z && u < b.nx * w + z && v < b.nz * w + z; }); };
+  }
+  info('Wczytuję Ziemię…'); W = createJourneyEarth({ renderer, pomin }); warstwa.add(W.pad); swiat.add(W.shell); await W.ready; RAK.y = W.groundAt(RAK.x, RAK.z) + 1.6;
+  const C = W.fromLatLon(54.2013, 15.697, 0); C.addScaledVector(W.fromLatLon(54.2013, 15.697, 1000).sub(C).normalize(), -R_EARTH); lot = new Lot(C, RAK.clone().add(V(0, WYS_POKOJU, 0))); rak = new Rakieta(trzes);
+  // stanowisko obrócone tak, żeby wieża stała za pokojem, a dziura w ścianie patrzyła na miasto
+  lot.krok(0); const x = V(1, 0, 0).applyQuaternion(lot.Q), kat = Math.atan2(-x.z, x.x), os = V(-0.25, 0, 0.17).applyQuaternion(lot.Q); const pad = W.pad.position; stan = stanowisko(W.land, RAK.x + os.x - pad.x, RAK.y - pad.y, RAK.z + os.z - pad.z, kat); for (const m of stan) m.frustumCulled = false;
+  dym = new Dym(warstwa, V(RAK.x + os.x, RAK.y, RAK.z + os.z), kat, (t) => { lot.krok(t); return { P: lot.P.clone().addScaledVector(lot.nos, -WYS_POKOJU), n: lot.nos.clone(), h: lot.h }; });
+  if (miasto) { gm.position.set(MIASTO[0], W.groundAt(-300, 500) + 0.5, MIASTO[1]); warstwa.add(gm); const h2 = new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6), s2 = new THREE.DirectionalLight(0xfff0dc, 1.9); swiat.add(h2, s2, s2.target); miasto.s = s2; las = korony(W.land, pad, RAK, x, pomin); warstwa.add(las); }
+  lot.krok(T.koniec); kos = new Kosmos(swiat, lot.U.clone(), V(0, 0, 1).applyQuaternion(lot.Q), V(0, 1, 0).applyQuaternion(lot.Q), SLON); kos.pkt.value = renderer.getPixelRatio();
+  G.gotowe = true; const pt = pasekVR.p; G.tex = new THREE.CanvasTexture(pt); panel.material.map = G.tex; panel.material.needsUpdate = true;
+  // rozgrzewka: każda scena rysuje się raz teraz, żeby potem obraz nie przycinał
+  if (!par.has('szybko')) { const L = [2, 13.4, 15.5, 22, 32, 45, 60, 75, 100, 126, 138, 156, 170, 184, 205, 216, 232, 255, 271]; panel.visible = straz.m.visible = true; for (let i = 0; i < L.length; i++) { info(`Przygotowuję obraz… ${Math.round((i / L.length) * 100)}%`); czas.t = L[i]; krok(0); kamera.position.copy(glowa); kamera.rotation.set(-0.05, widok.yaw, 0, 'YXZ'); rysuj(0.016); await oddech(); } panel.visible = straz.m.visible = false; }
+  czas.t = 0; czas.skok++; krok(0); info(''); document.body.classList.add('gotowe'); $('start').disabled = false; sprawdzXR(); if (par.has('t')) { czas.idz(+par.get('t')); zacznij(); }
 }
-// ---------- rozpad pokoju ----------
-function odNowa() {
-  S.t = 0; pokoj.odNowa(); zdarz = []; licznik.m.visible = true; licznik.pokaz(''); const r = (a, b) => a + Math.random() * (b - a), tv = pokoj.tv;
-  for (const k of pokoj.ciala) {
-    if (!k.rb) continue; const p = k.p0; let t = null, v = null;
-    if (k.nazwa === 'Sciana_E' || k.nazwa === 'Telewizor') { const od = Math.hypot(p.y - tv.y, p.z - tv.z); t = T.sciana + od * 0.42 + r(0, 0.25); v = V(r(3.5, 7), r(0.5, 3), (p.z - tv.z) * 1.3 + r(-1, 1)); }
-    else if (k.nazwa === 'Lampa') { t = T.sciana + 0.8; v = V(8, 4.5, 1.5); }
-    else if (k.rodzaj === 'sufit') { if (p.x < 0.32) continue; t = T.sciana + 1.0 + (3.4 - p.x) * 0.85 + r(0, 0.35); v = V(r(5.5, 8.5) + (3.4 - p.x) * 0.8, r(4, 6), (p.z - 0.2) * 1.2 + r(-1, 1)); }
-    else if (k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_S') { if (p.x < 0.42 - p.y * 0.1) continue; t = T.sciana + 1.8 + (3.4 - p.x) * 0.9 + r(0, 0.4); v = V(r(0.5, 3), r(0, 2), (k.nazwa === 'Sciana_N' ? -1 : 1) * r(3, 6)); }
-    else if (k.rodzaj === 'podloga') { if (p.x < 1.95) continue; t = T.sciana + 3.4 + (3.4 - p.x) * 1.7 + r(0, 0.5); v = V(r(0, 0.8), r(-1.5, 0), r(-0.6, 0.6)); }
-    else if (p.x > 1.93 && k.nazwa !== 'Kanapa') { t = T.sciana + 3.3 + Math.max(0, 3.2 - p.x) * 1.5 + r(0, 0.4); v = V(r(1.0, 2.6), r(0, 1), r(-0.8, 0.8)); } else if (k.nazwa === 'Dywan') { t = T.sciana + 5.2; v = V(3.6, 0.8, 0); }
-    if (t !== null) zdarz.push([t, k, v]);
-    if (t !== null && k.rodzaj !== 'podloga') zdarz.push([Math.max(t + 1.6, T.sciana + 5.5), k, 'podmuch']);
-  } zdarz.sort((a, b) => a[0] - b[0]);
-}
-const dzienK = krzywa([[T.zero, 0], [T.sciana, 0], [T.sciana + 3.5, 1]]);
-function krok(dt) {
-  if (!S.gotowe) return; if (S.gra) S.t = Math.min(T.koniec, S.t + dt); const t = S.t; lot.krok(t);
-  if (t < T.licz) licznik.pokaz(''); else if (t < T.zero) licznik.pokaz(String(Math.max(1, 5 - Math.floor(t - T.licz)))); else licznik.pokaz('LIFTOFF'); licznik.m.visible = t < T.sciana + 0.02;
-  while (zdarz.length && zdarz[0][0] <= t) { const [, k, v] = zdarz.shift(); if (v === 'podmuch') { const p = k.p; if (p.y > -0.4 && p.x < 2.6) k.rb.setLinvel({ x: 6.5, y: 3.2, z: (p.z - 0.2) * 1.5 }, true); } else pokoj.odczep(k, v); } if (S.gra) { pokoj.brudne = false; pokoj.krok(dt, null); pokoj.pylKolejka.length = 0; for (const k of pokoj.ciala) if (k.wolne && !k.ukryte && k.p.y < -75) { k.ukryte = true; k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.sleep(); k.zm = true; pokoj.poz[k.id * 8 + 3] = 0; pokoj.tex.needsUpdate = true; } }
-  // światło w pokoju
-  const dz = dzienK(t), wPrzestrzeni = ss(Math.log10(1 + lot.h), 4.2, 5.1); SW.uDzien.value = dz; SW.uLampa.value = 1 - 0.55 * dz; pokoj.swiatlo(); SW.uNiebo.value.setRGB(0.72, 0.86, 1.05).lerp(new THREE.Color(0.16, 0.24, 0.42), wPrzestrzeni); if (lot.d > 5e8) SW.uNiebo.value.multiplyScalar(0.8);
-  const sd = SLON.clone().applyQuaternion(lot.Qi); sl.position.copy(sd).multiplyScalar(26).add(V(1.7, 1, 0)); sl.target.position.set(1.7, 1, 0); hemi.intensity = 1.7 - 1.1 * wPrzestrzeni; const pr = ss(Math.log10(1 + lot.h), 4.3, 5.1); rak.g.visible = dz > 0; rak.krok(t, lot.g, lot.ciag, pr);
-  dym.u.t.value = t < T.zero ? -1 : t - T.zero;
-}
-const _q = new THREE.Quaternion(), JED = new THREE.Matrix4();
-function rysuj() {
-  const t = S.t, w = lot.wstrzas * (S.gra || par.has('test') ? 1 : 0), dr = V(Math.sin(t * 47) + Math.sin(t * 71 + 1), Math.sin(t * 53 + 2) + Math.sin(t * 83), Math.sin(t * 61 + 4)).multiplyScalar(0.0035 * w); kamera.position.add(dr); kamera.updateMatrixWorld();
-  const M = lot.macierz(), wid = SW.uDzien.value > 0 || t >= T.sciana; warstwa.matrix.copy(M); warstwa.matrixWorldNeedsUpdate = true; const ziemia = lot.d < 3e10; warstwa.visible = ziemia && lot.h < 9e4 && lot.d < 7e6;
-  W.update(0.016, { M, quat: lot.Qi, k: lot.k, eyeW: kamera.position, sun: SLON, parentInv: JED, parentQuat: _q, visible: ziemia }); { const U = W.earth.uniforms, w = ss(Math.log10(1 + lot.h), 4.6, 5.3); U.uExposure.value *= 1 - 0.18 * w; U.uCloudK.value = 1 - 0.42 * w; } W.pad.visible = warstwa.visible;
-  if (miasto) { const og = V().copy(kamera.position).applyMatrix4(M.clone().invert()), oc = V(-(og.x + 149), og.y - miasto.g.position.y, -(og.z - 224)); miasto.g.visible = lot.h < 2600; if (miasto.g.visible) { miasto.update(0.016, null, oc); miasto.wlasne?.update?.(0.016, oc, oc, V(0, 0, -1)); } miasto.s.position.copy(SLON).applyQuaternion(lot.Qi).multiplyScalar(100); miasto.s.target.position.set(0, 0, 0); }
-  kos.krok(lot, 1 - ss(Math.log10(1 + lot.h), 4.35, 5.0)); renderer.shadowMap.needsUpdate = true;
-  renderer.clear(); if (wid) renderer.render(swiat, kamera); renderer.clearDepth(); renderer.render(scene, kamera); kamera.position.sub(dr);
-}
-function skocz(t) { const g = S.gra; S.gra = true; odNowa(); while (S.t < t - 1e-6) { const d = Math.min(1 / 60, t - S.t); if (S.t > 34) { S.t = t; krok(0); break; } krok(d); } S.gra = g; }
 
-// ---------- komputer ----------
-let mysz = null; renderer.domElement.addEventListener('pointerdown', (e) => { mysz = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { mysz = null; }); addEventListener('pointermove', (e) => { if (!mysz) return; widok.yaw += (e.clientX - mysz[0]) * 0.0032; widok.pitch = clamp(widok.pitch + (e.clientY - mysz[1]) * 0.0032, -1.5, 1.5); mysz = [e.clientX, e.clientY]; });
-addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-const os = $('os'); for (const [t, n] of SCENY) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { S.gra = true; skocz(t + 0.01); }; os.append(b); b.dataset.t = t; }
-$('start').onclick = () => { if (!S.gotowe) return; if (S.t >= T.koniec) odNowa(); S.gra = !S.gra; $('start').textContent = S.gra ? 'Pauza' : 'Start'; }; addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('start').click(); } });
-let ost = 0; function klatka(c) { const dt = Math.min(0.05, (c - ost) / 1000); ost = c; if (!S.gotowe) return; krok(dt); kamera.position.copy(glowa); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); rysuj(); $('czas').textContent = `${S.t.toFixed(0)} s / ${T.koniec} s`; let a = null; for (const b of os.children) { b.classList.remove('tu'); if (+b.dataset.t <= S.t) a = b; } a?.classList.add('tu'); $('start').textContent = S.gra ? 'Pauza' : 'Start'; }
-Object.assign(window, { RAK: { S, T, SCENY, THREE, V, renderer, swiat, scene, kamera, glowa, widok, krok, rysuj, skocz, SW, get lot() { return lot; }, get pokoj() { return pokoj; }, get miasto() { return miasto; }, get W() { return W; }, get kos() { return kos; }, get rak() { return rak; }, warstwa } });
-wczytaj().then(() => { window.gotowe = 1; if (!par.has('test')) renderer.setAnimationLoop(klatka); }).catch((e) => { console.error(e); info('Nie udało się wczytać: ' + e.message); });
+// ---------- stan sceny wprost z chwili na osi czasu ----------
+const dzienK = krzywa([[T.zero, 0], [T.sciana, 0], [T.sciana + 3.5, 1]]), NIEBO = new THREE.Color(0.72, 0.86, 1.05), KOSMOS = new THREE.Color(0.16, 0.24, 0.42), sd = V(), sdCien = V();
+let cienT = -1, nr = 0;
+function krok(dt) {
+  czas.krok(dt); const t = czas.t; lot.krok(t); tv.krok(t); const ruch = rozpad.krok(t), dz = dzienK(t), pr = ss(Math.log10(1 + lot.h), 4.2, 5.1); pyl.krok(t, dz);
+  SW.uDzien.value = dz; SW.uLampa.value = 1 - 0.55 * dz; SW.uNiebo.value.copy(NIEBO).lerp(KOSMOS, pr); if (lot.d > 5e8) SW.uNiebo.value.multiplyScalar(0.8); sd.copy(SLON).applyQuaternion(lot.Qi); sl.position.copy(sd).multiplyScalar(26).add(sl.target.position.set(1.2, 1, 0.1)); hemi.intensity = 1.7 - 1.1 * pr;
+  rak.g.visible = dz > 0; rak.krok(t, lot.g, lot.ciag, ss(Math.log10(1 + lot.h), 4.3, 5.1)); dym.krok(t, V().copy(lot.P).addScaledVector(lot.nos, -WYS_POKOJU), lot.ciag, lot.h, SLON); const w = lot.wstrzas; trzes.position.set(Math.sin(t * 47) + Math.sin(t * 71 + 1), Math.sin(t * 53 + 2) + Math.sin(t * 83), Math.sin(t * 61 + 4)).multiplyScalar(0.0034 * w);
+  // cienie w pokoju odświeżamy tylko wtedy, gdy coś się rusza albo Słońce świeci już z innej strony
+  if (dz > 0 && ((ruch && nr % JAK_CIEN[JAK.p] === 0) || (sd.distanceTo(sdCien) > 0.012 && nr % 2 === 0) || Math.abs(t - cienT) > 3)) { renderer.shadowMap.needsUpdate = true; sdCien.copy(sd); cienT = t; }
+}
+// obraz z kamer gogli prześwituje tam, gdzie alfa < 1, a materiały świata wpisują w nią różne rzeczy: w locie alfa jest zamrożona na 1
+const gl = renderer.getContext(), maska = gl.colorMask.bind(gl); let bezAlfy = false; gl.colorMask = (r, g, b, a) => maska(r, g, b, a && !bezAlfy);
+const _q = new THREE.Quaternion(), JED = new THREE.Matrix4(), _i = new THREE.Matrix4(), oko = V(), okoM = V(), kierM = V(0, 0, -1);
+function rysuj(dt) {
+  const t = czas.t, M = lot.macierz(), wid = t >= T.sciana - 0.01, ziemia = wid && lot.d < 3e10; oko.setFromMatrixPosition(kamera.matrixWorld); if (!renderer.xr.isPresenting) { kamera.updateMatrixWorld(); oko.copy(kamera.position); }
+  warstwa.matrix.copy(M); warstwa.matrixWorldNeedsUpdate = true; warstwa.visible = ziemia && lot.h < 9e4 && lot.d < 7e6;
+  W.update(dt, { M, quat: lot.Qi, k: lot.k, eyeW: oko, sun: SLON, parentInv: JED, parentQuat: _q, visible: ziemia }); if (ziemia) { const U = W.earth.uniforms, w = ss(Math.log10(1 + lot.h), 4.6, 5.3); U.uExposure.value *= 1 - 0.18 * w; U.uCloudK.value = 1 - 0.42 * w; } W.pad.visible = warstwa.visible; for (const m of stan) m.visible = lot.h < 9000;
+  if (miasto) { las.visible = lot.h < 3500; miasto.g.visible = warstwa.visible && lot.h < 2600; if (miasto.g.visible) { okoM.copy(oko).applyMatrix4(_i.copy(M).invert()); okoM.set(-(okoM.x - MIASTO[0]), okoM.y - miasto.g.position.y, -(okoM.z - MIASTO[1])); miasto.update(dt, null, okoM); miasto.wlasne?.update?.(dt, okoM, okoM, kierM); } miasto.s.position.copy(SLON).applyQuaternion(lot.Qi).multiplyScalar(100); }
+  kos.krok(lot, wid ? 1 - ss(Math.log10(1 + lot.h), 4.35, 5.0) : 1);
+  const przez = G.ar && naZiemi(); renderer.state.buffers.color.setClear(0, 0, 0, przez ? 0 : 1, false); bezAlfy = false; maska(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (wid) { bezAlfy = true; maska(true, true, true, false); renderer.render(swiat, kamera); bezAlfy = false; maska(true, true, true, true); gl.clear(gl.DEPTH_BUFFER_BIT); } renderer.render(scene, kamera);
+}
+const naZiemi = () => !G.start;      // przed startem: pokój półprzezroczysty, żeby sprawdzić dopasowanie do prawdziwego
+
+// ---------- start i menu ----------
+function zacznij() { if (!G.gotowe) return; dzw.start(); if (G.reczne) { G.reczne = false; ust.zapisz(); } G.start = true; document.body.classList.add('gra'); if (!czas.gra) czas.przelacz(); if (G.xr) naStolik(); }
+function akcja(a) {
+  if (a === 'wyjdz') { if (G.xr) renderer.xr.getSession()?.end(); else menu(); } else if (a === 'reczne') { G.reczne = !G.reczne; if (!G.reczne) ust.zapisz(); } else if (a === 'obroc') { if (ust.naSkan || ust.wolna) { ust.obroc(); if (!ust.skan && ust.wolna) ust.popraw(0, 0, Math.PI, V(1.7, 0, 0.17)); } } else if (a === 'zero') ust.bezPoprawek(); else if (a === 'skan') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); } else if (a === 'schowaj') panel.visible = false;
+}
+function menu() { czas.gra = false; czas.idz(0); G.start = false; document.body.classList.remove('gra'); }
+// pasek: wspólna obsługa po naciśnięciu; pierwsze „Start” zaczyna lot
+function poPasku(a) { dzw.start(); if (a) akcja(a); if (!G.start && (czas.gra || czas.t > 0)) { const g = czas.gra; zacznij(); czas.gra = g; } }
+
+// ---------- pasek na stoliku w goglach ----------
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthTest: false, depthWrite: false })); panel.renderOrder = 100; panel.visible = false; scene.add(panel);
+const kropka = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a0, depthTest: false, transparent: true })); kropka.renderOrder = 102; kropka.visible = false; scene.add(kropka); let panelSzer = 0.6;
+function naStolik() { panelSzer = 0.58; panel.position.set(1.50, 0.66, -0.48); G.dol = 0.52; panel.lookAt(glowa.x, Math.max(1.0, glowa.y), glowa.z); panel.visible = true; }
+function przedOczy() { const f = V(0, 0, -1).applyQuaternion(kamera.quaternion).setY(0).normalize(); panelSzer = 0.66; G.dol = null; panel.position.copy(glowa).addScaledVector(f, 0.85).add(V(0, -0.2, 0)); panel.lookAt(glowa.x, glowa.y - 0.05, glowa.z); panel.visible = true; }
+let panelT = 0;
+function rysujPanel(dt) {
+  if (!panel.visible) return; const p = pasekVR; panelT -= dt; if (czas.gra && !p.trzyma && p.hover === G.hovO && panelT > 0) return; panelT = 0.22; G.hovO = p.hover;
+  if (!G.start) { const L = []; if (!ust.ar) L.push(['Usiądź. Animacja jest pomyślana na siedząco, z miejsca na kanapie.']); else if (ust.naSkan) L.push([ust.pewne ? 'Pokój pasuje do skanu. Sprawdź ściany i usiądź na kanapie.' : 'Pokój nałożony na skan. Jeśli stoi tyłem do przodu, wybierz „Obróć o 180°”.', ust.pewne ? '#a6e08a' : '#ffcf8a']); else L.push([ust.t < 3 ? 'Szukam skanu tego pokoju…' : 'Nie widzę skanu tego pokoju. Model stoi wokół Ciebie, usiądź i nie chodź.', '#ffcf8a']); L.push([G.reczne ? 'Prawa gałka przesuwa, lewa obraca.' : 'Prawdziwe meble nadal stoją, nawet gdy ich nie widać!', '#f2c566']); L.push(['W locie: A pauza · B lub Y chowa pasek · prawa gałka ◀▶ przewija, ▲▼ tempo']); p.linie = L; p.dod = [...(ust.ar ? [[{ id: 'reczne', t: G.reczne ? 'Gotowe, zapisz' : 'Dopasuj ręcznie', kol: G.reczne ? '#8a6414' : undefined }, { id: 'obroc', t: 'Obróć o 180°' }, { id: 'zero', t: 'Usuń poprawkę' }, { id: 'skan', t: 'Zeskanuj pokój' }]] : []), [{ id: 'wyjdz', t: 'Wyjdź z gogli', kol: '#3c2a30' }]]; } else { p.linie = []; p.dod = p.pelny ? [[{ id: 'schowaj', t: 'Schowaj pasek (B lub Y)' }, { id: 'wyjdz', t: 'Wyjdź z gogli', kol: '#3c2a30' }]] : []; }
+  if (p.rysuj()) { if (p.nowyRozmiar) { p.nowyRozmiar = false; G.tex.dispose(); G.tex = new THREE.CanvasTexture(p.p); G.tex.colorSpace = THREE.SRGBColorSpace; G.tex.generateMipmaps = false; G.tex.minFilter = THREE.LinearFilter; panel.material.map = G.tex; } G.tex.needsUpdate = true; } panel.scale.set(panelSzer, (panelSzer * p.H) / p.W, 1); if (G.dol !== null) panel.position.y = G.dol + panel.scale.y * 0.40;
+}
+// ---------- kontrolery ----------
+const ray = new THREE.Raycaster(), pady = [0, 1].map((i) => { const c = renderer.xr.getController(i), l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.8, depthTest: false })); l.renderOrder = 101; l.visible = false; c.add(l); scene.add(c); const o = { c, l, zr: null, prz: [], poz: V(), uv: null }; c.addEventListener('connected', (e) => { o.zr = e.data; }); c.addEventListener('disconnected', () => { o.zr = null; o.uv = null; if (G.trzyma === o) pusc(); });
+  c.addEventListener('selectstart', () => { if (!G.xr) return; dzw.start(); if (o.uv) { G.trzyma = o; poPasku(pasekVR.nacisnij(o.uv.x * pasekVR.W, (1 - o.uv.y) * pasekVR.H)); panelT = 0; puls(o, 0.3, 20); } else if (!panel.visible && !o.zr?.gamepad?.buttons?.[4]) naStolik(); }); c.addEventListener('selectend', () => { if (G.trzyma === o) pusc(); }); return o; });
+function pusc() { G.trzyma = null; pasekVR.pusc(); }
+function puls(o, sila, ms) { const h = o.zr?.gamepad?.hapticActuators?.[0]; if (h?.pulse) h.pulse(clamp(sila), ms).catch?.(() => {}); }
+let drgT = 0;
+function rece(dt) {
+  let hov = null; kropka.visible = false; if (czas.gra && lot.wstrzas > 0.1 && (drgT -= dt) < 0) { drgT = 0.1; for (const o of pady) puls(o, lot.wstrzas * 0.45, 90); }
+  for (const o of pady) {
+    o.uv = null; o.l.visible = false; if (!o.zr) continue; o.poz.setFromMatrixPosition(o.c.matrixWorld);
+    if (panel.visible) { ray.ray.origin.copy(o.poz); ray.ray.direction.set(0, 0, -1).transformDirection(o.c.matrixWorld); const h = ray.intersectObject(panel, false)[0]; o.l.visible = !!h || !G.start; o.l.scale.z = h ? h.distance : 1.2; if (h) { o.uv = h.uv.clone(); kropka.visible = true; kropka.position.copy(h.point); const b = pasekVR.traf(h.uv.x * pasekVR.W, (1 - h.uv.y) * pasekVR.H); if (b) hov = b.id; } if (G.trzyma === o && h) { pasekVR.ciagnij(h.uv.x * pasekVR.W); panelT = 0; } }
+    const gp = o.zr.gamepad; if (!gp || o.zr.hand) continue; const p = gp.buttons.map((b) => b.pressed), nowy = (i) => p[i] && !o.prz[i]; if (nowy(4)) { czas.przelacz(); poPasku(null); } if (nowy(5)) { if (panel.visible && G.start) panel.visible = false; else przedOczy(); panelT = 0; } o.prz = p;
+    const os = [2, 3].map((i) => { const v = gp.axes[i] || 0; return Math.abs(v) > 0.25 ? v : 0; });
+    if (!G.start) { if (G.reczne) { if (o.zr.handedness === 'left') { if (os[0]) ust.popraw(0, 0, -os[0] * 0.15 * dt, glowa); } else if (os[0] || os[1]) { const f = V(0, 0, -1).applyQuaternion(kamera.quaternion).setY(0).normalize(), v = 0.22 * dt; ust.popraw((-f.z * os[0] - f.x * os[1]) * v, (f.x * os[0] - f.z * os[1]) * v, 0, glowa); } } } else if (o.zr.handedness === 'right' && (os[0] || os[1])) { if (Math.abs(os[0]) >= Math.abs(os[1])) czas.idz(czas.t + os[0] * Math.abs(os[0]) * 14 * dt); else czas.fTempo -= os[1] * 0.35 * dt; panelT = Math.min(panelT, 0.05); }
+  } pasekVR.hover = hov;
+}
+async function wejdz(tryb) {
+  if (!G.gotowe) return; try {
+    dzw.start(); const ar = tryb === 'immersive-ar', s = await navigator.xr.requestSession(tryb, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', ...(ar ? ['plane-detection', 'mesh-detection'] : [])] }); G.xr = true; G.ar = ar; menu(); G.klatki = 0; await ust.start(s, ar); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {}); document.body.classList.add('xr'); kos.pkt.value = 1.5; JAK.t = -4; JAK.sr = 0;
+    s.addEventListener('end', () => { G.xr = G.ar = false; ust.koniec(); G.reczne = false; panel.visible = kropka.visible = false; for (const o of pady) o.l.visible = false; pusc(); document.body.classList.remove('xr'); menu(); SW.uKryj.value = 1; glowa.copy(MIEJSCE); kos.pkt.value = renderer.getPixelRatio(); okno(); });
+  } catch (e) { console.error(e); info('Nie udało się wejść w tryb gogli: ' + e.message); }
+}
+async function sprawdzXR() { const x = navigator.xr, ma = async (t) => { try { return !!(await x?.isSessionSupported(t)); } catch { return false; } }, [ar, vr] = await Promise.all([ma('immersive-ar'), ma('immersive-vr')]); $('ar').disabled = !ar; $('vr').disabled = !vr; if (!ar && !vr) $('uwaga').textContent = isSecureContext ? 'Ta przeglądarka nie obsługuje gogli. Otwórz stronę w przeglądarce na Quest albo obejrzyj podgląd.' : 'Gogle działają tylko na stronie z https://'; }
+
+// ---------- płynność: gdy gogle nie wyrabiają, po kolei schodzimy z rzeczy najmniej widocznych ----------
+const JAK = { p: 0, sr: 0, t: 0 }, JAK_CIEN = [2, 3, 4, 5];
+function jakosc(ms) {
+  if (!renderer.xr.isPresenting || !czas.gra || ms > 120) return; JAK.t += ms / 1000; JAK.sr += (ms - JAK.sr) * 0.03; const cel = 1000 / (renderer.xr.getSession()?.frameRate || 72); if (JAK.t < 1.5 || JAK.sr < cel * 1.12) return; JAK.t = 0;
+  if (JAK.p < 3) { JAK.p++; dym.m.geometry.instanceCount = Math.round(dym.n * [1, 0.75, 0.5, 0.4][JAK.p]); if (JAK.p === 2) renderer.xr.setFoveation(1); } else if (skala > 0.68) { skala = Math.max(0.65, skala - 0.08); JAK.t = -20; try { localStorage.setItem('room-anim-rakieta-obraz', skala.toFixed(2)); } catch { /* bez zapisu */ } renderer.xr.isPresenting || renderer.xr.setFramebufferScaleFactor(skala); }      // ostrość zmieni się przy następnym wejściu
+}
+
+// ---------- komputer i telefon ----------
+let mysz = null; const el = renderer.domElement; el.addEventListener('pointerdown', (e) => { mysz = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }); addEventListener('pointerup', () => { mysz = null; }); el.addEventListener('pointermove', (e) => { if (!mysz) return; widok.yaw += (e.clientX - mysz[0]) * 0.0032; widok.pitch = clamp(widok.pitch + (e.clientY - mysz[1]) * 0.0032, -1.5, 1.5); mysz = [e.clientX, e.clientY]; });
+const pc = $('pasek'), pkt = (e) => { const r = pc.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * pasek.W, ((e.clientY - r.top) / r.height) * pasek.H]; }; pc.addEventListener('pointerdown', (e) => { pc.setPointerCapture(e.pointerId); poPasku(pasek.nacisnij(...pkt(e))); }); pc.addEventListener('pointermove', (e) => { const [x, y] = pkt(e); if (pasek.trzyma) pasek.ciagnij(x); else { pasek.hover = e.pointerType === 'mouse' ? pasek.traf(x, y)?.id || null : null; pc.style.cursor = pasek.hover ? 'pointer' : 'default'; } }); for (const n of ['pointerup', 'pointercancel']) pc.addEventListener(n, () => pasek.pusc()); pc.addEventListener('pointerleave', () => { pasek.hover = null; });
+function okno() { if (renderer.xr.isPresenting) return; const a = innerWidth / innerHeight; kamera.aspect = a; kamera.fov = a < 1 ? 88 : 78; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); const sz = Math.min(innerWidth - 12, 980), W = sz < 700 && innerHeight > innerWidth * 1.1 ? 560 : 1024; pasek.rozmiar(W, (sz / W) * Math.min(2, devicePixelRatio)); pc.style.width = sz + 'px'; } addEventListener('resize', okno); okno();
+addEventListener('keydown', (e) => { if (!G.gotowe || G.xr || e.target.tagName === 'BUTTON') return; const k = e.code; if (k === 'Space') { e.preventDefault(); if (!G.start) zacznij(); else czas.przelacz(); } else if (!G.start) return; else if (k === 'ArrowLeft') czas.idz(czas.t - 5); else if (k === 'ArrowRight') czas.idz(czas.t + 5); else if (k === 'ArrowUp') czas.fTempo += 0.1; else if (k === 'ArrowDown') czas.fTempo -= 0.1; else if (k === 'Escape') menu(); });
+$('start').onclick = (e) => { e.target.blur(); zacznij(); }; $('ar').onclick = () => wejdz('immersive-ar'); $('vr').onclick = () => wejdz('immersive-vr'); document.addEventListener('visibilitychange', () => { if (document.hidden && !G.xr) czas.gra = false; });
+
+let ost = 0; const przod = V(), gora = V();
+function klatka(c, fr) {
+  const ms = c - ost, dt = clamp(ms / 1000, 0.001, 0.05); ost = c; if (!G.gotowe) return; nr++; jakosc(ms);
+  if (renderer.xr.isPresenting) {
+    ust.krok(fr, dt, !G.start); renderer.xr.updateCamera(kamera); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20) przedOczy(); if (!G.start && panel.visible && ust.poza !== G.poza) { G.poza = ust.poza; if (!G.reczne) przedOczy(); } rece(dt);
+  } else { kamera.position.copy(MIEJSCE); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); kamera.updateMatrixWorld(); }
+  const kr = G.ar && !G.start ? 0.6 : 1; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * 6); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
+  krok(dt); if (renderer.xr.isPresenting) rysujPanel(dt); else if (G.start) pasek.rysuj(); przod.set(0, 0, -1).applyQuaternion(kamera.quaternion); gora.set(0, 1, 0).applyQuaternion(kamera.quaternion); dzw.krok(czas.t, czas.gra, czas.predkosc, czas.skok, glowa, przod, gora);
+  straz.krok(G.ar && ust.naSkan && G.start && czas.t > T.sciana ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); rysuj(dt);
+}
+Object.assign(window, { RAK: { G, T, SCENY, THREE, V, renderer, swiat, scene, kamera, glowa, widok, czas, dzw, pasek, pasekVR, panel, pady, krok, rysuj, klatka, zacznij, menu, JAK, SW, warstwa, get lot() { return lot; }, get pokoj() { return pokoj; }, get miasto() { return miasto; }, get W() { return W; }, get kos() { return kos; }, get rak() { return rak; }, get rozpad() { return rozpad; }, get ust() { return ust; }, get straz() { return straz; }, get dym() { return dym; } } });
+wczytaj().then(() => { window.gotowe = 1; if (!test) renderer.setAnimationLoop(klatka); }).catch((e) => { console.error(e); info('Nie udało się wczytać: ' + e.message); });

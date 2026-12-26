@@ -50,7 +50,7 @@ export function dopasuj(dane, items) {
 const poza = (u) => new THREE.Matrix4().makeRotationY(u.rot).setPosition(u.x, u.y || 0, u.z);
 
 export class Ustawienie {
-  constructor(renderer, dane) { this.r = renderer; this.dane = dane; this.kor = { x: 0, z: 0, rot: 0, ...odczyt('room-anim-korekta', {}) }; this.obrot = odczyt('room-anim-obrot', 0); this.koniec(); }
+  constructor(renderer, dane, miejsce = [1.2, 0.55]) { this.r = renderer; this.dane = dane; this.miejsce = miejsce; this.kor = { x: 0, z: 0, rot: 0, ...odczyt('room-anim-korekta', {}) }; this.obrot = odczyt('room-anim-obrot', 0); this.koniec(); }
   koniec() { this.sesja = null; this.baza = null; this.naSkan = this.pewne = false; this.poza = null; this.wolna = null; this.zegar = 0; this.t = 0; }
   async start(sesja, ar) {
     this.koniec(); this.sesja = sesja; this.ar = ar; try { this.baza = await sesja.requestReferenceSpace('local-floor'); } catch { this.baza = await sesja.requestReferenceSpace('local'); this.bezPodlogi = true; }
@@ -58,7 +58,7 @@ export class Ustawienie {
     this.baza.addEventListener?.('reset', (e) => { if (e.transform) { const m = new THREE.Matrix4().fromArray(e.transform.matrix).invert(); for (const k of ['skan', 'wolna']) if (this[k]) this[k] = new THREE.Matrix4().multiplyMatrices(m, this[k]); this.zastosuj(); } this.pilne = this.naSkan; this.zegar = 0.2; });
   }
   // stojący gdzie indziej gracz trafia przed kanapę, twarzą do telewizora
-  postaw(glowa, przod) { const px = 1.2, pz = 0.55, cel = Math.atan2(3.42 - px, -0.385 - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
+  postaw(glowa, przod) { const [px, pz] = this.miejsce, cel = Math.atan2(3.42 - px, -0.385 - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
   zastosuj() {
     if (!this.baza) return; const m = this.naSkan ? this.skan.clone().multiply(poza(this.kor)) : this.wolna; if (!m) return; this.poza = m; const p = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(p, q, new THREE.Vector3());
     this.r.xr.setReferenceSpace(this.baza.getOffsetReferenceSpace(new XRRigidTransform({ x: p.x, y: p.y, z: p.z }, { x: q.x, y: q.y, z: q.z, w: q.w })));
