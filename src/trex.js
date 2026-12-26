@@ -18,7 +18,7 @@ export class Trex extends Dino {
     this.sp = { y: new Sprezyna(0, 1.7, 0.5), kuc: new Sprezyna(0, 1.6, 0.9), bok: new Sprezyna(0, 1.5, 0.85), pochyl: new Sprezyna(0, 1.4, 0.8), skret: new Sprezyna(0, 1.4, 0.8), przechyl: new Sprezyna(0, 1.6, 0.7), twist: new Sprezyna(0, 1.8, 0.8), wysun: new Sprezyna(0, 1.3, 0.9), pysk: new Sprezyna(0.05, 6, 0.75), roll: new Sprezyna(0, 2.5, 0.7), lapy: new Sprezyna(0, 2.4, 0.35), ogY: new Sprezyna(0, 0.9, 0.7), ogP: new Sprezyna(0, 0.9, 0.7) };
     this.glP = new SprezynaV(V(0, 4.3, 3.5), 1.3, 0.85); this.glK = new SprezynaV(V(0, 0, 1), 1.8, 0.8); this.szP = SZ.map((n) => k[n].p0.clone());
     this.og = Array.from({ length: 10 }, (_, i) => ({ y: new Sprezyna(0, 1.5 - i * 0.075, 0.32), p: new Sprezyna(0, 1.7 - i * 0.08, 0.38) }));
-    this.oddech = 0; this.zadyszka = 0.25; this.kan = {}; this.wst = 0; this.glS = 1.1; k.glowa.S = V(1.1, 1.1, 1.1); k.zuchwa.S = k.glowa.S; k.jezyk.S = k.glowa.S;
+    this.oddech = 0; this.nisko = 0; this.nis = 0; this.zadyszka = 0.25; this.kan = {}; this.wst = 0; this.glS = 1.1; k.glowa.S = V(1.1, 1.1, 1.1); k.zuchwa.S = k.glowa.S; k.jezyk.S = k.glowa.S;
   }
   // punkt głowy z pozy spoczynkowej (głowa jest lekko powiększona względem stawu)
   pg(x, y, z, out = V(), kosc = 'glowa') { const k = this.K[kosc]; return out.set(x, y, z).multiplyScalar(this.glS).applyQuaternion(k.R).add(k.P); }
@@ -66,7 +66,7 @@ export class Trex extends Dino {
   }
 
   update(dt) {
-    this.czas += dt; const t = this.czas, S = this.sp, K = this.K; this.ruch(dt);
+    this.czas += dt; const t = this.czas, S = this.sp, K = this.K; this.nis += (this.nisko - this.nis) * Math.min(1, dt * 1.1); this.ruch(dt);
     // ---------- akcje: kanały głowy, paszczy i ciała ----------
     const k = this.kan; Object.assign(k, { gl: null, kier: null, pysk: 0.04 + 0.05 * this.zadyszka * (1 + Math.sin(this.oddech)), roll: 0, kuc: 0, f: 1.25, fk: 1.7, ogY: 0, ogP: 0, drz: 0, zm: 0, lapy: 0 });
     if (this.akcja) { const A = this.akcja; A.t += dt * (A.tempo || 1); while (A.zdarzenia && A.zd < A.zdarzenia.length && A.zdarzenia[A.zd][0] <= A.t) A.zdarzenia[A.zd++][1](this); A.f(this, A.t, k); if (A.t >= A.T) { this.akcja = this.kolejka.shift() || null; if (this.akcja) { this.akcja.t = 0; this.akcja.zd = 0; } A.koniec?.(this); } }
@@ -75,7 +75,7 @@ export class Trex extends Dino {
     // domyślnie głowa patrzy na cel, czasem węszy i rozgląda się
     const cel = _c, ki = _d; if (k.gl) { this.lok(k.gl, cel); } else {
       let yw = 0, pt = 0.04; if (this.patrz) { this.lok(this.patrz, _a); yw = clamp(Math.atan2(_a.x, _a.z), -1.25, 1.25); pt = clamp(Math.atan2(4.2 - _a.y, Math.hypot(_a.x, _a.z)), -0.3, 0.8); } else yw = szum1(t * 0.55, 2) * 0.55 * (1 - idzie * 0.6);
-      yw += szum1(t * 0.9, 5) * 0.07; const r = 3.45 - 0.1 * idzie; cel.set(Math.sin(yw * 0.62) * r, 4.28 - pt * 0.9 - 0.14 * idzie + szum1(t * 0.7) * 0.06 + od * 0.02, Math.cos(yw * 0.62) * r); if (!k.kier) k.kier = this.swiatKier(Math.sin(yw) * Math.cos(pt), -Math.sin(pt), Math.cos(yw) * Math.cos(pt), this._k0 ||= V()); k.roll += szum1(t * 0.6, 9) * 0.05;
+      yw += szum1(t * 0.9, 5) * 0.07; const r = 3.45 - 0.1 * idzie; cel.set(Math.sin(yw * 0.62) * r, 4.28 - this.nis * 1.55 - pt * (0.9 - 0.7 * this.nis) - 0.14 * idzie + szum1(t * 0.7) * 0.06 + od * 0.02, Math.cos(yw * 0.62) * r); if (!k.kier) k.kier = this.swiatKier(Math.sin(yw) * Math.cos(pt), -Math.sin(pt), Math.cos(yw) * Math.cos(pt), this._k0 ||= V()); k.roll += szum1(t * 0.6, 9) * 0.05;
     }
     if (k.drz) { cel.x += Math.sin(t * 41) * 0.022 * k.drz; cel.y += Math.sin(t * 47 + 1) * 0.018 * k.drz; k.roll += Math.sin(t * 35) * 0.035 * k.drz; }
     const g = this.glP.krok(dt, cel, k.f, 0.82); ki.set(k.kier.x * this.bok.x + k.kier.z * this.bok.z, k.kier.y, k.kier.x * this.przod.x + k.kier.z * this.przod.z); const kd = this.glK.krok(dt, ki, k.fk, 0.8);
@@ -126,7 +126,7 @@ export class Trex extends Dino {
   ryk(cel, { T = 4.2, naRyk } = {}) {
     const c = cel.clone(); return this.zrob({ T, zdarzenia: [[0.72, () => naRyk?.()]], koniec: (s) => { s.zadyszka = 0.8; }, f: (s, t, k) => {
       const tk = T - 0.75, d = _a.copy(c).sub(s.pos).setY(0).normalize(), P = s._r1 ||= V(), kr = s._r2 ||= V(); const w = klatki([[0, 3.35], [0.65, 2.75], [1.05, 3.75], [tk, 3.6], [T, 3.4]], t), y = klatki([[0, 4.2], [0.65, 4.75], [1.05, 3.72], [tk * 0.6, 4.0], [tk, 4.15], [T, 4.25]], t);
-      const boczny = Math.sin((t - 1) * 1.9) * 0.45 * zak(1, 1.6, t) * (1 - zak(tk - 0.4, tk, t)); P.copy(s.pos).addScaledVector(d, w); P.x += d.z * boczny; P.z -= d.x * boczny; P.y = s.pos.y + y; k.gl = P;
+      const boczny = Math.sin((t - 1) * 1.9) * 0.45 * zak(1, 1.6, t) * (1 - zak(tk - 0.4, tk, t)); P.copy(s.pos).addScaledVector(d, w); P.x += d.z * boczny; P.z -= d.x * boczny; P.y = s.pos.y + y - s.nis * 1.35; k.gl = P;
       const pt = klatki([[0, 0.1], [0.65, -0.12], [1.05, 0.2], [tk, 0.06], [T, 0.12]], t); kr.copy(c).sub(P).setY(0).normalize().multiplyScalar(Math.cos(pt)); kr.y = -Math.sin(pt); k.kier = kr; k.roll = -boczny * 0.25; k.pysk = klatki([[0, 0.05], [0.6, 0.22], [0.95, 1], [tk - 0.3, 0.95], [tk + 0.25, 0.35], [T, 0.06]], t); k.drz = zak(0.9, 1.1, t) * (1 - zak(tk - 0.2, tk + 0.1, t)); k.f = 2.6; k.fk = 2.6; k.kuc = klatki([[0, 0], [0.65, -0.08], [1.1, 0.24], [tk, 0.16], [T, 0]], t); k.ogP = klatki([[0, 0], [0.7, -0.5], [1.2, 1.4], [tk, 0.9], [T, 0]], t); k.zm = 0.35 * k.drz; k.lapy = k.drz * 0.9;
     } });
   }
@@ -140,11 +140,11 @@ export class Trex extends Dino {
     const od = this.K.glowa.P.clone(), d = cel.clone().sub(V(this.pos.x, this.pos.y + 3.9, this.pos.z)).normalize(); d.y = clamp(d.y + zDolu, -0.92, 0.7); d.normalize(); const bk = V(d.z, 0, -d.x).normalize(), st = cel.clone().addScaledVector(d, -1.18 * this.glS), zam = st.clone().addScaledVector(d, -0.62).add(V(0, 0.5, 0)).addScaledVector(bk, przechyl);
     const k0 = V(0, 0, 1).applyQuaternion(this.K.glowa.R), K = [{ t: 0, p: od, kier: k0, pysk: 0.08 }, { t: 0.62, p: zam, kier: d.clone().add(V(0, -0.12, 0)), pysk: 0.5, roll: przechyl * 0.6, kuc: 0.05 }, { t: 0.74, p: zam, kier: d, pysk: 0.95, roll: przechyl, kuc: 0.12 }, { t: 0.98, p: st, kier: d, pysk: 0.9, roll: przechyl, kuc: 0.2 }, { t: 1.06, p: st.clone().addScaledVector(d, 0.06), kier: d, pysk: chwyt ? 0.16 : 0, roll: przechyl * 0.8, kuc: 0.2 }], ev = [[1.03, () => naKlap?.()]]; let t = 1.06;
     if (chwyt) { const srod = st.clone().addScaledVector(d, -0.55).add(V(0, 0.55, 0)); for (let i = 0; i < chwyt; i++) { const s = i % 2 ? -1 : 1, w = 0.62 * (1 - i * 0.09); t += i ? 0.25 : 0.34; K.push({ t, p: srod.clone().addScaledVector(bk, s * w).add(V(0, 0.12 * (i % 2), 0)), kier: d.clone().addScaledVector(bk, s * 0.75).add(V(0, 0.15, 0)), pysk: 0.16, roll: -s * 0.35, kuc: 0.12 }); } t += 0.38; K.push({ t, p: srod.clone().addScaledVector(bk, rzutBok * 0.9).add(V(0, 0.75, 0)), kier: d.clone().addScaledVector(bk, rzutBok * 1.1).add(V(0, 0.75, 0)), pysk: 0.75, roll: -rzutBok * 0.3 }); ev.push([t - 0.1, () => naRzut?.()]); }
-    t += 0.75; const dom = V(this.pos.x, this.pos.y + 4.15, this.pos.z).addScaledVector(this.przod, 3.3); K.push({ t, p: dom, kier: d.clone().setY(-0.15), pysk: 0.1 }); return this.glowaPo(K, { zdarzenia: ev, f: 3.8, ogY: rzutBok });
+    t += 0.75; const dom = V(this.pos.x, this.pos.y + 4.15 - this.nis * 1.4, this.pos.z).addScaledVector(this.przod, 3.3); K.push({ t, p: dom, kier: d.clone().setY(-0.15), pysk: 0.1 }); return this.glowaPo(K, { zdarzenia: ev, f: 3.8, ogY: rzutBok });
   }
   // cios zamkniętym pyskiem / czołem z a do b
   taran(a, b, { naCios, kier, T = 1.9, pysk = 0.05 } = {}) {
-    const d = kier || b.clone().sub(a).normalize(), od = this.K.glowa.P.clone(), k0 = V(0, 0, 1).applyQuaternion(this.K.glowa.R), dom = V(this.pos.x, this.pos.y + 4.2, this.pos.z).addScaledVector(this.przod, 3.3);
+    const d = kier || b.clone().sub(a).normalize(), od = this.K.glowa.P.clone(), k0 = V(0, 0, 1).applyQuaternion(this.K.glowa.R), dom = V(this.pos.x, this.pos.y + 4.2 - this.nis * 1.4, this.pos.z).addScaledVector(this.przod, 3.3);
     return this.glowaPo([{ t: 0, p: od, kier: k0 }, { t: 0.6, p: a, kier: d, pysk, kuc: 0.05 }, { t: 0.72, p: a, kier: d, pysk, kuc: 0.12 }, { t: 1.0, p: b, kier: d, pysk, kuc: 0.22 }, { t: 1.14, p: b, kier: d, pysk: pysk + 0.1, kuc: 0.22 }, { t: T, p: dom, kier: this.przod.clone().setY(-0.1), pysk: 0.12 }], { zdarzenia: [[0.94, () => naCios?.()]], f: 3.6 });
   }
   // wysokie tupnięcie wskazaną nogą w punkt

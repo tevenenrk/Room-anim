@@ -12,7 +12,7 @@ const losuj = (() => { let s = 20241; return () => ((s = (s * 16807) % 214748364
 
 // ---------- wspólne światło pokoju ----------
 // Tekstury mają wypieczone światło lampy. Dzień to dodatek: słońce z cieniami i poświata nieba wpadająca przez dziury.
-export const SW = { uLampa: { value: 1 }, uDzien: { value: 0 }, uDziury: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -50, 0, 0.001)) }, uNiebo: { value: new THREE.Color(0.80, 0.98, 0.86) }, uSlonce: { value: 1 } };
+export const SW = { uLampa: { value: 1 }, uDzien: { value: 0 }, uDziury: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -50, 0, 0.001)) }, uNiebo: { value: new THREE.Color(0.80, 0.98, 0.86) }, uSlonce: { value: 1 }, uKryj: { value: 1 } };
 const poza = { value: null };
 const WIERZ = `attribute float cialo; uniform highp sampler2D uPoza; varying vec3 vSwiat; vec4 pozaP, pozaQ; vec3 obrocQ(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void wczytajPoze(){ int i = int(cialo + 0.5) * 2; ivec2 t = ivec2(i % ${SZER}, i / ${SZER}); pozaP = texelFetch(uPoza, t, 0); pozaQ = texelFetch(uPoza, t + ivec2(1, 0), 0); }\n`;
@@ -20,10 +20,10 @@ function zCialem(m, swiatlo) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoza = poza; s.vertexShader = WIERZ + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = obrocQ(pozaQ, position) * (pozaP.w > 1.5 ? (fract(cialo + 0.1) > 0.2 ? 0.0 : 1.0) : pozaP.w) + pozaP.xyz; vSwiat = transformed;').replace('void main() {', 'void main() { wczytajPoze();');
     if (!swiatlo) return; Object.assign(s.uniforms, SW); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = obrocQ(pozaQ, normal);');
-    s.fragmentShader = 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
+    s.fragmentShader = 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
       for (int i = 0; i < 4; i++) { vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
-      vec3 dod = alb * uNiebo * min(o, 1.15) * 1.25 + reflectedLight.directDiffuse * uSlonce; outgoingLight = alb * uLampa + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.35), uDzien); }
-      #include <opaque_fragment>`);
+      vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce; outgoingLight = alb * uLampa + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
+      #include <opaque_fragment>`).replace('#include <dithering_fragment>', 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
   };
   m.customProgramCacheKey = () => 'pokoj' + !!swiatlo; return m;
 }
@@ -70,14 +70,14 @@ export class Pokoj {
     // ---------- ściany i sufit ----------
     const gesto = (u, v, a) => a.some(([p, q, r, s]) => u > p && u < r && v > q && v < s), siew = (u0, u1, v0, v1, d0, d1, okno) => { const S = []; let prob = 0; while (prob++ < 9000) { const u = u0 + losuj() * (u1 - u0), v = v0 + losuj() * (v1 - v0), d = gesto(u, v, okno) ? d1 : d0; if (S.every((q) => Math.hypot(q[0] - u, q[1] - v) > d)) S.push([u, v]); } return S; };
     const tv = this.dane.elementy.find((e) => e.typ === 'screen'); this.tv = V(x1, 1.2, tv.z);
-    const SC = [ { n: 'Sciana_E', os: 0, w: x1, zn: 1, r: [z0, z1, 0, H], okno: [[tv.z - 1.15, 0.2, tv.z + 1.15, H]] }, { n: 'Sciana_W', os: 0, w: x0, zn: -1, r: [z0, z1, 0, H], okno: [] }, { n: 'Sciana_N', os: 2, w: z0, zn: -1, r: [x0, x1, 0, H], okno: [] }, { n: 'Sciana_S', os: 2, w: z1, zn: 1, r: [x0, x1, 0, H], okno: [] }, { n: 'Sufit', os: 1, w: H, zn: 1, r: [x0, x1, z0, z1], okno: [[x1 - 1.35, tv.z - 1.15, x1, tv.z + 1.15]] } ];
+    const SC = [ { n: 'Sciana_E', os: 0, w: x1, zn: 1, r: [z0 - 0.03, z1 + 0.03, 0, H + 0.02], okno: [[tv.z - 1.15, 0.2, tv.z + 1.15, H]] }, { n: 'Sciana_W', os: 0, w: x0, zn: -1, r: [z0 - 0.03, z1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sciana_N', os: 2, w: z0, zn: -1, r: [x0 - 0.03, x1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sciana_S', os: 2, w: z1, zn: 1, r: [x0 - 0.03, x1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sufit', os: 1, w: H, zn: 1, r: [x0 - 0.03, x1 + 0.03, z0 - 0.03, z1 + 0.03], okno: [[x1 - 1.35, tv.z - 1.15, x1, tv.z + 1.15]] } ];
     for (const s of SC) {
       const siatki = troj(grupa(s.n)), d3 = (u, v, g) => (s.os === 0 ? V(s.w + s.zn * g, v, u) : s.os === 2 ? V(u, v, s.w + s.zn * g) : V(u, s.w + g, v)), plask = (nu, nv, d) => (s.os === 0 ? [0, nv, nu, d] : s.os === 2 ? [nu, nv, 0, d] : [nu, 0, nv, d]), uv = (t) => (s.os === 0 ? [t[2], t[1]] : s.os === 2 ? [t[0], t[1]] : [t[0], t[2]]);
       let K = komorki(siew(...s.r, s.os === 1 ? 0.40 : 0.37, 0.225, s.okno), ...s.r);
       // otwory drzwi i okien: komórki przecięte wzdłuż ich krawędzi, w środku bez muru
       const otw = this.dane.elementy.filter((e) => e.szer && s.os !== 1 && Math.abs((s.os === 0 ? e.x : e.z) - s.w) < 0.05).map((e) => { const u = s.os === 0 ? e.z : e.x; return [u - e.szer / 2, u + e.szer / 2, Math.max(0, e.y - e.wys / 2), e.y + e.wys / 2]; });
       const lite = siatki.filter(([m]) => m.name === 'sciany_podloga_sufit').flatMap(([, T]) => T).filter((t) => t.every((q) => Math.abs(q[s.os] - s.w) < 0.03)).map((t) => t.map(uv)), wTr = (t, x, y) => { let z = 0; for (let i = 0; i < 3; i++) { const a = t[i], b = t[(i + 1) % 3], c = Math.sign((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])); if (!c) continue; if (!z) z = c; else if (z !== c) return false; } return true; };
-      for (const [a, b, c, d] of otw) K = K.flatMap((P) => { let r = P; const w = []; for (const [nx, ny, q] of [[1, 0, a], [-1, 0, -b], [0, 1, c], [0, -1, -d]]) { const zew = tnij2(r, nx, ny, q); if (zew.length > 2 && Math.abs(pole(zew)) > 4e-3) w.push(zew); r = tnij2(r, -nx, -ny, -q); if (r.length < 3) break; } if (r.length > 2 && Math.abs(pole(r)) > 4e-3) w.push(r); return w; });
+      for (const [a, b, c, d] of otw) K = K.flatMap((P) => { let r = P; const w = []; for (const [nx, ny, q] of [[1, 0, a], [-1, 0, -b], [0, 1, c], [0, -1, -d]]) { const zew = tnij2(r, nx, ny, q); if (zew.length > 2 && Math.abs(pole(zew)) > 5e-5) w.push(zew); r = tnij2(r, -nx, -ny, -q); if (r.length < 3) break; } if (r.length > 2 && Math.abs(pole(r)) > 5e-5) w.push(r); return w; });
       for (const P of K) {
         if (pole(P) < 0) P.reverse(); const c = srodek(P), gr = s.os === 1 ? 0.17 : GRUB, S = d3(c[0], c[1], gr / 2), mur = s.os === 1 || lite.some((t) => wTr(t, c[0], c[1])), k = this.nowe(s.n, S, s.os === 1 ? 'sufit' : 'sciana', { pole: pole(P), mur, dol: Math.min(...P.map((q) => q[1])) < 0.06 && s.os !== 1, P2: P, normal: d3(0, 0, 1).sub(d3(0, 0, 0)) });
         const pl = P.map((a, i) => { const b = P[(i + 1) % P.length], nx = b[1] - a[1], ny = a[0] - b[0]; return [plask(nx, ny, nx * a[0] + ny * a[1] + 0.0012 * Math.hypot(nx, ny))]; })      // 1 mm zakładki, żeby między kawałkami nie było widać rys
@@ -95,12 +95,12 @@ export class Pokoj {
     // ---------- meble i lampa ----------
     for (const o of [...grupa('Meble').children, grupa('Lampa')]) {
       const T = troj(o), pudlo = new THREE.Box3(); for (const [, t] of T) for (const q of t) for (const v of q) pudlo.expandByPoint(V(v[0], v[1], v[2])); const d = PEKA[o.name], roz = pudlo.getSize(V());
-      if (!d) { const S = pudlo.getCenter(V()), k = this.nowe(o.name, S, 'mebel', { gest: GEST[o.name] || 220 }); for (const [m, t] of T) for (const q of t) this.skl(m).wielokat(q, k.id, S); k.klocki = this.klocki(T, S, pudlo); continue; }
+      if (!d) { const S = pudlo.getCenter(V()), k = this.nowe(o.name, S, 'mebel', { gest: GEST[o.name] || 220 }); for (const [m, t] of T) for (const q of t) this.skl(m).wielokat(q, k.id, S); k.klocki = this.klocki(T, S, pudlo); if (o.name === 'Choinka') { const h = pudlo.getSize(V()); k.klocki = [0.07, 0.24, 0.42, 0.60, 0.78, 0.93].map((u) => [0, (u - 0.5) * h.y, 0, Math.max(0.05, h.x * 0.46 * (1 - u)), h.y * 0.085, Math.max(0.05, h.z * 0.46 * (1 - u))]); } continue; }
       // pękający mebel: przestrzenne komórki Woronoja
       const P = []; for (let i = 0; i < 4000 && P.length < 16; i++) { const p = V(rnd(pudlo.min.x, pudlo.max.x), rnd(pudlo.min.y, pudlo.max.y), rnd(pudlo.min.z, pudlo.max.z)); if (P.every((q) => q.distanceTo(p) > d)) P.push(p); } void roz;
       P.forEach((s, i) => { const pl = P.map((q, j) => { if (i === j) return null; const n = q.clone().sub(s); return [n.x, n.y, n.z, (q.lengthSq() - s.lengthSq()) / 2]; }).filter(Boolean), czesci = [], b = new THREE.Box3(); for (const [m, t] of T) for (const q of t) { let w = q; for (const p of pl) { w = tnij(w, p); if (w.length < 3) break; } if (w.length > 2) { czesci.push([m, w]); for (const v of w) b.expandByPoint(V(v[0], v[1], v[2])); } } if (!czesci.length) return; const S = b.getCenter(V()), k = this.nowe(o.name, S, 'kawalek', { gest: o.name === 'Kanapa' ? 110 : 260 }); for (const [m, w] of czesci) this.skl(m).wielokat(w, k.id, S); const h = b.getSize(V()).multiplyScalar(0.47); k.klocki = [[0, 0, 0, Math.max(0.012, h.x), Math.max(0.012, h.y), Math.max(0.012, h.z)]]; });
     }
-    this.zbudujSiatki(); this.zbudujFizyke(); this.sasiedzi(); this.zapiszPozy(true); return this;
+    this.kr = 1 / 60; this.sr = 0; this.zbudujSiatki(); this.zbudujFizyke(); this.sasiedzi(); this.zapiszPozy(true); this.swiat.step(); return this;
   }
   skl(m) { const k = m.name; if (!this.sklad.has(k)) { this.sklad.set(k, new Skladacz()); this.matMap.set(k, m); } return this.sklad.get(k); }
   nowe(nazwa, p, rodzaj, o = {}) { const k = { id: this.ciala.length, nazwa, rodzaj, p: p.clone(), q: Q(), p0: p.clone(), wolne: false, ukryte: false, r: 0, ...o }; if (k.id >= MAX) throw new Error('za dużo kawałków'); this.ciala.push(k); return k; }
@@ -125,10 +125,10 @@ export class Pokoj {
       if (k.pkt) { const d = RAPIER.ColliderDesc.convexHull(k.pkt); if (d) k.kol.push(w.createCollider(d.setDensity(k.gest).setFriction(0.75).setRestitution(0.08), k.rb)); for (let i = 0; i < k.pkt.length; i += 3) k.r = Math.max(k.r, Math.hypot(k.pkt[i], k.pkt[i + 1], k.pkt[i + 2])); }
       else for (const [x, y, z, a, b, c] of k.klocki) { k.kol.push(w.createCollider(RAPIER.ColliderDesc.cuboid(a, b, c).setTranslation(x, y, z).setDensity(k.gest).setFriction(0.7).setRestitution(0.1), k.rb)); k.r = Math.max(k.r, Math.hypot(Math.abs(x) + a, Math.abs(y) + b, Math.abs(z) + c)); }
     }
-    this.gracz = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -20, 0)); w.createCollider(RAPIER.ColliderDesc.capsule(0.75, 0.32).setFriction(0.1), this.gracz); this.kin = [];
+    this.gracz = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -20, 0)); w.createCollider(RAPIER.ColliderDesc.capsule(0.62, 0.45).setFriction(0.1), this.gracz); this.kin = [];
   }
   // ruchoma część dinozaura: kapsuła między dwoma punktami, spycha meble i gruz
-  kapsula(r, pol) { const rb = this.swiat.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -30, 0)); this.swiat.createCollider(RAPIER.ColliderDesc.capsule(pol, r).setFriction(0.6), rb); const o = { rb, r, pol, ustaw: (a, b) => { const c = a.clone().add(b).multiplyScalar(0.5), q = Q().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); rb.setNextKinematicTranslation(c); rb.setNextKinematicRotation(q); } }; this.kin.push(o); return o; }
+  kapsula(r, pol) { const rb = this.swiat.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -30, 0)); this.swiat.createCollider(RAPIER.ColliderDesc.capsule(pol, r).setFriction(0.6), rb); const o = { rb, r, pol, ustaw: (a, b) => { const c = a.clone().add(b).multiplyScalar(0.5), q = Q().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()), t = rb.translation(); if (Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z) > 1.2) { rb.setTranslation(c, true); rb.setRotation(q, true); } rb.setNextKinematicTranslation(c); rb.setNextKinematicRotation(q); } }; this.kin.push(o); return o; }
   sasiedzi() {
     const K = this.ciala.filter((k) => k.rodzaj === 'sciana' || k.rodzaj === 'sufit'), R = 0.045; const wierz = K.map((k) => { const w = []; for (let i = 0; i < k.pkt.length; i += 3) w.push(V(k.pkt[i], k.pkt[i + 1], k.pkt[i + 2]).divideScalar(0.96).add(k.p0)); return w; });
     K.forEach((k) => { k.sas = []; }); for (let i = 0; i < K.length; i++) for (let j = 0; j < i; j++) { if (K[i].p0.distanceTo(K[j].p0) > K[i].r + K[j].r + 0.12) continue; const lim = K[i].nazwa === K[j].nazwa ? R : 0.3; let ok = false; for (const a of wierz[i]) { for (const b of wierz[j]) if (a.distanceTo(b) < lim) { ok = true; break; } if (ok) break; } if (ok) { K[i].sas.push(K[j]); K[j].sas.push(K[i]); } } this.murK = K;
@@ -136,7 +136,7 @@ export class Pokoj {
 
   // ---------- niszczenie ----------
   odczep(k, v, om) {
-    if (k.wolne || !k.rb) return false; k.wolne = true; if (k.sas) for (const s of k.sas) if (!s.odsl) { s.odsl = true; this.poz[s.id * 8 + 3] = 1; } k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); if (v) k.rb.setLinvel(v, true); if (om) k.rb.setAngvel(om, true); else k.rb.setAngvel({ x: rnd(-2, 2), y: rnd(-2, 2), z: rnd(-2, 2) }, true);
+    if (k.wolne || !k.rb) return false; k.wolne = true; this.odKtorej(k); if (k.sas) for (const s of k.sas) if (!s.odsl) { s.odsl = true; this.poz[s.id * 8 + 3] = 1; } k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); if (v) k.rb.setLinvel(v, true); if (om) k.rb.setAngvel(om, true); else k.rb.setAngvel({ x: rnd(-2, 2), y: rnd(-2, 2), z: rnd(-2, 2) }, true);
     if (k.pole) { this.rozbiteM2 += k.pole; this.brudne = true; if (k.mur) this.pylKolejka.push(k); if (k.rodzaj === 'sufit') for (const l of this.ciala) if (l.nazwa === 'Lampa' && !l.wolne && Math.hypot(l.p.x - k.p.x, l.p.z - k.p.z) < 0.35) { this.odczep(l, V(0, 0.2, 0)); this.naLampa?.(); } } return true;
   }
   // uderzenie: p – punkt, r – zasięg, kier – kierunek pchnięcia (m/s), rozrzut – losowość; meble: czy ruszać meble
@@ -149,7 +149,9 @@ export class Pokoj {
     if (n) this.naPekniecie?.(p, n); this.podparcie(); return n;
   }
   // meble w całości mogą się odtąd przesuwać pod naporem gruzu
-  uwolnijMeble() { for (const k of this.ciala) if (k.rodzaj === 'mebel' && k.nazwa !== 'Lampa' && !k.wolne) { k.wolne = true; k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, false); k.rb.sleep(); } }
+  uwolnijMeble() { for (const k of this.ciala) if (k.rodzaj === 'mebel' && k.nazwa !== 'Lampa' && !k.wolne) { k.wolne = true; this.odKtorej(k); k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, false); k.rb.sleep(); } }
+  // lampa kołysze się na kablu, dopóki wisi
+  kolysz(a, b) { const k = this.lampa ||= this.ciala.find((x) => x.nazwa === 'Lampa'); if (!k || k.wolne) return; const g = V(k.p0.x, this.H, k.p0.z); k.q.setFromEuler(new THREE.Euler(a, 0, b)); k.p.copy(k.p0).sub(g).applyQuaternion(k.q).add(g); const i = k.id * 8, P = this.poz; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 4] = k.q.x; P[i + 5] = k.q.y; P[i + 6] = k.q.z; P[i + 7] = k.q.w; this.tex.needsUpdate = true; }
   // część ciała dinozaura przechodząca przez mur sama go wyłamuje
   przebij(p, r, v, meble = false) { const d = V(); let n = 0; for (const k of this.ciala) { if (k.wolne || !k.rb || k.trzymany) continue; if (k.pole ? false : !(meble && k.rodzaj === 'kawalek')) continue; d.copy(k.p).sub(p); if (d.length() - k.r * 0.6 > r) continue; d.normalize(); this.odczep(k, V(v.x * 0.8 + d.x * 0.8 + rnd(-0.6, 0.6), v.y * 0.6 + rnd(-0.4, 0.8), v.z * 0.8 + d.z * 0.8 + rnd(-0.6, 0.6))); n++; } if (n) { this.naPekniecie?.(p, n); this.podparcie(); } return n; }
   // co nie ma oparcia, spada: ściana musi łączyć się z podłogą, sufit – ze ścianą (najwyżej kilka kawałków wysięgu)
@@ -163,20 +165,25 @@ export class Pokoj {
     const L = this.ciala.filter((k) => k.rb && !k.trzymany && (!filtr || filtr(k))).map((k) => [Math.max(0, k.p.distanceTo(p) - k.r * 0.5), k]).filter(([d]) => d < r).sort((a, b) => a[0] - b[0]).slice(0, ile).map((x) => x[1]); const qi = kosc.R.clone().invert();
     for (const k of L) { const byl = k.wolne; if (!byl) this.odczep(k); k.trzymany = true; k.rb.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); for (const c of k.kol) c.setEnabled(false); this.trzymane.push({ k, kosc, p: k.p.clone().sub(kosc.P).applyQuaternion(qi), q: qi.clone().multiply(k.q), pp: k.p.clone(), v: V(), t: 0 }); } this.podparcie(); return L;
   }
-  pusc(v0 = V(), mnoz = 1) { for (const t of this.trzymane) { const k = t.k; k.trzymany = false; k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); for (const c of k.kol) c.setEnabled(true); k.rb.setLinvel(t.v.clone().multiplyScalar(mnoz).add(v0).clampLength(0, 14), true); k.rb.setAngvel({ x: rnd(-4, 4), y: rnd(-4, 4), z: rnd(-4, 4) }, true); } this.trzymane.length = 0; }
+  pusc(v0 = V(), mnoz = 1) { for (const t of this.trzymane) { const k = t.k; k.trzymany = false; this.odKtorej(k); k.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); for (const c of k.kol) c.setEnabled(true); k.rb.setLinvel(t.v.clone().multiplyScalar(mnoz).add(v0).clampLength(0, 14), true); k.rb.setAngvel({ x: rnd(-4, 4), y: rnd(-4, 4), z: rnd(-4, 4) }, true); } this.trzymane.length = 0; }
 
   krok(dt, glowaGracza) {
     this.czas += dt; for (let i = this.opoznione.length - 1; i >= 0; i--) if (this.opoznione[i][0] <= this.czas) { const k = this.opoznione.splice(i, 1)[0][1]; if (this.odczep(k, V(rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3)))) this.naSpada?.(k); } this.podparcie();
     if (glowaGracza) this.gracz.setNextKinematicTranslation({ x: glowaGracza.x, y: Math.max(1.07, glowaGracza.y - 0.65), z: glowaGracza.z });
     for (const t of this.trzymane) { const k = t.k; k.p.copy(t.p).applyQuaternion(t.kosc.R).add(t.kosc.P); k.q.copy(t.kosc.R).multiply(t.q); if (t.t++ && dt > 0) t.v.lerp(V().copy(k.p).sub(t.pp).divideScalar(dt), 0.4); t.pp.copy(k.p); k.rb.setNextKinematicTranslation(k.p); k.rb.setNextKinematicRotation(k.q); }
-    this.reszta = Math.min(0.05, this.reszta + dt); while (this.reszta >= 1 / 60) { this.swiat.step(); this.reszta -= 1 / 60; } this.zapiszPozy();
+    this.reszta = Math.min(0.05, this.reszta + dt); while (this.reszta >= this.kr) { const t = performance.now(); this.swiat.step(); this.reszta -= this.kr; this.pobierz(); this.sr += (performance.now() - t - this.sr) * 0.04; }
+    // gdy gogle nie nadążają z fizyką, liczymy ją rzadziej; ruch i tak jest wygładzany między krokami
+    const ch = this.sr > 4.5 ? 1 / 40 : this.sr < 2 ? 1 / 60 : this.kr; if (ch !== this.kr) this.swiat.timestep = this.kr = ch; this.zapiszPozy();
   }
+  // położenia po kroku fizyki: a – poprzednie, b – bieżące
+  pobierz() { for (const k of this.ciala) { if (!k.wolne || k.trzymany || k.ukryte) continue; const s = k.rb.isSleeping(); if (s && k.spi > 1) continue; k.spi = s ? (k.spi || 0) + 1 : 0; const p = k.rb.translation(), q = k.rb.rotation(); if (!k.trafil && p.y < 0.35 && k.b.y > p.y - 0.02 && k.rb.linvel().y > -1) { k.trafil = true; this.naUpadek?.(k); } k.a.copy(k.b); k.qa.copy(k.qb); k.b.set(p.x, p.y, p.z); k.qb.set(q.x, q.y, q.z, q.w); k.zm = true; } }
+  odKtorej(k) { k.a ||= V(); k.b ||= V(); k.qa ||= Q(); k.qb ||= Q(); k.a.copy(k.p); k.b.copy(k.p); k.qa.copy(k.q); k.qb.copy(k.q); k.spi = 0; k.zm = true; }
   zapiszPozy(wsz) {
-    let zm = false; const P = this.poz; for (const k of this.ciala) { if (!wsz) { if (!k.wolne || k.martwe) continue; if (!k.trzymany) { const s = k.rb.isSleeping(); if (s && k.spi) continue; k.spi = s; const p = k.rb.translation(), q = k.rb.rotation(); if (!k.trafil && p.y < 0.35 && k.rb.linvel().y > -1 && k.p.y > p.y - 0.02) { k.trafil = true; this.naUpadek?.(k); } k.p.set(p.x, p.y, p.z); k.q.set(q.x, q.y, q.z, q.w); } } const i = k.id * 8; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 3] = k.ukryte ? 0 : k.sas && !k.wolne && !k.odsl ? 2 : 1;     // 2: przełom schowany, dopóki sąsiad stoi
+    let zm = false; const P = this.poz, u = clamp(this.reszta / this.kr); for (const k of this.ciala) { if (!wsz) { if (!k.wolne || (!k.trzymany && !k.zm)) continue; if (!k.trzymany) { k.p.lerpVectors(k.a, k.b, u); k.q.slerpQuaternions(k.qa, k.qb, u); if (k.spi > 1) k.zm = false; } } const i = k.id * 8; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 3] = k.ukryte ? 0 : k.sas && !k.wolne && !k.odsl ? 2 : 1;     // 2: przełom schowany, dopóki sąsiad stoi
       P[i + 4] = k.q.x; P[i + 5] = k.q.y; P[i + 6] = k.q.z; P[i + 7] = k.q.w; zm = true; } if (zm) this.tex.needsUpdate = true;
   }
   // dziury wpuszczające światło: środek ciężkości rozbitych pól na ścianie E, suficie i pozostałych ścianach
   swiatlo() { const G = [[], [], [], []]; for (const k of this.murK) if (k.wolne) G[k.nazwa === 'Sciana_E' ? 0 : k.rodzaj === 'sufit' ? 1 : k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_W' ? 2 : 3].push(k); G.forEach((L, i) => { const v = SW.uDziury.value[i]; let a = 0, x = 0, y = 0, z = 0; for (const k of L) { a += k.pole; x += k.p0.x * k.pole; y += k.p0.y * k.pole; z += k.p0.z * k.pole; } if (a > 0) v.set(x / a, y / a, z / a, a); else v.set(0, -50, 0, 0.001); }); }
   // cały pokój od nowa
-  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.zapiszPozy(true); this.swiatlo(); }
+  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
 }
