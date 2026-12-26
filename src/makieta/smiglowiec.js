@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mat, KONIEC, U, SX, SZ } from './swiatlo.js';
+import { mat, KONIEC, U } from './swiatlo.js';
+import { O } from './arkusze.js';
 
 // Śmigłowiec w metrach: przód to −z, płozy stoją na y = 0, maszt nad (0, 0). Jeden kadłub służy obu widokom: szyby wycina wzór w cieniowaniu,
 // a słońce w kabinie wpada dokładnie przez te same otwory. Kabina ma fotele, drążki i pulpit z działającymi przyrządami.
@@ -120,7 +121,7 @@ export class Smiglowiec {
   ekrany(s) {
     const c = this.x, H = 288, pi = Math.PI; c.save(); c.fillStyle = '#05070a'; c.fillRect(0, 0, 1024, H); c.textBaseline = 'middle';
     // lewy ekran 0–410: mapa z położeniem
-    { const x0 = 205, y0 = 160, m = 0.62; c.save(); c.beginPath(); c.rect(4, 4, 402, H - 8); c.clip(); c.translate(x0, y0); c.rotate(s.kurs); if (s.mapa) { c.globalAlpha = 0.95; c.drawImage(s.mapa, (-2000 - s.x) * m, (-2000 - s.z) * m, 4000 * m, 4000 * m); c.globalAlpha = 1; c.strokeStyle = '#ffd36a'; c.lineWidth = 2; c.strokeRect((-500 - s.x) * m, (-790 - s.z) * m, 1000 * m, 1580 * m); } c.restore(); c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 - 17); c.lineTo(x0 + 11, y0 + 13); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 11, y0 + 13); c.closePath(); c.stroke(); c.fill(); c.fillStyle = 'rgba(5,8,12,.75)'; c.fillRect(4, 4, 402, 34); c.fillStyle = '#7fe0ff'; c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('MAPA', 16, 22); c.textAlign = 'right'; c.fillText(s.miejsce || 'PRENZLAU', 396, 22); }
+    { const x0 = 205, y0 = 160, m = 0.62; c.save(); c.beginPath(); c.rect(4, 4, 402, H - 8); c.clip(); c.translate(x0, y0); c.rotate(s.kurs); if (s.mapa) { c.globalAlpha = 0.95; c.drawImage(s.mapa, (-1200 - s.x) * m, (-2380 - s.z) * m, 4000 * m, 4000 * m); c.globalAlpha = 1; c.strokeStyle = '#ffd36a'; c.lineWidth = 2; c.beginPath(); for (const [x, z] of O.zarys) c.lineTo((x - s.x) * m, (z - s.z) * m); c.closePath(); c.stroke(); } c.restore(); c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 - 17); c.lineTo(x0 + 11, y0 + 13); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 11, y0 + 13); c.closePath(); c.stroke(); c.fill(); c.fillStyle = 'rgba(5,8,12,.75)'; c.fillRect(4, 4, 402, 34); c.fillStyle = '#7fe0ff'; c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('MAPA', 16, 22); c.textAlign = 'right'; c.fillText(s.miejsce || 'PRENZLAU', 396, 22); }
     // środkowy 410–614: obroty i moc
     { c.textAlign = 'center'; const zeg = (x, y, r, v, n, w, cz) => { c.lineWidth = 9; c.strokeStyle = '#26313d'; c.beginPath(); c.arc(x, y, r, 0.75 * pi, 2.25 * pi); c.stroke(); c.strokeStyle = v > cz ? '#ff5a3c' : '#59e08a'; c.beginPath(); c.arc(x, y, r, 0.75 * pi, (0.75 + 1.5 * Math.max(0.01, Math.min(1, v))) * pi); c.stroke(); c.fillStyle = '#eef5fa'; c.font = '700 26px system-ui, sans-serif'; c.fillText(w, x, y + 2); c.fillStyle = '#93a4b4'; c.font = '600 16px system-ui, sans-serif'; c.fillText(n, x, y + r - 4); }; zeg(512, 78, 50, s.obr * 0.92, 'NR %', Math.round(s.obr * 100), 0.97); zeg(512, 204, 50, s.moc, 'MOC %', Math.round(s.moc * 100), 0.93); }
     // prawy 614–1024: sztuczny horyzont

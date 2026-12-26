@@ -1,24 +1,25 @@
 import * as THREE from 'three';
 import { U } from './swiatlo.js';
-import { Okolica } from './okolica.js';
+import { Okolica, OKO_C } from './okolica.js';
+import { ktory } from './arkusze.js';
 import { Smiglowiec, OKO } from './smiglowiec.js';
 import { Silnik } from './silnik.js';
 
 // Lot śmigłowcem w skali 1:1. Układ lotu to metry miasta; świat przesuwa się względem pilota, więc w goglach fotel stoi w miejscu.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), kat = (a) => a - Math.round(a / 6.283185) * 6.283185, martwa = (x) => Math.abs(x) < 0.12 ? 0 : (x - Math.sign(x) * 0.12) / 0.88;
 // trasa „leć za mnie”: x, z, wysokość nad gruntem albo przeszkodami
-const TRASA = [[150, 470, 34], [60, 560, 26], [-110, 470, 24], [-190, 330, 34], [-120, 190, 46], [-150, 40, 52], [-90, -70, 58], [-60, -190, 62], [60, -240, 60], [130, -160, 56], [230, -210, 50], [300, -330, 60], [180, -430, 66], [10, -390, 60], [30, -260, 60], [150, -110, 50], [250, 40, 44], [330, 180, 44], [300, 300, 40], [220, 400, 34]];
+const TRASA = [[150, 470, 34], [60, 560, 26], [-110, 470, 24], [-190, 330, 34], [-120, 190, 46], [-150, 40, 52], [-90, -70, 58], [-60, -190, 62], [60, -240, 60], [130, -160, 56], [230, -210, 50], [300, -330, 60], [180, -430, 66], [10, -390, 60], [30, -260, 60], [150, -110, 50], [250, 40, 48], [420, -120, 58], [600, -430, 58], [860, -860, 56], [1090, -1230, 58], [1400, -1680, 62], [1800, -1930, 64], [2120, -1820, 62], [2060, -1450, 58], [1800, -1130, 56], [1430, -760, 56], [1060, -470, 56], [800, -150, 54], [560, 90, 50], [390, 220, 46], [300, 300, 40], [220, 400, 34]];
 export class Lot {
   constructor({ renderer, scene, korzen, miasto, wys, nazwy }) { Object.assign(this, { renderer, scene, korzen, miasto, wys, nazwy }); this.jest = false; this.sm = null; this.wid = 'kabina'; this.bokiem = 0.20; this.auto = false; this.p = V(); this.v = V(); this.kurs = 0; this.wk = 0; this.poch = 0; this.przech = 0; this.obr = 0; this.ziemia = true; this.st = { przod: 0, bok: 0, gora: 0, obrot: 0 }; this.pokoj = { p: V(), k: 0 }; this.ogl = { k: 0, p: 0 }; this.kk = 0; this.q = new THREE.Quaternion(); this.dzw = new Silnik(); this.czas = 0; }
   async wczytaj() { if (!this.sm) { this.ok = await Okolica.wczytaj('./assets/makieta/', this.renderer); this.sm = new Smiglowiec(); this.ok.g.visible = false; this.korzen.add(this.ok.g, this.sm.g); this.krzywa = new THREE.CatmullRomCurve3(TRASA.map(([x, z]) => V(x, 0, z)), true, 'centripetal'); this.dl = this.krzywa.getLength(); this.krzywa.arcLengthDivisions = 600; this.krzywa.updateArcLengths(); const L = TRASA.map((t) => t[2]); this.h0 = (u) => { const a = u * L.length, i = Math.floor(a) % L.length, f = a - Math.floor(a), s = f * f * (3 - 2 * f); return L[i] + (L[(i + 1) % L.length] - L[i]) * s; }; } }
-  grunt(x, z) { return Math.abs(x) < 499.5 && Math.abs(z) < 789.5 ? this.wys(x, z) : this.ok.teren(x, z); }
+  grunt(x, z) { return ktory(x, z) >= 0 ? this.wys(x, z) : this.ok.teren(x, z); }
   szczyt(x, z) { const g = this.grunt(x, z), n = this.ok.nad(x, z); return n < 0.75 ? g : g + n; }
   najw(x, z, r) { let m = this.szczyt(x, z); for (let i = 0; i < 8; i++) m = Math.max(m, this.szczyt(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r)); return m; }
   start() {      // lądowisko: równe, puste miejsce w parku nad jeziorem
     let naj = null; for (let x = 130; x < 330; x += 5) for (let z = 330; z < 520; z += 5) { const g = this.grunt(x, z); if (g < 14.6) continue; let zly = 0; for (let i = 0; i < 16; i++) for (const r of [2.5, 5, 7.5, 10]) { const a = i * 0.3927, h = this.szczyt(x + Math.cos(a) * r, z + Math.sin(a) * r); zly = Math.max(zly, Math.abs(h - g)); } const oc = zly * 4 + Math.hypot(x - 190, z - 430) * 0.006; if (!naj || oc < naj.oc) naj = { x, z, g, oc, zly }; } this.ladowisko = naj;
-    this.p.set(naj.x, naj.g, naj.z); this.v.set(0, 0, 0); this.kurs = this.kk = 0.55; this.wk = this.poch = this.przech = 0; this.obr = 0.15; this.ziemia = true; this.auto = false; this.jest = true; this.ok.g.visible = this.sm.g.visible = true; this.ogl.k = this.ogl.p = 0; U.uMgla.value = 1 / 3600; this.miasto.drz.ost.set(1e9, 0, 0); this.ustawWidok(this.wid); this.dzw.start();
+    this.p.set(naj.x, naj.g, naj.z); this.v.set(0, 0, 0); this.kurs = this.kk = 0.55; this.wk = this.poch = this.przech = 0; this.obr = 0.15; this.ziemia = true; this.auto = false; this.jest = true; this.ok.g.visible = this.sm.g.visible = true; this.ogl.k = this.ogl.p = 0; U.uMgla.value = 1 / 3600; this.miasto.odswiez(); this.ustawWidok(this.wid); this.dzw.start();
   }
-  stop() { this.jest = false; this.ok.g.visible = this.sm.g.visible = false; U.uMgla.value = 0; U.uHel.value.w = 0; this.dzw.stop(); this.miasto.drz.ost.set(1e9, 0, 0); }
+  stop() { this.jest = false; this.ok.g.visible = this.sm.g.visible = false; U.uMgla.value = 0; U.uHel.value.w = 0; this.dzw.stop(); this.miasto.odswiez(); }
   ustawWidok(w) { this.wid = w; this.sm.widok(w === 'kabina'); this.kk = this.kurs; this.ogl.k = this.ogl.p = 0; }
   pilotSam(dt) {      // trasa nad miastem: punkt kilkadziesiąt metrów z przodu wyznacza kurs, prędkość i wysokość
     if (this.uA === undefined) { let n = 1e9; for (let i = 0; i < 200; i++) { const q = this.krzywa.getPointAt(i / 200), d = Math.hypot(q.x - this.p.x, q.z - this.p.z); if (d < n) { n = d; this.uA = i / 200; } } }
@@ -33,8 +34,8 @@ export class Lot {
     if (!this.ziemia) {
       const cwk = -(s.obrot * 1.05 + s.bok * 0.62 * zak(vf / 18)); this.wk += (cwk - this.wk) * (1 - Math.exp(-dt / 0.38)); const dk = this.wk * dt; this.kurs += dk; const obrV = dk * 0.9 * zak(Math.abs(vf) / 6), c = Math.cos(obrV), q = Math.sin(obrV), vx = this.v.x * c + this.v.z * q; this.v.z = -this.v.x * q + this.v.z * c; this.v.x = vx;
       const tf = s.przod * (s.przod > 0 ? 46 : 14), tb = s.bok * (15 - 9 * zak(vf / 25)), l = 1 - Math.exp(-dt / 1.55); af = (tf - vf) / 1.55; ab = (tb - vb) / 1.1; const nf = vf + (tf - vf) * l, nb = vb + (tb - vb) * (1 - Math.exp(-dt / 1.1)), S = Math.sin(this.kurs), C = Math.cos(this.kurs), y = this.v.y; const mv = 1; this.v.set(-S * nf + C * nb, y + ((s.gora > 0 ? s.gora * 10 : s.gora * 8) - y) * (1 - Math.exp(-dt / 0.7)), -C * nf - S * nb).multiplyScalar(mv);
-      // granice: 1,75 km od środka i 450 m wysokości
-      for (const o of ['x', 'z']) { const e = Math.abs(this.p[o]) - 1650; if (e > 0 && Math.sign(this.v[o]) === Math.sign(this.p[o])) this.v[o] *= Math.exp(-dt * e * 0.12); } if (this.p.y > 450 && this.v.y > 0) this.v.y *= Math.exp(-dt * 25);
+      // granice: 1,75 km od środka okolicy i 450 m wysokości
+      for (const o of ['x', 'z']) { const od = this.p[o] - OKO_C[o === 'x' ? 0 : 1], e = Math.abs(od) - 1650; if (e > 0 && Math.sign(this.v[o]) === Math.sign(od)) this.v[o] *= Math.exp(-dt * e * 0.12); } if (this.p.y > 450 && this.v.y > 0) this.v.y *= Math.exp(-dt * 25);
       this.lec(dt);
     }
     const cp = this.ziemia ? 0 : zak(-af * 0.026 - vf * 0.0024, -0.34, 0.24), cr = this.ziemia ? 0 : zak(this.wk * vf / 9.81 * 0.85 - ab * 0.035, -0.62, 0.62), gl = 1 - Math.exp(-dt / 0.33); this.poch += (cp - this.poch) * gl; this.przech += (cr - this.przech) * gl; const drz = this.ziemia ? 0 : 0.006, t = this.czas;
@@ -52,7 +53,7 @@ export class Lot {
     else { this.kk += kat(this.kurs - this.kk) * (1 - Math.exp(-dt / (xr ? 0.9 : 0.55))); const a = this.kk + (xr ? 0 : this.bokiem + this.ogl.k), e = xr ? 0.24 : zak(0.30 - this.ogl.p, -0.12, 1.35), r = xr ? 11.5 : this.odl ?? 14.5; o.set(this.p.x + Math.sin(a) * Math.cos(e) * r, this.p.y + 2.1 + Math.sin(e) * r, this.p.z + Math.cos(a) * Math.cos(e) * r); const m = Math.max(this.najw(o.x, o.z, 1.2), this.grunt(o.x, o.z)) + 1.4; this.my = Math.max(m, (this.my ?? m) - dt * 9); if (o.y < this.my) o.y = this.my; q.setFromEuler(new THREE.Euler(xr ? 0 : -Math.atan2(o.y - this.p.y - 2.3, Math.hypot(o.x - this.p.x, o.z - this.p.z)), a, 0, 'YXZ')); }
     const iq = q.clone().invert(), rq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), this.pokoj.k), K = this.korzen; K.scale.setScalar(1); K.quaternion.copy(rq).multiply(iq); K.position.copy(o).negate().applyQuaternion(K.quaternion).add(this.pokoj.p); K.updateMatrixWorld(true); U.uInv.value.copy(K.matrixWorld).invert(); this.oko = o;
   }
-  drzewa(oko, kier, kt) { this.ok.drz.jakosc = this.miasto.drz.jakosc; this.ok.drz.rozdziel(oko, 1000, kier, kt); }
+  drzewa(oko, kier, kt) { this.ok.drz.jakosc = this.miasto.jakosc; this.ok.drz.rozdziel(oko, 1000, kier, kt); }
 }
 // klawiatura, pad i palce → stery
 export class Stery {

@@ -23,7 +23,7 @@ def odsun(R, d):      # przesuwa krawędzie pierścienia (przeciwnie do zegara) 
             q = np.array([(d1 * n2[1] - d2 * n1[1]) / X, (n1[0] * d2 - n2[0] * d1) / X]); m = np.hypot(*q); W.append(b + q * min(1, 1.6 / max(m, 1e-6)))
     return np.array(W)
 def kolor(g):
-    x0, z0, x1, z1 = g.bounds; i0, i1, j0, j1 = [int(t) for t in ((x0+500)*2, (x1+500)*2 + 1, (z0+790)*2, (z1+790)*2 + 1)]; g = g.buffer(-.6) if g.buffer(-.6).area > 2 else g; im = Image.new('1', (max(1, i1-i0), max(1, j1-j0))); dr = ImageDraw.Draw(im)
+    x0, z0, x1, z1 = g.bounds; i0, i1, j0, j1 = [int(t) for t in ((x0+500)*2, (x1+500)*2 + 1, (z0+790)*2, (z1+790)*2 + 1)]; i0, j0 = max(0, i0), max(0, j0); i1, j1 = min(C.shape[1], max(i0 + 1, i1)), min(C.shape[0], max(j0 + 1, j1)); g = g.buffer(-.6) if g.buffer(-.6).area > 2 else g; im = Image.new('1', (max(1, i1-i0), max(1, j1-j0))); dr = ImageDraw.Draw(im)
     for p in pol(g): dr.polygon([((x+500)*2 - i0, (z+790)*2 - j0) for x, z in p.exterior.coords], fill=1)
     m = np.asarray(im); K = C[j0:j1, i0:i1]; m = m[:K.shape[0], :K.shape[1]]; q = K[m]; v = V[j0:j1, i0:i1][m]
     if len(q) > 6 and (v < 22).sum() > 4: q = q[v < 22]

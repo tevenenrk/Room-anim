@@ -2,12 +2,13 @@
 # python swiatlo.py <katalog roboczy> <katalog assets/makieta>
 import sys, json, math, pickle, numpy as np, shapely
 from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter; from shapely.geometry import LineString, Point
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import arkusz as AR
 D, WY = sys.argv[1:3]; plan = json.load(open(f'{D}/plan.json')); Q = pickle.load(open(f'{D}/klasy.pkl', 'rb')); kl = Q['kl']; SX, SZ = 1000, 1580; R = 2; W, H = SX * R, SZ * R; rng = np.random.default_rng(1945)
 d = np.load(f'{D}/podloze.npz'); P, K, TH = d['P'], d['K'], d['H']
 def rast(g, wart=1):
     im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
     for p in getattr(g, 'geoms', [g]):
-        if p.geom_type != 'Polygon': continue
+        if p.geom_type != 'Polygon' or p.is_empty: continue
         f = lambda r: [((x + SX/2) * R - .5, (z + SZ/2) * R - .5) for x, z in r.coords]
         dr.polygon(f(p.exterior), fill=wart); [dr.polygon(f(i), fill=0) for i in p.interiors]
     return np.asarray(im) > 0
@@ -16,16 +17,18 @@ T = np.where(a >= b, TH[j, i] + a * (TH[j, i+1] - TH[j, i]) + b * (TH[j+1, i+1] 
 del u, v, i, j, a, b, gx, gz
 woda = rast(kl['woda']); T[woda] = np.maximum(T[woda] - .8, 14.0).clip(None, None)
 # --- wysokości brył z gotowej siatki
-B = open(f'{WY}/bryly.bin', 'rb').read(); nv, ni = np.frombuffer(B, np.uint32, 2); p4 = np.frombuffer(B, np.int16, nv * 4, 8).reshape(-1, 4); ii = np.frombuffer(B, np.uint32, ni, 8 + nv * 20).reshape(-1, 3); X = p4[:, :3].astype(np.float32) / 40; nor = np.frombuffer(B, np.int8, nv * 4, 8 + nv * 12).reshape(-1, 4)
+B = open(f'{WY}/bryly.bin', 'rb').read(); nv, ni = np.frombuffer(B, np.uint32, 2); p4 = np.frombuffer(B, np.int16, nv * 4, 16).reshape(-1, 4); ii = np.frombuffer(B, np.uint32, ni, 16 + nv * 20).reshape(-1, 3); X = p4[:, :3].astype(np.float32) / 40; nor = np.frombuffer(B, np.int8, nv * 4, 16 + nv * 12).reshape(-1, 4)
 up = nor[ii[:, 0], 1] > 25; tr = X[ii[up]]; tr = tr[np.argsort(tr[:, :, 1].mean(1))]; im = Image.new('F', (W, H), 0); dr = ImageDraw.Draw(im)
 for t in tr: dr.polygon([((q[0] + SX/2) * R - .5, (q[2] + SZ/2) * R - .5) for q in t], fill=float(t[:, 1].mean()))
 bry = np.asarray(im); Z = np.maximum(T, bry); jest = bry > T + 1.2; print('zabudowane', jest.mean().round(3))
 # --- drzewa: gatunek 0 kuliste, 1 wysokie, 2 topola, 3 iglaste, 4 krzew, 5 wierzba
 zak = {n: rast(g) for n, g in kl.items() if not g.is_empty}; nic = np.zeros((H, W), bool); z = lambda n: zak.get(n, nic); jezd = z('asfalt') | z('kraweznik'); twarde = jezd | z('chodnik') | z('sciezka') | woda | jest | z('boisko')
 odb = distance_transform_edt(~jest) / R; odj = distance_transform_edt(~jezd) / R; odw = distance_transform_edt(~woda) / R; wod = distance_transform_edt(woda) / R; zajete = np.zeros((H, W), bool); DRZ = []
+ODR = distance_transform_edt(np.pad(rast(AR.KADR_A), 1))[1:-1, 1:-1] / R      # metry do krawędzi arkusza
+wew = lambda x, y, m=2.: abs(x) < SX/2 - m and abs(y) < SZ/2 - m and ODR[px(x, y)] > m
 def px(x, y): return int(np.clip((y + SZ/2) * R, 0, H - 1)), int(np.clip((x + SX/2) * R, 0, W - 1))
 def sadz(x, y, h, g, r=None, sila=False):
-    if abs(x) > SX/2 - 2.5 or abs(y) > SZ/2 - 2.5: return False
+    if not wew(x, y, 2.5): return False
     j, i = px(x, y); r = r or h * .34
     if not sila and (twarde[j, i] or odb[j, i] < min(r * .75, 3) or zajete[j, i]): return False
     if jest[j, i] or woda[j, i] or odb[j, i] < 1: return False
@@ -46,19 +49,19 @@ for q in np.argsort(-wys_):
     j, i = sz[q]; h = float(np.clip(wys_[q] * 1.04, 2.6, 32)); r = float(np.clip(math.sqrt(pow_[q] / math.pi) * 1.08, 1.1, min(h * .47, 6.8)))
     if pow_[q] < 2.5: continue
     x, y = (i + .5) / R - SX/2, (j + .5) / R - SZ/2
-    if abs(x) > SX/2 - 2 or abs(y) > SZ/2 - 2 or wod[j, i] > 2.5 or jest[j, i]: continue
+    if not wew(x, y, 2) or wod[j, i] > 2.5 or jest[j, i]: continue
     sm = r / h; g = 2 if h > 13 and sm < .17 else 3 if zi[q] > 24 and h > 6 and sm < .27 and cz[q] < 2 else 5 if odw[j, i] < 9 and h < 15 and sm > .33 and rng.random() < .5 else 1 if sm < .30 else 0
     if h < 3.4: g = 4
     DRZ.append((x, float(T[j, i]), y, h, r, g, int(rng.integers(256)))); m = int(r * R * .8) + 1; zajete[max(0, j-m):j+m+1, max(0, i-m):i+m+1] = True
 szum = gaussian_filter(rng.standard_normal((H // 8, W // 8)), 5); szum = np.kron(szum / szum.std(), np.ones((8, 8)))[:H, :W]
 # krzewy: niska zieleń widoczna w pomiarze
-ni = gaussian_filter(np.where(ob, 0, NAD), 1.2); nk = (ni > .75) & (ni <= 2.3) & ~ob & (ZIE > 6) & ~twarde & ~zajete; k2 = peak_local_max(np.where(nk, ni, 0), min_distance=5, threshold_abs=.75, exclude_border=6); k2 = k2[np.argsort(-ni[k2[:, 0], k2[:, 1]])][:2600]
+ni = gaussian_filter(np.where(ob, 0, NAD), 1.2); nk = (ni > .75) & (ni <= 2.3) & ~ob & (ZIE > 6) & ~twarde & ~zajete; k2 = peak_local_max(np.where(nk & (ODR > 2), ni, 0), min_distance=5, threshold_abs=.75, exclude_border=6); k2 = k2[np.argsort(-ni[k2[:, 0], k2[:, 1]])][:2600]
 for j, i in k2: DRZ.append(((i + .5) / R - SX/2, float(T[j, i]), (j + .5) / R - SZ/2, float(ni[j, i] * 1.15), float(np.clip(ni[j, i] * .75, .6, 1.6)), 4, int(rng.integers(256))))
 DR = np.array(DRZ); print('drzewa', len(DR), np.bincount(DR[:, 5].astype(int)))
 # --- latarnie
 LAT = []; bl = np.zeros((H // 8 + 1, W // 8 + 1), bool)
 def lampa(x, y, k, h):
-    if abs(x) > 495 or abs(y) > 785: return
+    if not wew(x, y, 5): return
     j, i = px(x, y)
     if jezd[j, i] or jest[j, i] or woda[j, i] or bl[j // 8, i // 8]: return
     bl[max(0, j // 8 - 2):j // 8 + 3, max(0, i // 8 - 2):i // 8 + 3] = True; LAT.append((x, float(T[j, i]), y, k, h))
@@ -74,12 +77,12 @@ for l in sorted(plan['drogi'], key=lambda l: {'primary': 0, 'residential': 1}.ge
 print('latarnie', len(LAT))
 # --- auta zaparkowane i trasy jadących
 import pyarrow.parquet as pq, shapely.wkb as WK
-LON0, LAT0 = 13.85630, 53.31230; KX = 111320 * math.cos(math.radians(LAT0)) * 1.00336; KZ = 111267.0; park = []; 
+LON0, LAT0, KX, KZ = AR.LONA, AR.LATA, AR.KX, AR.KZ; park = []; 
 for r in pq.read_table(f'{D}/infrastructure.parquet').to_pylist():
     if r['class'] in ('parking', 'parking_space'):
         g = shapely.transform(WK.loads(r['geometry']), lambda a: np.column_stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KZ]))
         if g.geom_type == 'Polygon': park.append(g)
-AUTA = []; pr = lambda x, y, q=0: abs(x) < 494 and abs(y) < 784 and not jest[px(x, y)] and odb[px(x, y)] > 1.3
+AUTA = []; pr = lambda x, y, q=0: wew(x, y, 6) and not jest[px(x, y)] and odb[px(x, y)] > 1.3
 for g in park:
     q = np.array(g.minimum_rotated_rectangle.exterior.coords); e = q[1] - q[0]; f = q[2] - q[1]
     if np.hypot(*e) < np.hypot(*f): e, f, q = f, -e, np.roll(q[:-1], -1, 0)
@@ -101,7 +104,7 @@ TR = []
 for ks in (('primary', 'secondary'), ('residential',)):
     m = linemerge([LineString(l['g']) for l in plan['drogi'] if l['k'] in ks])
     for g in getattr(m, 'geoms', [m]):
-        g = g.intersection(shapely.box(-492, -782, 492, 782))
+        g = g.intersection(AR.KADR_A.buffer(-8))
         for q in getattr(g, 'geoms', [g]):
             if q.geom_type == 'LineString' and q.length > (120 if ks[0] == 'primary' else 170): c = np.array(q.segmentize(12).simplify(.05).segmentize(12).coords); TR.append(dict(g=int(ks[0] == 'primary'), p=[[round(float(x), 2), round(float(T[px(x, y)]) - .1, 2), round(float(y), 2)] for x, y in c]))
 print('trasy', len(TR), round(sum(len(t['p']) for t in TR)))
@@ -177,7 +180,7 @@ q = np.column_stack([np.round(P * 40).astype(np.int32), K]); un, inv = np.unique
 open(f'{WY}/podloze.bin', 'wb').write(np.array([len(un), t3.size], np.uint32).tobytes() + un.astype(np.int16).tobytes() + t3.tobytes()); print('podłoże', len(un), len(t3))
 o = lambda L, n=2: [[round(float(v), n) for v in q] for q in L]
 # --- oznakowanie jezdni: linie przerywane na głównych, pasy na przejściach
-ZN = []; TQ = lambda x, y: float(T[px(x, y)]) - .1 + .05; wk = lambda x, y: abs(x) < 496 and abs(y) < 786
+ZN = []; TQ = lambda x, y: float(T[px(x, y)]) - .1 + .05; wk = lambda x, y: wew(x, y, 4)
 wez = {}; 
 for l in plan['drogi']:
     if l['k'] in ('primary', 'secondary', 'residential', 'unclassified'):
@@ -198,6 +201,5 @@ for q in plan['punkty']:
         x, y = q['x'] - dy * t, q['z'] + dx * t
         if wk(x, y): ZN.append((x, TQ(x, y), y, math.atan2(dy, dx), 3.4, .5))
 print('znaki', len(ZN))
-KR = lambda t, w: [[round(float(a), 2), int(b)] for a, b in zip(t, w)]
 o = lambda L, n=2: [[round(float(v), n) for v in q] for q in L]
-json.dump(dict(krawedz=[KR(T[-1, ::4], woda[-1, ::4]), KR(T[::4, -1], woda[::4, -1]), KR(T[0, ::4], woda[0, ::4]), KR(T[::4, 0], woda[::4, 0])], znaki=o(ZN), rozmiar=[SX, SZ], H=TH.round(2).tolist(), drzewa=o(DRZ, 1), latarnie=o(LAT), auta=o(AUTA), trasy=TR, lodzie=o(LODZ), jezioro=o(JW, 0), trzcina=o(TRZ, 1), punkty=json.load(open(f'{D}/punkty.json')), ulice=[dict(n=l['n'], g=[[round(a, 1), round(b, 1)] for a, b in l['g']]) for l in plan['drogi'] if l['n'] and l['k'] in ('primary', 'residential', 'secondary', 'pedestrian')]), open(f'{WY}/plan.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+json.dump(dict(srodek=[AR.AX, AR.AZ], znaki=o(ZN), rozmiar=[SX, SZ], H=TH.round(2).tolist(), drzewa=o(DRZ, 1), latarnie=o(LAT), auta=o(AUTA), trasy=TR, lodzie=o(LODZ), jezioro=o(JW, 0), trzcina=o(TRZ, 1), punkty=json.load(open(f'{D}/punkty.json')), ulice=[dict(n=l['n'], g=[[round(a, 1), round(b, 1)] for a, b in l['g']]) for l in plan['drogi'] if l['n'] and l['k'] in ('primary', 'residential', 'secondary', 'pedestrian')]), open(f'{WY}/plan.json', 'w'), separators=(',', ':'), ensure_ascii=False)

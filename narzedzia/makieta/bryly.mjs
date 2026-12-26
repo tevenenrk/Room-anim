@@ -1,13 +1,14 @@
 // Siatka makiety: jeden worek trójkątów z materiałem na wierzchołek. Układ: metry, x wschód, y góra, z południe.
 export const M = { TYNK: 0, SLEPA: 1, PLYTA: 2, CEGLA: 3, CEGLA0: 4, KAMIEN: 5, DACH: 6, PAPA: 7, BLACHA: 8, HALA: 9, WITRYNA: 10, SZYBA: 11, GLADKIE: 12, DREWNO: 13, ZLOTO: 14 };
 export class Siatka {
-  constructor() { this.v = []; this.g0 = 0; this.seed = 0; }
+  // det: 0 bryła widoczna zawsze, 1 detal średni (kominy, lukarny, balkony), 2 drobiazg widoczny tylko z bliska (rynny, okna dachowe, gzymsy)
+  constructor() { this.v = []; this.g0 = 0; this.seed = 0; this.det = 0; this.dt = []; }
   w(p, n, c, m, u, v) { this.v.push(p[0], p[1], p[2], p[1] - this.g0, n[0], n[1], n[2], m, c[0], c[1], c[2], this.seed, u, v); }
   // wielokąt wypukły; hint = kierunek na zewnątrz
   pol(P, hint, c, m, uv) {
     let nx = 0, ny = 0, nz = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
     const l = Math.hypot(nx, ny, nz); if (l < 0.004) return; nx /= l; ny /= l; nz /= l; const od = nx * hint[0] + ny * hint[1] + nz * hint[2] < 0; if (od) { nx = -nx; ny = -ny; nz = -nz; }
-    const n = [nx, ny, nz]; for (let i = 1; i < P.length - 1; i++) for (const k of od ? [0, i + 1, i] : [0, i, i + 1]) this.w(P[k], n, c, m, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0);
+    const n = [nx, ny, nz]; for (let i = 1; i < P.length - 1; i++) this.dt.push(this.det); for (let i = 1; i < P.length - 1; i++) for (const k of od ? [0, i + 1, i] : [0, i, i + 1]) this.w(P[k], n, c, m, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0);
   }
   // trójkąty dowolnego wielokąta płaskiego na wysokości z funkcji
   sciana(a, b, y0a, y0b, y1a, y1b, c, m, o = [0, 1, 0, 1]) { const n = [b[1] - a[1], 0, a[0] - b[0]]; this.pol([[a[0], y0a, a[1]], [b[0], y0b, b[1]], [b[0], y1b, b[1]], [a[0], y1a, a[1]]], n, c, m, [[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]]); }
@@ -37,7 +38,8 @@ export class Siatka {
   pakuj() {
     const n = this.v.length / 14, mapa = new Map(), idx = new Uint32Array(n), P = [], N = [], K = [], T = []; let k = 0; const v = this.v, r = Math.round, og = (x) => Math.max(-32767, Math.min(32767, r(x)));
     for (let i = 0; i < n; i++) { const o = i * 14, a = [og(v[o] * 40), og(v[o + 1] * 40), og(v[o + 2] * 40), og(v[o + 3] * 40), r(v[o + 4] * 127), r(v[o + 5] * 127), r(v[o + 6] * 127), v[o + 7], r(v[o + 8] * 255), r(v[o + 9] * 255), r(v[o + 10] * 255), v[o + 11] & 255, og(v[o + 12] * 128), og(v[o + 13] * 128)], h = a.join(); let j = mapa.get(h); if (j === undefined) { j = k++; mapa.set(h, j); P.push(a[0], a[1], a[2], a[3]); N.push(a[4], a[5], a[6], a[7]); K.push(a[8], a[9], a[10], a[11]); T.push(a[12], a[13]); } idx[i] = j; }
-    const b = [Uint32Array.of(k, n), Int16Array.from(P), Int16Array.from(T), Int8Array.from(N), Uint8Array.from(K), idx].map((x) => Buffer.from(x.buffer)); return { buf: Buffer.concat(b), wierzcholki: k, trojkaty: n / 3 };
+    const J = new Uint32Array(n), ile = [0, 0, 0]; { let q = 0; for (const d of [0, 1, 2]) { for (let t = 0; t < n / 3; t++) if (this.dt[t] === d) { J[q++] = idx[t * 3]; J[q++] = idx[t * 3 + 1]; J[q++] = idx[t * 3 + 2]; } ile[d] = q; } }      // najpierw bryły, potem coraz drobniejsze detale
+    const b = [Uint32Array.of(k, n, ile[0], ile[1]), Int16Array.from(P), Int16Array.from(T), Int8Array.from(N), Uint8Array.from(K), J].map((x) => Buffer.from(x.buffer)); return { buf: Buffer.concat(b), wierzcholki: k, trojkaty: n / 3, poziomy: ile.map((x) => x / 3) };
   }
 }
 export const hex = (s) => { const n = parseInt(s, 16), f = (x) => { x /= 255; return x; }; return [f(n >> 16 & 255), f(n >> 8 & 255), f(n & 255)]; };
