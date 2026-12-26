@@ -1,0 +1,174 @@
+# Makieta Prenzlau, krok 3: drzewa, latarnie, auta, łódki, wypiekane światło otoczenia i spakowanie podłoża.
+# python swiatlo.py <katalog roboczy> <katalog assets/makieta>
+import sys, json, math, pickle, numpy as np, shapely
+from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter; from shapely.geometry import LineString, Point
+D, WY = sys.argv[1:3]; plan = json.load(open(f'{D}/plan.json')); Q = pickle.load(open(f'{D}/klasy.pkl', 'rb')); kl = Q['kl']; SX, SZ = 1000, 1580; R = 2; W, H = SX * R, SZ * R; rng = np.random.default_rng(1945)
+d = np.load(f'{D}/podloze.npz'); P, K, TH = d['P'], d['K'], d['H']
+def rast(g, wart=1):
+    im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
+    for p in getattr(g, 'geoms', [g]):
+        if p.geom_type != 'Polygon': continue
+        f = lambda r: [((x + SX/2) * R - .5, (z + SZ/2) * R - .5) for x, z in r.coords]
+        dr.polygon(f(p.exterior), fill=wart); [dr.polygon(f(i), fill=0) for i in p.interiors]
+    return np.asarray(im) > 0
+gz, gx = np.mgrid[0:H, 0:W]; u = np.clip((gx + .5) / R / 20, 0, 49.9999); v = np.clip((gz + .5) / R / 20, 0, 78.9999); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
+T = np.where(a >= b, TH[j, i] + a * (TH[j, i+1] - TH[j, i]) + b * (TH[j+1, i+1] - TH[j, i+1]), TH[j, i] + b * (TH[j+1, i] - TH[j, i]) + a * (TH[j+1, i+1] - TH[j+1, i])).astype(np.float32)
+del u, v, i, j, a, b, gx, gz
+woda = rast(kl['woda']); T[woda] = np.maximum(T[woda] - .8, 14.0).clip(None, None)
+# --- wysokości brył z gotowej siatki
+B = open(f'{WY}/bryly.bin', 'rb').read(); nv, ni = np.frombuffer(B, np.uint32, 2); p4 = np.frombuffer(B, np.int16, nv * 4, 8).reshape(-1, 4); ii = np.frombuffer(B, np.uint32, ni, 8 + nv * 20).reshape(-1, 3); X = p4[:, :3].astype(np.float32) / 40; nor = np.frombuffer(B, np.int8, nv * 4, 8 + nv * 12).reshape(-1, 4)
+up = nor[ii[:, 0], 1] > 25; tr = X[ii[up]]; tr = tr[np.argsort(tr[:, :, 1].mean(1))]; im = Image.new('F', (W, H), 0); dr = ImageDraw.Draw(im)
+for t in tr: dr.polygon([((q[0] + SX/2) * R - .5, (q[2] + SZ/2) * R - .5) for q in t], fill=float(t[:, 1].mean()))
+bry = np.asarray(im); Z = np.maximum(T, bry); jest = bry > T + 1.2; print('zabudowane', jest.mean().round(3))
+# --- drzewa: gatunek 0 kuliste, 1 wysokie, 2 topola, 3 iglaste, 4 krzew, 5 wierzba
+zak = {n: rast(g) for n, g in kl.items() if not g.is_empty}; nic = np.zeros((H, W), bool); z = lambda n: zak.get(n, nic); jezd = z('asfalt') | z('kraweznik'); twarde = jezd | z('chodnik') | z('sciezka') | woda | jest | z('boisko')
+odb = distance_transform_edt(~jest) / R; odj = distance_transform_edt(~jezd) / R; odw = distance_transform_edt(~woda) / R; wod = distance_transform_edt(woda) / R; zajete = np.zeros((H, W), bool); DRZ = []
+def px(x, y): return int(np.clip((y + SZ/2) * R, 0, H - 1)), int(np.clip((x + SX/2) * R, 0, W - 1))
+def sadz(x, y, h, g, r=None, sila=False):
+    if abs(x) > SX/2 - 2.5 or abs(y) > SZ/2 - 2.5: return False
+    j, i = px(x, y); r = r or h * .34
+    if not sila and (twarde[j, i] or odb[j, i] < min(r * .75, 3) or zajete[j, i]): return False
+    if jest[j, i] or woda[j, i] or odb[j, i] < 1: return False
+    if jezd[j, i]: return False
+    m = max(1, int(r * R * .85)); zajete[max(0, j-m):j+m+1, max(0, i-m):i+m+1] = True; DRZ.append((x, float(T[j, i]), y, h, r, g, int(rng.integers(256)))); return True
+for q in plan['punkty']:
+    if q['k'] == 'tree': sadz(q['x'], q['z'], rng.uniform(8, 13), rng.choice([0, 1], p=[.6, .4]), sila=True)
+for l in plan['linie']:
+    if l['k'] == 'tree_row':
+        L = LineString(l['g']); [sadz(*L.interpolate(s).coords[0], rng.uniform(9, 13), 1, sila=True) for s in np.arange(2, L.length, 8)]
+def zasiej(maska, odst, szansa, los):
+    ox = np.arange(-SX/2 + 2, SX/2, odst); oz = np.arange(-SZ/2 + 2, SZ/2, odst)
+    for y0 in oz:
+        for x0 in ox:
+            if rng.random() > szansa: continue
+            x, y = x0 + rng.uniform(-.48, .48) * odst, y0 + rng.uniform(-.48, .48) * odst; j, i = px(x, y)
+            if maska[j, i]: sadz(x, y, *los())
+n1 = lambda: (rng.uniform(9, 17), rng.choice([0, 1, 3], p=[.55, .35, .10]))
+zasiej(z('las'), 5.5, .95, n1); zasiej((odw > 2) & (odw < 14) & ~twarde, 9, .42, lambda: (rng.uniform(7, 14), rng.choice([5, 0, 1, 2], p=[.35, .4, .2, .05])))
+zasiej(z('park'), 11, .5, n1); szum = gaussian_filter(rng.standard_normal((H // 8, W // 8)), 5); szum = np.kron(szum / szum.std(), np.ones((8, 8)))[:H, :W]
+zasiej(z('ogrodki'), 7, .55, lambda: (rng.uniform(3, 6), 0)); zasiej(z('ogrod'), 9, .5, lambda: (rng.uniform(4, 9), 0))
+traw = z('trawa') | z('laka') | z('podworze') | z('opaska'); zasiej(traw & (szum > .5) & (odb > 4), 8, .7, n1); zasiej(traw & (odb > 3), 13, .55, lambda: (rng.uniform(5, 12), rng.choice([0, 1, 3], p=[.65, .25, .1])))
+zasiej((z('trawa') | z('ogrodki') | z('podworze') | z('park')) & (odb > 1.5), 9, .5, lambda: (rng.uniform(1.4, 2.8), 4))
+# aleje: drzewa uliczne przy głównych drogach
+for l in plan['drogi']:
+    if l['k'] in ('primary', 'secondary') or l['n'] in ('Uckerpromenade', 'Grabowstraße', 'Friedrichstraße', 'Uckerwiek'):
+        L = LineString(l['g'])
+        for st in (-1, 1):
+            for s in np.arange(6, L.length, 13):
+                a, b = L.interpolate(s), L.interpolate(min(s + .5, L.length)); dx, dy = b.x - a.x, b.y - a.y; q = math.hypot(dx, dy)
+                if q > .1 and rng.random() < .62: sadz(a.x - dy / q * st * 6.6, a.y + dx / q * st * 6.6, rng.uniform(7, 10.5), 1, 2.6)
+DR = np.array(DRZ); print('drzewa', len(DR), np.bincount(DR[:, 5].astype(int)))
+# --- latarnie
+LAT = []; bl = np.zeros((H // 8 + 1, W // 8 + 1), bool)
+def lampa(x, y, k, h):
+    if abs(x) > 495 or abs(y) > 785: return
+    j, i = px(x, y)
+    if jezd[j, i] or jest[j, i] or woda[j, i] or bl[j // 8, i // 8]: return
+    bl[max(0, j // 8 - 2):j // 8 + 3, max(0, i // 8 - 2):i // 8 + 3] = True; LAT.append((x, float(T[j, i]), y, k, h))
+for l in sorted(plan['drogi'], key=lambda l: {'primary': 0, 'residential': 1}.get(l['k'], 2)):
+    L = LineString(l['g']); gl = l['k'] == 'primary'
+    if l['k'] not in ('primary', 'residential', 'living_street', 'pedestrian', 'footway') or L.length < 14: continue
+    od = {'primary': 5.2, 'residential': 3.5}.get(l['k'], 1.6); krok = 27 if gl else 31 if l['k'] == 'residential' else 38; st = 1
+    for s in np.arange(krok * .4, L.length, krok):
+        a, b = L.interpolate(s), L.interpolate(min(s + .5, L.length)); dx, dy = b.x - a.x, b.y - a.y; q = math.hypot(dx, dy)
+        if q < .1: continue
+        for t in ((-1, 1) if gl else (st,)): nx, ny = -dy / q * t, dx / q * t; lampa(a.x + nx * od, a.y + ny * od, math.atan2(-ny, -nx), 7.5 if gl else 5.5 if l['k'] == 'residential' else 4)
+        st = -st
+print('latarnie', len(LAT))
+# --- auta zaparkowane i trasy jadących
+import pyarrow.parquet as pq, shapely.wkb as WK
+LON0, LAT0 = 13.85630, 53.31230; KX = 111320 * math.cos(math.radians(LAT0)) * 1.00336; KZ = 111267.0; park = []; 
+for r in pq.read_table(f'{D}/infrastructure.parquet').to_pylist():
+    if r['class'] in ('parking', 'parking_space'):
+        g = shapely.transform(WK.loads(r['geometry']), lambda a: np.column_stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KZ]))
+        if g.geom_type == 'Polygon': park.append(g)
+AUTA = []; pr = lambda x, y, q=0: abs(x) < 494 and abs(y) < 784 and not jest[px(x, y)] and odb[px(x, y)] > 1.3
+for g in park:
+    q = np.array(g.minimum_rotated_rectangle.exterior.coords); e = q[1] - q[0]; f = q[2] - q[1]
+    if np.hypot(*e) < np.hypot(*f): e, f, q = f, -e, np.roll(q[:-1], -1, 0)
+    l, w = np.hypot(*e), np.hypot(*f); e, f = e / l, f / w; gg = g.buffer(-1.9); rz = [w / 2] if w < 9 else list(np.arange(3, w - 2, 8.2)) 
+    for y0 in rz:
+        for x0 in np.arange(1.6, l - 1.2, 2.7):
+            c = q[0] + e * x0 + f * y0
+            if rng.random() < .5 and gg.contains(Point(c)) and pr(*c): AUTA.append((c[0], float(T[px(*c)]), c[1], math.atan2(f[1], f[0]) + (math.pi if rng.random() < .5 else 0)))
+for l in plan['drogi']:
+    if l['k'] != 'residential': continue
+    L = LineString(l['g'])
+    for s in np.arange(8, L.length - 7, 6.2):
+        if rng.random() > .3: continue
+        a, b = L.interpolate(s), L.interpolate(s + .5); dx, dy = (b.x - a.x) * 2, (b.y - a.y) * 2; st = 1 if rng.random() < .8 else -1; x, y = a.x - dy * st * 2.0, a.y + dx * st * 2.0
+        if pr(x, y): AUTA.append((x, float(T[px(x, y)]), y, math.atan2(dy, dx)))
+print('auta', len(AUTA))
+from shapely.ops import linemerge
+TR = []
+for ks in (('primary', 'secondary'), ('residential',)):
+    m = linemerge([LineString(l['g']) for l in plan['drogi'] if l['k'] in ks])
+    for g in getattr(m, 'geoms', [m]):
+        g = g.intersection(shapely.box(-492, -782, 492, 782))
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type == 'LineString' and q.length > (120 if ks[0] == 'primary' else 170): c = np.array(q.segmentize(12).simplify(.05).segmentize(12).coords); TR.append(dict(g=int(ks[0] == 'primary'), p=[[round(float(x), 2), round(float(T[px(x, y)]) - .1, 2), round(float(y), 2)] for x, y in c]))
+print('trasy', len(TR), round(sum(len(t['p']) for t in TR)))
+LODZ = []; gl = lambda x, y: wod[px(x, y)]
+for l in plan['linie']:
+    if l['k'] == 'pier':
+        L = LineString(l['g'])
+        for s in np.arange(4, L.length, 7):
+            a, b = L.interpolate(s), L.interpolate(min(s + .5, L.length)); dx, dy = b.x - a.x, b.y - a.y; q = math.hypot(dx, dy)
+            for t in (-1, 1):
+                x, y = a.x - dy / max(q, .1) * t * 3.6, a.y + dx / max(q, .1) * t * 3.6
+                if q > .1 and abs(x) < 490 and abs(y) < 780 and gl(x, y) > 2 and rng.random() < .5: LODZ.append((x, y, math.atan2(-dy, dx) + math.pi / 2, 0))
+JW = [(float(x), float(y)) for x, y in ((rng.uniform(-490, 200), rng.uniform(150, 780)) for _ in range(3000)) if gl(x, y) > 45][:400]; print('łódki przy pomostach', len(LODZ))
+TRZ = []
+for _ in range(60000):
+    x, y = rng.uniform(-498, 498), rng.uniform(-60, 788); j, i = px(x, y)
+    if woda[j, i] and .4 < wod[j, i] < 5.5 and szum[j, i] > -.25 and len(TRZ) < 2600: TRZ.append((x, y))
+print('trzcina', len(TRZ))
+# --- światło otoczenia: średnia widoczność nieba na mapie wysokości (drzewa częściowo przepuszczają)
+Zd = Z.copy(); yy, xx = np.mgrid[-14:15, -14:15]
+for x, y, zz, h, r, g, _ in DR:
+    if g == 4: continue
+    j, i = px(x, zz); m = int(r * R) + 1; j0, j1, i0, i1 = max(0, j-m), min(H, j+m+1), max(0, i-m), min(W, i+m+1); q = np.hypot(*np.mgrid[j0-j:j1-j, i0-i:i1-i]) < r * R; Zd[j0:j1, i0:i1] = np.where(q, np.maximum(Zd[j0:j1, i0:i1], y + h * .55), Zd[j0:j1, i0:i1])
+S = np.zeros((H, W), np.float32); KIER = 16; Zs = np.pad(Zd, 128, mode='edge'); Tg = T
+for k in range(KIER):
+    a = (k + .37) / KIER * 2 * math.pi; hor = np.zeros((H, W), np.float32)
+    for s in (1.2, 2.2, 3.6, 5.6, 8.5, 13, 20, 30, 44): dx, dz = round(math.cos(a) * s * R), round(math.sin(a) * s * R); np.maximum(hor, (Zs[128+dz:128+dz+H, 128+dx:128+dx+W] - Tg) / (math.hypot(dx, dz) / R), out=hor)
+    S += 1 / (1 + hor * hor)
+S /= KIER; S = np.where(jest, 1, S); m = gaussian_filter(np.where(jest, 0, S), 1.2) / np.maximum(gaussian_filter((~jest).astype(np.float32), 1.2), .02); S = np.where(jest, m, .5 * S + .5 * m)
+# pod dachami nieistotne; na brzegu budynku trzyma wartość z ulicy
+Image.fromarray((np.clip(S, 0, 1) ** .7 * 255).astype(np.uint8)).save(f'{WY}/niebo.webp', quality=82, method=6)
+# mapa pomocnicza 1 m: R odległość od brzegu (woda/ląd), G światło latarń, B plamistość roślin
+L2 = np.zeros((H // 2, W // 2), np.float32)
+for x, y, zz, k, h in LAT:
+    x += math.cos(k) * (1.6 if h > 5 else 0); zz += math.sin(k) * (1.6 if h > 5 else 0); r = h * 3.4; j, i = int(zz + SZ/2), int(x + SX/2); m = int(r); j0, j1, i0, i1 = max(0, j-m), min(H//2, j+m+1), max(0, i-m), min(W//2, i+m+1); q = np.hypot(*(np.mgrid[j0:j1, i0:i1] + .5 - np.array([zz + SZ/2, x + SX/2])[:, None, None])); L2[j0:j1, i0:i1] += (1 / (1 + (q / h) ** 2) ** 1.5) * np.clip(1 - q / r, 0, 1) * (1.0 if h > 7 else .8)
+L2 *= np.clip(.35 + S[::2, ::2], 0, 1); brz = np.where(woda, 128 + np.clip(wod, 0, 63) * 2, 128 - np.clip(odw, 0, 63) * 2)[::2, ::2]
+szc = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 2.2); szc = szc / szc.std() * 38; sz2 = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 14); sz2 = sz2 / sz2.std() * 34
+Image.merge('RGB', [Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)) for q in (brz, L2 * 190, 128 + szc + sz2)]).save(f'{WY}/mapa.webp', quality=88, method=6)
+# --- podłoże: int16 (0,025 m) + klasa, wspólne wierzchołki
+q = np.column_stack([np.round(P * 40).astype(np.int32), K]); un, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.reshape(-1); t3 = inv.reshape(-1, 3); ok = (t3[:, 0] != t3[:, 1]) & (t3[:, 1] != t3[:, 2]) & (t3[:, 0] != t3[:, 2]); t3 = t3[ok].astype(np.uint32)
+open(f'{WY}/podloze.bin', 'wb').write(np.array([len(un), t3.size], np.uint32).tobytes() + un.astype(np.int16).tobytes() + t3.tobytes()); print('podłoże', len(un), len(t3))
+o = lambda L, n=2: [[round(float(v), n) for v in q] for q in L]
+# --- oznakowanie jezdni: linie przerywane na głównych, pasy na przejściach
+ZN = []; TQ = lambda x, y: float(T[px(x, y)]) - .1 + .05; wk = lambda x, y: abs(x) < 496 and abs(y) < 786
+wez = {}; 
+for l in plan['drogi']:
+    if l['k'] in ('primary', 'secondary', 'residential', 'unclassified'):
+        for q in (l['g'][0], l['g'][-1]): wez[tuple(q)] = wez.get(tuple(q), 0) + 1
+skrz = [Point(q) for q, n in wez.items() if n > 2]; skrz = shapely.union_all(skrz).buffer(9)
+prz = shapely.union_all([Point(q['x'], q['z']) for q in plan['punkty'] if q['k'] == 'crossing']).buffer(3.4)
+GD = [(l, LineString(l['g'])) for l in plan['drogi'] if l['k'] in ('primary', 'secondary')]
+for l, L in GD:
+    for s in np.arange(1.5, L.length - 1.5, 7.0):
+        a, b = L.interpolate(s - 1.4), L.interpolate(s + 1.4); m = Point((a.x + b.x) / 2, (a.y + b.y) / 2)
+        if wk(m.x, m.y) and not skrz.contains(m) and not prz.contains(m): ZN.append((m.x, TQ(m.x, m.y), m.y, math.atan2(b.y - a.y, b.x - a.x), 3.0, .22))
+for q in plan['punkty']:
+    if q['k'] != 'crossing': continue
+    p0 = Point(q['x'], q['z']); naj = min(GD, key=lambda g: g[1].distance(p0))[1]
+    if naj.distance(p0) > 1.5: continue
+    s = naj.project(p0); a, b = naj.interpolate(max(0, s - 1)), naj.interpolate(s + 1); dx, dy = b.x - a.x, b.y - a.y; n = math.hypot(dx, dy) or 1; dx /= n; dy /= n
+    for t in np.arange(-3.6, 3.7, 1.03):
+        x, y = q['x'] - dy * t, q['z'] + dx * t
+        if wk(x, y): ZN.append((x, TQ(x, y), y, math.atan2(dy, dx), 3.4, .5))
+print('znaki', len(ZN))
+KR = lambda t, w: [[round(float(a), 2), int(b)] for a, b in zip(t, w)]
+o = lambda L, n=2: [[round(float(v), n) for v in q] for q in L]
+json.dump(dict(krawedz=[KR(T[-1, ::4], woda[-1, ::4]), KR(T[::4, -1], woda[::4, -1]), KR(T[0, ::4], woda[0, ::4]), KR(T[::4, 0], woda[::4, 0])], znaki=o(ZN), rozmiar=[SX, SZ], H=TH.round(2).tolist(), drzewa=o(DRZ, 1), latarnie=o(LAT), auta=o(AUTA), trasy=TR, lodzie=o(LODZ), jezioro=o(JW, 0), trzcina=o(TRZ, 1), punkty=json.load(open(f'{D}/punkty.json')), ulice=[dict(n=l['n'], g=[[round(a, 1), round(b, 1)] for a, b in l['g']]) for l in plan['drogi'] if l['n'] and l['k'] in ('primary', 'residential', 'secondary', 'pedestrian')]), open(f'{WY}/plan.json', 'w'), separators=(',', ':'), ensure_ascii=False)

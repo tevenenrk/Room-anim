@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Makieta Prenzlau</title><link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<style>
+html, body { margin: 0; height: 100%; background: #0d0f13; color: #eef1f6; font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
+#app canvas { display: block; touch-action: none; }
+#gora { position: fixed; left: 16px; right: 16px; top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; pointer-events: none; } #gora > * { pointer-events: auto; }
+h1 { margin: 0 auto 0 0; font: 700 26px/1.1 Georgia, serif; color: #f0cf86; text-shadow: 0 1px 6px #000; padding-top: 8px; }
+button, a.p { font: 600 15px system-ui, sans-serif; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(38, 46, 62, .92); color: #f4f6fa; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box; } button[hidden] { display: none; }
+#ar { background: #a8571c; } button[aria-pressed=true] { background: #8a6420; } button:hover, a.p:hover { filter: brightness(1.2); } button:focus-visible, a.p:focus-visible, input:focus-visible { outline: 3px solid #ffd98f; outline-offset: 2px; }
+#dol { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); box-sizing: border-box; padding: 12px 14px; border-radius: 18px; background: rgba(16, 20, 28, .86); display: none; } body.gotowe #dol { display: block; }
+.w { display: flex; gap: 10px; align-items: center; } .w + .w { margin-top: 10px; flex-wrap: wrap; } #ile { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.1em; text-align: right; }
+input[type=range] { flex: 1; min-width: 0; height: 32px; margin: 0; appearance: none; background: none; cursor: pointer; } input::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #1d2747, #e59a62 7%, #a9cdea 20%, #a9cdea 60%, #f0a45c 78%, #5a3b5e 86%, #10162c); } input::-moz-range-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #1d2747, #e59a62 7%, #a9cdea 20%, #a9cdea 60%, #f0a45c 78%, #5a3b5e 86%, #10162c); } input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -7px; border-radius: 50%; background: #fff4d6; border: 2px solid #20180a; } input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff4d6; border: 2px solid #20180a; }
+#opis { display: none; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #343d4e; } #opis.jest { display: block; } #on { color: #f0cf86; font-size: 18px; } #ot { margin: 2px 0 10px; }
+#stan { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #f0cf86; font-size: 18px; text-align: center; } .zr { font-size: 11.5px; line-height: 1.35; color: #a3adbd; margin: 8px 0 0; }
+body.xr #gora, body.xr #dol { display: none !important; } @media (max-width: 560px) { h1 { flex-basis: 100%; } button, a.p { font-size: 14px; padding: 0 12px; } }
+</style></head><body><div id="app"></div>
+<div id="gora"><h1>Prenzlau 1 : 1000</h1><button id="ar" hidden>W moim pokoju</button><button id="vr" hidden>Samo VR</button><a class="p" href="./index.html">Dinozaury</a><a class="p" href="./rakieta.html">Rakieta</a></div>
+<div id="stan" role="status">Wczytuję makietę…</div>
+<div id="dol"><div id="opis" aria-live="polite"><strong id="on"></strong><p id="ot"></p><div class="w"><button id="leć">Podejdź bliżej</button><button id="zamknij">Zamknij</button></div></div>
+<div class="w"><input id="godz" type="range" min="5" max="24" step="0.05" aria-label="Godzina"><span id="ile"></span></div>
+<div class="w"><button id="doba" aria-pressed="false">Cała doba</button><button id="nazwy" aria-pressed="true">Nazwy</button><button id="calosc">Cała makieta</button></div>
+<p class="zr">Mapa: © autorzy OpenStreetMap, Overture Maps, Esri Community Maps, Microsoft · teren: Mapzen/AWS Terrain Tiles</p></div>
+<script type="module" src="./src/makieta/main.js"></script></body></html>

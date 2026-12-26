@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import { szumTex } from '../szum.js';
+
+// Światło makiety. Wszystko liczone w metrach miasta (1 m = 1 mm na stole), więc makietę można przesuwać i skalować bez ruszania cieni.
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = (r, g, b) => new THREE.Color(r, g, b);
+export const SX = 1000, SZ = 1580;
+export const U = {
+  uInv: { value: new THREE.Matrix4() }, uSl: { value: V(0.4, 0.8, 0.3) }, uSlK: { value: K(2.6, 2.4, 2.1) }, uNieb: { value: K(0.6, 0.75, 1) }, uZiem: { value: K(0.3, 0.27, 0.22) }, uHor: { value: K(0.8, 0.85, 0.9) }, uNoc: { value: 0 }, uOkna: { value: 0 },
+  uCien: { value: null }, uCienM: { value: new THREE.Matrix4() }, uNiebo: { value: null }, uMapa: { value: null }, uSzum: { value: null }, uCzas: { value: 0 }, uPx: { value: 1 },
+};
+// kolejne pory dnia: godzina, kierunek i barwa Słońca, niebo, odbicie od ziemi, horyzont, noc, okna, ekspozycja
+const PORY = [
+  [5.0, [0.86, 0.10, -0.50], [0.10, 0.12, 0.22], [0.055, 0.085, 0.17], [0.020, 0.022, 0.032], [0.10, 0.12, 0.20], 0.95, 0.10, 1.25],
+  [6.2, [0.93, 0.13, -0.34], [1.9, 0.95, 0.50], [0.30, 0.38, 0.58], [0.10, 0.09, 0.09], [0.95, 0.66, 0.48], 0.30, 0.10, 1.08],
+  [8.5, [0.80, 0.46, 0.10], [2.7, 2.15, 1.55], [0.50, 0.64, 0.86], [0.24, 0.21, 0.17], [0.80, 0.84, 0.88], 0, 0, 0.98],
+  [12.5, [0.22, 0.80, 0.56], [2.9, 2.65, 2.25], [0.58, 0.72, 0.94], [0.31, 0.28, 0.22], [0.78, 0.86, 0.95], 0, 0, 0.94],
+  [16.5, [-0.74, 0.50, 0.44], [2.9, 2.35, 1.70], [0.52, 0.64, 0.84], [0.27, 0.23, 0.18], [0.84, 0.83, 0.80], 0, 0, 0.97],
+  [19.8, [-0.93, 0.19, 0.16], [2.6, 1.35, 0.62], [0.36, 0.42, 0.62], [0.16, 0.12, 0.10], [1.05, 0.70, 0.45], 0.12, 0.14, 1.28],
+  [20.9, [-0.94, 0.11, 0.04], [0.65, 0.26, 0.16], [0.16, 0.20, 0.36], [0.05, 0.045, 0.055], [0.60, 0.34, 0.30], 0.70, 0.55, 1.45],
+  [22.0, [-0.42, 0.62, 0.52], [0.10, 0.13, 0.22], [0.060, 0.085, 0.165], [0.018, 0.020, 0.030], [0.07, 0.09, 0.16], 1, 0.62, 1.30],
+  [24.0, [-0.10, 0.74, 0.60], [0.10, 0.13, 0.22], [0.054, 0.077, 0.155], [0.016, 0.018, 0.028], [0.06, 0.08, 0.14], 1, 0.30, 1.32],
+];
+export function pora(h) {
+  h = Math.max(5, Math.min(24, h)); let i = 0; while (i < PORY.length - 2 && PORY[i + 1][0] < h) i++; const A = PORY[i], B = PORY[i + 1], t = (h - A[0]) / (B[0] - A[0]), m = (a, b) => a + (b - a) * t, c = (o, k) => o.setRGB(m(A[k][0], B[k][0]), m(A[k][1], B[k][1]), m(A[k][2], B[k][2]));
+  U.uSl.value.set(m(A[1][0], B[1][0]), m(A[1][1], B[1][1]), m(A[1][2], B[1][2])).normalize(); c(U.uSlK.value, 2); c(U.uNieb.value, 3); c(U.uZiem.value, 4); c(U.uHor.value, 5); U.uNoc.value = m(A[6], B[6]); U.uOkna.value = m(A[7], B[7]); return m(A[8], B[8]);
+}
+export const GLSL_V = `uniform mat4 uInv; varying vec3 vM, vOko;
+  void rzut(vec3 m){ vM = m; vOko = (uInv * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * (modelViewMatrix * vec4(m, 1.0)); }`;
+export const GLSL_F = `precision highp sampler2DShadow; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien; uniform mat4 uCienM; uniform sampler2D uNiebo, uMapa, uSzum; varying vec3 vM, vOko;
+  vec2 naMape(vec2 p){ return vec2(p.x / ${SX.toFixed(1)} + 0.5, 0.5 - p.y / ${SZ.toFixed(1)}); }
+  vec3 lin(vec3 c){ return c * c * (c * 0.305306 + 0.682171) + c * 0.012522878; }
+  float cien(vec3 p, vec3 n){ if (dot(n, uSl) <= 0.0) return 0.0; vec4 q = uCienM * vec4(p + n * 0.45, 1.0); vec3 s = q.xyz; float d = 0.00030; return (texture(uCien, s + vec3(-d, -d * 0.4, 0.0)) + texture(uCien, s + vec3(d * 0.4, -d, 0.0)) + texture(uCien, s + vec3(d, d * 0.4, 0.0)) + texture(uCien, s + vec3(-d * 0.4, d, 0.0))) * 0.25; }
+  vec3 niebo(vec3 r){ float h = clamp(r.y, 0.0, 1.0); return mix(uHor, uNieb * 0.95, pow(h, 0.45)); }
+  // rozproszone: Słońce z cieniem, niebo z przysłanianiem, odbicie od ziemi, latarnie
+  vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK * max(dot(n, uSl), 0.0) * sl + mix(uZiem, uNieb, n.y * 0.5 + 0.5) * ao + lamp; }
+  const vec3 LAMPA = vec3(1.0, 0.60, 0.27);
+  vec4 wyjscie(vec3 c){ return vec4(max(c, 0.0), 1.0); }`;
+export const KONIEC = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+export function mat(o) { const { uni = {}, v, f, ...r } = o; return new THREE.ShaderMaterial({ uniforms: { ...U, ...uni }, vertexShader: GLSL_V + v, fragmentShader: GLSL_F + f, ...r }); }
+
+// Mapa cieni liczona tylko wtedy, gdy zmienia się pora dnia: miasto stoi, więc w zwykłej klatce nic nie kosztuje.
+export class Cien {
+  constructor(renderer, korzen, n = 4096) {
+    this.r = renderer; this.korzen = korzen; const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    this.rt = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); U.uCien.value = d; this.kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 3000); this.scena = new THREE.Scene(); this.scena.matrixWorldAutoUpdate = false; this.L = []; this.brudny = true; this.ost = V();
+  }
+  dodaj(mesh, material) { const m = mesh.isInstancedMesh || mesh.geometry.isInstancedBufferGeometry ? new THREE.Mesh(mesh.geometry, material) : new THREE.Mesh(mesh.geometry, material); m.frustumCulled = false; this.scena.add(m); this.L.push(m); return m; }
+  krok() {
+    const s = U.uSl.value; if (!this.brudny && s.distanceToSquared(this.ost) < 1e-7) return; this.brudny = false; this.ost.copy(s); const k = this.kam, c = V(0, 18, 0); k.position.copy(c).addScaledVector(s, 1400); k.up.set(0, 1, 0); k.lookAt(c); k.updateMatrixWorld(true);
+    // ciasne objęcie makiety w układzie światła
+    const inv = k.matrixWorldInverse.copy(k.matrixWorld).invert(), b = new THREE.Box3(); for (const x of [-SX / 2, SX / 2]) for (const y of [10, 40]) for (const z of [-SZ / 2, SZ / 2]) b.expandByPoint(V(x, y, z).applyMatrix4(inv)); b.expandByPoint(V(19, 98, -135).applyMatrix4(inv)); k.left = b.min.x - 4; k.right = b.max.x + 4; k.bottom = b.min.y - 4; k.top = b.max.y + 4; k.near = -b.max.z - 90; k.far = -b.min.z + 60; k.updateProjectionMatrix();
+    U.uCienM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(inv);
+    const r = this.r, xr = r.xr.enabled, rt = r.getRenderTarget(), ac = r.autoClear; r.xr.enabled = false; r.setRenderTarget(this.rt); r.autoClear = true; r.render(this.scena, k); r.setRenderTarget(rt); r.xr.enabled = xr; r.autoClear = ac;
+  }
+}
+export async function wczytajMapy(kat, renderer) {
+  const obraz = async (n) => { const o = await createImageBitmap(await (await fetch(kat + n)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return o; }, tex = (o, f) => { const t = new THREE.Texture(o); t.flipY = false; t.format = f; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
+  const [a, b] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp')]); U.uNiebo.value = tex(a, THREE.RedFormat); U.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value = szumTex();
+}

@@ -70,6 +70,23 @@ Komputer: spacja, strzałki, Esc. `?t=156` zaczyna od wybranej sekundy.
 - `src/rakieta/main.js`: składanie obrazu, gogle, sterowanie; `src/ziemia/`: Ziemia i Kołobrzeg; `src/miasto/`: miasto
 - `narzedzia/test_czasu.mjs`: test paska, tempa i zwolnień
 
+## Makieta Prenzlau
+
+`makieta.html`, trzeci tryb: stare miasto w Prenzlau i brzeg jeziora Unteruckersee w skali 1:1000 (1000 × 1580 m, na stole 1,0 × 1,58 m).
+Nic się tu nie rozpada. Suwak zmienia godzinę od świtu do nocy, a wskazanie tabliczki otwiera opis miejsca.
+
+- **Gogle:** *W moim pokoju* stawia stół w prawdziwym pokoju, *Samo VR* w spokojnym wnętrzu. Chwyt boczny albo spust przesuwa makietę, dwie ręce
+  ją powiększają, prawa gałka obraca i podnosi, lewa zmienia godzinę, B lub Y chowa tabliczkę, A lub X nazwy. Skale: 1:1000, 1:500, 1:250, 1:100.
+- **Telefon i komputer:** przeciąganie obraca, dwa palce (albo prawy przycisk myszy) przesuwają, szczypanie lub kółko przybliża.
+
+Skąd co pochodzi: obrysy i część wysokości budynków, ulice, woda, mury i część drzew są z mapy; kształty większości dachów, kolory elewacji, okna oraz
+pozostałe drzewa, auta i latarnie są dobrane tak, żeby pasowały do miejsca. Zabytki (`narzedzia/makieta/zabytki.mjs`) mają wymiary z opisów, a detale uproszczone.
+
+- `src/makieta/`: `main.js` obsługa, `miasto.js` budynki i zieleń, `swiatlo.js` pory dnia i cienie, `scena.js` rama i stół, `nazwy.js` tabliczki, `tablica.js` panel w goglach
+- `narzedzia/makieta/`: `pobierz.py` → `podloze.py` → `budynki.mjs` → `swiatlo.py` tworzą `assets/makieta` z warstw Overture Maps i modelu wysokości terenu
+- Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation, Esri Community Maps, Microsoft ML Buildings; teren: Mapzen Terrain Tiles na AWS
+- Opisy zabytków: prenzlau.eu, prenzlau-tourismus.de, uckermark-region.de, uckermark-kirchen.de, Wikipedia (Marienkirche, lista bram i wież w Brandenburgii)
+
 ## Bezpieczeństwo
 
 Model zasłania prawdziwy pokój. Meble i ściany **nadal stoją**, nawet gdy w goglach już ich nie ma.
