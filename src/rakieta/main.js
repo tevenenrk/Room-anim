@@ -8,7 +8,7 @@ import { R_EARTH } from '../ziemia/earth.js';
 import { City } from '../miasto/godzilla/city.js';
 import { kolobrzeg } from '../miasto/godzilla/kolobrzeg.js';
 import { Lot, T, SCENY, ZWOLNIENIA, WYS_POKOJU, krzywa } from './lot.js';
-import { Rakieta, stanowisko, korony, Dym } from './rakieta.js';
+import { Rakieta, SWIATLO, stanowisko, korony, Dym } from './rakieta.js';
 import { Kosmos } from './kosmos.js';
 import { Rozpad, PylRozpadu, nagraj } from './rozpad.js';
 import { Czas } from './czas.js';
@@ -39,8 +39,9 @@ class Licznik {
   }
 }
 const oddech = () => new Promise((r) => setTimeout(r, 0));
+Object.assign(SW, SWIATLO);
 async function wczytaj() {
-  dzw.pobierz(); info('Wczytuję pokój…'); pokoj = new Pokoj(trzes, { pekaPodloga: 1.72, peka: { Dywan: 0.36 } }); const [, nagranie] = await Promise.all([pokoj.wczytaj('./assets/salon_na_skan.glb'), fetch('./assets/rakieta/rozpad.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  dzw.pobierz(); info('Wczytuję pokój…'); pokoj = new Pokoj(trzes, { pekaPodloga: 1.72, peka: { Dywan: 0.36 }, polysk: { sciany_podloga_sufit: -0.8, szafki_okna_drzwi: 0.45, wozek_biurko_drobiazgi: 0.3, kanapa_stol_dywan: 0.12, kolory: 0.8, szklo: 0.9, szklo_kolor: 0.9 } }); const [, nagranie] = await Promise.all([pokoj.wczytaj('./assets/salon_na_skan.glb'), fetch('./assets/rakieta/rozpad.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
   if (par.has('nagraj')) window.nagranie = nagraj(pokoj); try { rozpad = new Rozpad(pokoj, window.nagranie || nagranie); } catch (e) { console.info('rozpad liczony na miejscu:', e.message); info('Przygotowuję rozpad pokoju…'); await oddech(); rozpad = new Rozpad(pokoj, nagraj(pokoj)); } pyl = new PylRozpadu(trzes, pokoj, rozpad); { const { z0, z1 } = pokoj; straz = new Straz(scene, pokoj, (x, y, z) => x > (z < z0 + 0.02 || z > z1 - 0.02 ? 0.4 : 1.9)); }      // tylko to, czego już nie widać, a naprawdę nadal stoi
   ust = new Ustawienie(renderer, pokoj.dane, [MIEJSCE.x, MIEJSCE.z]); tv = new Licznik();
   info('Buduję Kołobrzeg…'); await oddech(); const gm = new THREE.Group(); let pomin = null; if (!par.has('bezmiasta')) {
@@ -54,7 +55,7 @@ async function wczytaj() {
   // stanowisko obrócone tak, żeby wieża stała za pokojem, a dziura w ścianie patrzyła na miasto
   lot.krok(0); const x = V(1, 0, 0).applyQuaternion(lot.Q), kat = Math.atan2(-x.z, x.x), os = V(-0.25, 0, 0.17).applyQuaternion(lot.Q); const pad = W.pad.position; stan = stanowisko(W.land, RAK.x + os.x - pad.x, RAK.y - pad.y, RAK.z + os.z - pad.z, kat); for (const m of stan) m.frustumCulled = false;
   dym = new Dym(warstwa, V(RAK.x + os.x, RAK.y, RAK.z + os.z), kat, (t) => { lot.krok(t); return { P: lot.P.clone().addScaledVector(lot.nos, -WYS_POKOJU), n: lot.nos.clone(), h: lot.h }; });
-  if (miasto) { gm.position.set(MIASTO[0], W.groundAt(-300, 500) + 0.5, MIASTO[1]); warstwa.add(gm); const h2 = new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6), s2 = new THREE.DirectionalLight(0xfff0dc, 1.9); swiat.add(h2, s2, s2.target); miasto.s = s2; las = korony(W.land, pad, RAK, x, pomin); warstwa.add(las); }
+  if (miasto) { gm.position.set(MIASTO[0], W.groundAt(-300, 500) + 0.5, MIASTO[1]); warstwa.add(gm); const h2 = new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6), s2 = new THREE.DirectionalLight(0xfff0dc, 1.9); swiat.add(h2, s2, s2.target); miasto.s = s2; las = korony(W.land, pad, RAK, x, pomin, SLON); warstwa.add(las); }
   lot.krok(T.koniec); kos = new Kosmos(swiat, lot.U.clone(), V(0, 0, 1).applyQuaternion(lot.Q), V(0, 1, 0).applyQuaternion(lot.Q), SLON); kos.pkt.value = renderer.getPixelRatio();
   G.gotowe = true; const pt = pasekVR.p; G.tex = new THREE.CanvasTexture(pt); panel.material.map = G.tex; panel.material.needsUpdate = true;
   // rozgrzewka: każda scena rysuje się raz teraz, żeby potem obraz nie przycinał
@@ -65,10 +66,23 @@ async function wczytaj() {
 // ---------- stan sceny wprost z chwili na osi czasu ----------
 const dzienK = krzywa([[T.zero, 0], [T.sciana, 0], [T.sciana + 3.5, 1]]), NIEBO = new THREE.Color(0.72, 0.86, 1.05), KOSMOS = new THREE.Color(0.16, 0.24, 0.42), sd = V(), sdCien = V();
 let cienT = -1, nr = 0;
+// drżenie: stały pomruk silników i osobne uderzenia, które szybko gasną; nic nie przeskakuje, bo zależy tylko od t
+const UDERZENIA = [[T.zero + 0.75, 0.9], [T.sciana, 1.5], [T.sciana + 1.25, 0.9], [T.sciana + 2.2, 0.8], [T.sciana + 3.45, 1.2], [T.start + 0.1, 1.1]];
+function wstrzasnij(t, w) { let u = 0, v = 0; for (const [a, m] of UDERZENIA) { const d = t - a; if (d > 0 && d < 1.6) { const e = m * Math.exp(-d * 4.2) * ss(d, 0, 0.09); u += e * Math.sin(d * 38); v += e * Math.sin(d * 29 + 0.6); } } const n = (a, b) => Math.sin(t * a) * 0.55 + Math.sin(t * a * 1.618 + b) * 0.45, o = 0.75 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 3.7 + 1); trzes.position.set(0.0034 * w * o * n(47, 1) + 0.0035 * u, 0.0040 * w * o * n(53, 2) + 0.0042 * v, 0.0028 * w * o * n(61, 4) + 0.0012 * (u - v)); }
+// żarówka traci prąd, gdy ściany zaczynają pękać
+function mruga(t) { const d = t - T.zero; if (d < 0.5 || t > T.sciana + 2) return 1; const s = Math.sin(d * 31) + Math.sin(d * 47.3) + Math.sin(d * 12.7); return 1 - 0.42 * clamp((d - 0.5) * 2) * clamp((T.sciana + 2 - t) * 0.8) * ss(s, 0.2, 1.4); }
+const kZ = V();
+function swiatla(t, dz, pr) {
+  const S = SWIATLO, mig = 0.86 + 0.09 * Math.sin(t * 37) + 0.05 * Math.sin(t * 61 + 1), od = 1 - 0.75 * ss(t, T.start + 1, T.start + 12), pow = 1 - pr, z = lot.ciag * mig * od * pow * dz;
+  S.uBok.value[0].set(0.45, -0.88, -0.1).normalize(); S.uBokK.value[0].setRGB(0.62, 0.30, 0.10).multiplyScalar(z);
+  kZ.copy(lot.U).negate().applyQuaternion(lot.Qi); S.uBok.value[1].copy(kZ); const r = Math.min(1, 6.5e6 / lot.d), b = pr * Math.min(1, r * r * 1.4); S.uBokK.value[1].setRGB(0.26, 0.36, 0.52).multiplyScalar(b);      // niebieskawy blask Ziemi, słabnie z odległością
+  S.uOdbG.value.setRGB(0.55, 0.72, 0.98).multiplyScalar(pow).addScalar(0.015); S.uOdbD.value.setRGB(0.36, 0.38, 0.32).multiplyScalar(pow); S.uSlKier.value.copy(sd); S.uSlKol.value.setRGB(1, 0.95, 0.86).multiplyScalar(dz);
+  const n = t - T.licz, f = n - Math.floor(n); if (t < T.licz || t > T.sciana) S.uTv.value.setRGB(0, 0, 0); else if (t < T.zero) S.uTv.value.setRGB(0.50, 0.62, 0.85).multiplyScalar(0.22 + 0.55 * Math.exp(-f * 5)); else S.uTv.value.setRGB(1.0, 0.42, 0.12).multiplyScalar(0.75 + 0.35 * Math.sin((t - T.zero) * 18));
+}
 function krok(dt) {
-  czas.krok(dt); const t = czas.t; lot.krok(t); tv.krok(t); const ruch = rozpad.krok(t), dz = dzienK(t), pr = ss(Math.log10(1 + lot.h), 4.2, 5.1); pyl.krok(t, dz);
-  SW.uDzien.value = dz; SW.uLampa.value = 1 - 0.55 * dz; SW.uNiebo.value.copy(NIEBO).lerp(KOSMOS, pr); if (lot.d > 5e8) SW.uNiebo.value.multiplyScalar(0.8); sd.copy(SLON).applyQuaternion(lot.Qi); sl.position.copy(sd).multiplyScalar(26).add(sl.target.position.set(1.2, 1, 0.1)); hemi.intensity = 1.7 - 1.1 * pr;
-  rak.g.visible = dz > 0; rak.krok(t, lot.g, lot.ciag, ss(Math.log10(1 + lot.h), 4.3, 5.1)); dym.krok(t, V().copy(lot.P).addScaledVector(lot.nos, -WYS_POKOJU), lot.ciag, lot.h, SLON); const w = lot.wstrzas; trzes.position.set(Math.sin(t * 47) + Math.sin(t * 71 + 1), Math.sin(t * 53 + 2) + Math.sin(t * 83), Math.sin(t * 61 + 4)).multiplyScalar(0.0034 * w);
+  czas.krok(dt); const t = czas.t; lot.krok(t); tv.krok(t); const ruch = rozpad.krok(t), dr = rozpad.drzyj(t, lot.wstrzas * (1 - 0.55 * ss(t, T.sciana + 5, T.start))), dz = dzienK(t), pr = ss(Math.log10(1 + lot.h), 4.2, 5.1); pyl.krok(t, dz);
+  SW.uDzien.value = dz; SW.uLampa.value = (1 - 0.55 * dz) * mruga(t); SW.uNiebo.value.copy(NIEBO).lerp(KOSMOS, pr); if (lot.d > 5e8) SW.uNiebo.value.multiplyScalar(0.8); sd.copy(SLON).applyQuaternion(lot.Qi); sl.position.copy(sd).multiplyScalar(26).add(sl.target.position.set(1.2, 1, 0.1)); hemi.intensity = 1.7 - 1.42 * pr; sl.intensity = 3.2 + 1.9 * pr; SW.uSlonce.value = 3.2 / sl.intensity; swiatla(t, dz, pr); if (las) las.czas.value = t;
+  rak.g.visible = dz > 0; rak.krok(t, lot.g, lot.ciag, ss(Math.log10(1 + lot.h), 4.3, 5.1)); dym.krok(t, V().copy(lot.P).addScaledVector(lot.nos, -WYS_POKOJU), lot.ciag, lot.h, SLON); const w = lot.wstrzas; wstrzasnij(t, w); void dr;
   // cienie w pokoju odświeżamy tylko wtedy, gdy coś się rusza albo Słońce świeci już z innej strony
   if (dz > 0 && ((ruch && nr % JAK_CIEN[JAK.p] === 0) || (sd.distanceTo(sdCien) > 0.012 && nr % 2 === 0) || Math.abs(t - cienT) > 3)) { renderer.shadowMap.needsUpdate = true; sdCien.copy(sd); cienT = t; }
 }
@@ -80,7 +94,7 @@ function rysuj(dt) {
   warstwa.matrix.copy(M); warstwa.matrixWorldNeedsUpdate = true; warstwa.visible = ziemia && lot.h < 9e4 && lot.d < 7e6;
   W.update(dt, { M, quat: lot.Qi, k: lot.k, eyeW: oko, sun: SLON, parentInv: JED, parentQuat: _q, visible: ziemia }); if (ziemia) { const U = W.earth.uniforms, w = ss(Math.log10(1 + lot.h), 4.6, 5.3); U.uExposure.value *= 1 - 0.18 * w; U.uCloudK.value = 1 - 0.42 * w; } W.pad.visible = warstwa.visible; for (const m of stan) m.visible = lot.h < 9000;
   if (miasto) { las.visible = lot.h < 3500; miasto.g.visible = warstwa.visible && lot.h < 2600; if (miasto.g.visible) { okoM.copy(oko).applyMatrix4(_i.copy(M).invert()); okoM.set(-(okoM.x - MIASTO[0]), okoM.y - miasto.g.position.y, -(okoM.z - MIASTO[1])); miasto.update(dt, null, okoM); miasto.wlasne?.update?.(dt, okoM, okoM, kierM); } miasto.s.position.copy(SLON).applyQuaternion(lot.Qi).multiplyScalar(100); }
-  kos.krok(lot, wid ? 1 - ss(Math.log10(1 + lot.h), 4.35, 5.0) : 1);
+  kos.krok(lot, wid ? 1 - ss(Math.log10(1 + lot.h), 4.35, 5.0) : 1, t);
   const przez = G.ar && naZiemi(); renderer.state.buffers.color.setClear(0, 0, 0, przez ? 0 : 1, false); bezAlfy = false; maska(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   if (wid) { bezAlfy = true; maska(true, true, true, false); renderer.render(swiat, kamera); bezAlfy = false; maska(true, true, true, true); gl.clear(gl.DEPTH_BUFFER_BIT); } renderer.render(scene, kamera);
 }

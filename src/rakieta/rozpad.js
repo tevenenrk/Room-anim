@@ -31,7 +31,10 @@ export function nagraj(pokoj) {
       const th = t + h * kr; while (i < pl.length && pl[i].t <= th) { const { k, v } = pl[i++]; pokoj.brudne = false; if (pokoj.odczep(k, v)) od.set(k, th); if (k.nazwa === 'Lampa' || k.nazwa === 'Dywan') for (const c of k.kol) { grupy.push([c, c.collisionGroups()]); c.setCollisionGroups(0); } } for (const k of pokoj.ciala) if (k.wolne && !od.has(k)) { od.set(k, th); zyl.add(k); } pokoj.brudne = false; pokoj.opoznione.length = 0;
       // nic nie zostaje na dywanie ani na stole: resztki zdmuchuje pęd powietrza
       if (th > T.sciana + 5.2 && f % 8 === 0 && h === 0) for (const k of zyl) if (k.wolne && !k.ukryte && k.p.y > -0.5 && k.p.x < 3.2 && th - od.get(k) > 1.1) { const q = k.rb.linvel(); if (q.x < 3) k.rb.setLinvel({ x: 5 + (f % 5), y: Math.max(q.y, 2.6), z: k.p.z * 1.2 }, true); }
-      pokoj.swiat.step(); pokoj.reszta = 0; pokoj.pobierz(); for (const k of pokoj.ciala) if (k.wolne && !k.ukryte) { k.p.copy(k.b); k.q.copy(k.qb); if (k.p.y < DNO) { k.ukryte = true; k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.sleep(); } }
+      pokoj.swiat.step();
+      // części jednego mebla nachodzą na siebie i fizyka potrafi je rozepchnąć jak z procy: na początku pilnujemy prędkości
+      for (const k of zyl) if (k.wolne && !k.ukryte && !k.mur && th - od.get(k) < 0.5) { const q = k.rb.linvel(), w = Math.hypot(q.x, q.y, q.z), g = k.nazwa === 'Telewizor' ? 9 : 5; if (w > g) k.rb.setLinvel({ x: q.x * g / w, y: q.y * g / w, z: q.z * g / w }, true); }
+      pokoj.reszta = 0; pokoj.pobierz(); for (const k of pokoj.ciala) if (k.wolne && !k.ukryte) { k.p.copy(k.b); k.q.copy(k.qb); if (k.p.y < DNO) { k.ukryte = true; k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.sleep(); } }
     }
     for (const k of pokoj.ciala) if (k.wolne && !k.ukryte) { let s = S.get(k); if (!s) S.set(k, s = { f0: f, P: [], K: [] }); s.P.push(k.p.x, k.p.y, k.p.z); s.K.push(k.q.x, k.q.y, k.q.z, k.q.w); }
   }
@@ -41,7 +44,7 @@ export function nagraj(pokoj) {
   for (const [c, g] of grupy) c.setCollisionGroups(g); pokoj.odNowa(); return buf;
 }
 // ---------- odtwarzanie ----------
-const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _jed = new THREE.Quaternion();
 export class Rozpad {
   constructor(pokoj, buf) {
     this.pokoj = pokoj; const d = new DataView(buf); if (d.getUint32(0, true) !== WERSJA || d.getUint32(4, true) !== odcisk(pokoj)) throw new Error('nagranie nie pasuje do pokoju');
@@ -50,21 +53,32 @@ export class Rozpad {
     this.koniec = Math.max(...this.L.map((s) => OD + (s.f0 + s.m) / HZ)); this.lampa = po.get(pokoj.ciala.find((k) => k.nazwa === 'Lampa'));
     // sąsiedzi pokazują przełom od chwili, gdy obok zrobi się dziura
     this.sas = []; for (const k of pokoj.murK) { if (po.has(k)) continue; const t = Math.min(...k.sas.map((q) => po.get(q)?.t ?? 1e9)); if (t < 1e8) this.sas.push({ k, t, stan: -1 }); }
+    // meble drżą razem z rakietą, dopóki stoją; kawałki jednego mebla ruszają się jak całość
+    const M = new Map(), nie = /Kanapa|Dywan|Telewizor|Lampa|podloga/; for (const k of pokoj.ciala) { if (k.mur || k.pole || k.rodzaj === 'stale' || nie.test(k.nazwa)) continue; const g = M.get(k.nazwa) || M.set(k.nazwa, { n: k.nazwa, L: [], c: V(0, 0, 0) }).get(k.nazwa); g.L.push(k); g.c.add(k.p0); }
+    this.drg = [...M.values()].map((g) => { g.c.divideScalar(g.L.length); g.c.y = 0; const m = { Choinka: [0.0015, 0.030, 2.1], Wozek: [0.002, 0.016, 2.7], Stolik_kawowy: [0.0014, 0.0015, 7.5], Witryna: [0.001, 0.0022, 5], Regal_narozny: [0.001, 0.002, 5.5] }[g.n] || [0.003, 0.005, 6.4]; return { ...g, a: m[0], b: m[1], f: m[2] * 6.283, w: l() * 6.28, po: g.L.map((k) => po.get(k) || null) }; });
     this.stan = ''; this.podziel(new Set(this.L.filter((s) => s.znika).map((s) => s.k.id))); this.ostT = null;
   }
   // trójkąty kawałków, których na końcu już nie ma, idą na koniec siatki: po rozpadzie w ogóle się nie rysują
   podziel(Z) { for (const o of this.pokoj.siatki) { const g = o.geometry, c = g.attributes.cialo, A = [], B = []; for (let i = 0; i < c.count; i += 3) (Z.has(Math.round(c.getX(i))) ? B : A).push(i, i + 1, i + 2); g.setIndex(new THREE.BufferAttribute(new Uint32Array([...A, ...B]), 1)); o.userData.zostaje = A.length; o.userData.wszystko = c.count; } }
+  drzyj(t, sila) {
+    const D = this.pokoj.poz; if (sila < 0.012 || t < OD) { if (!this.drza) return false; sila = 0; } this.drza = sila > 0;
+    for (const g of this.drg) { const w = g.w, f = g.f, pod = g.a * sila * Math.max(0, Math.sin(t * 57 + w) * 0.7 + Math.sin(t * 83 + w * 2) * 0.5), bx = g.b * sila * (0.6 * Math.sin(t * f + w) + 0.4 * Math.sin(t * f * 1.73 + w * 3)), bz = g.b * sila * (0.6 * Math.sin(t * f * 0.87 + w * 2) + 0.4 * Math.sin(t * f * 1.41 + w));
+      for (let i = 0; i < g.L.length; i++) { const s = g.po[i], k = g.L[i]; if (s && t >= s.t) continue; const z = s ? clamp((s.t - t) * 6) : 1; _q.set(bx * z * 0.5, 0, bz * z * 0.5, 1).normalize(); const p = _v.copy(k.p0).sub(g.c).applyQuaternion(_q).add(g.c); this.pisz(D, k.id * 8, p.x, p.y + pod * z, p.z, _q, 1); } }
+    this.pokoj.tex.needsUpdate = true; return true;
+  }
   krok(t) {
     if (t === this.ostT) return false; const pk = this.pokoj, D = pk.poz, przed = this.ostT; this.ostT = t; const strefa = (x) => (x === null ? -1 : x < OD ? 0 : x > this.koniec + 0.1 ? 2 : 1), a = strefa(t), b = strefa(przed); if (a === b && a !== 1) return false;
-    const drz = clamp((t - T.zero - 0.5) / 1.6), F = (t - OD) * HZ; let zm = false, sw = false;
+    const drz = clamp((t - T.zero - 0.5) / 1.6), F = (t - OD) * HZ - 1;      // klatka f to stan po jej przeliczeniu, czyli z chwili (f + 1) / HZ
+    let zm = false, sw = false;
     for (const s of this.L) {
       const k = s.k, i = k.id * 8, p0 = k.p0; let u = F - s.f0, wid = 1; const wolny = t >= s.t;
       if (!wolny) { if (s.stan === 0 && drz === 0) continue; const e = s.pek * drz * drz, n = k.normal; let x = p0.x, y = p0.y, z = p0.z; if (n && e) { x += n.x * e; y += n.y * e; z += n.z * e; _q.setFromEuler(_e.set(s.a[0] * drz * drz, s.a[1] * drz * drz, s.a[2] * drz * drz)); } else _q.identity(); if (k.sas) wid = drz > 0 ? 1 : 2; if (s === this.lampa && drz > 0) { const am = 0.10 * drz * clamp((s.t - t) * 3); _q.setFromEuler(_e.set(am * Math.sin(t * 6.1), 0, am * Math.sin(t * 4.7 + 1))); const g = V(0, p0.y - pk.H, 0).applyQuaternion(_q); x = p0.x + g.x; y = pk.H + g.y; z = p0.z + g.z; } this.pisz(D, i, x, y, z, _q, wid); if (s.stan === 1) sw = true; s.stan = drz > 0 ? 2 : 0; k.wolne = false; zm = true; continue; }
       if (s.stan !== 1 && s.stan !== 3) sw = true; k.wolne = true;
       if (u >= s.m - 1) { if (s.stan === 3) continue; const j = s.w + s.m - 1; this.obrot(j, j, 0); this.pisz(D, i, this.P[j * 3], this.P[j * 3 + 1], this.P[j * 3 + 2], _q, s.znika ? 0 : 1); s.stan = 3; zm = true; continue; }
-      if (u < 0) { const c = clamp((t - s.t) / Math.max(1e-3, OD + s.f0 / HZ - s.t)), j = s.w * 3; this.obrot(s.w, s.w, 0); this.pisz(D, i, p0.x + (this.P[j] - p0.x) * c, p0.y + (this.P[j + 1] - p0.y) * c, p0.z + (this.P[j + 2] - p0.z) * c, _q, 1); s.stan = 1; zm = true; continue; }
+      if (u < 0) { const c = s.k.mur ? clamp((t - s.t) / Math.max(1e-3, OD + (s.f0 + 1) / HZ - s.t)) : 0, j = s.w * 3; this.obrot(s.w, s.w, 0); _q.slerp(_jed, 1 - c); this.pisz(D, i, p0.x + (this.P[j] - p0.x) * c, p0.y + (this.P[j + 1] - p0.y) * c, p0.z + (this.P[j + 2] - p0.z) * c, _q, 1); s.stan = 1; zm = true; continue; }
       // gładka krzywa przez zapisane klatki, żeby w zwolnionym tempie nie było widać skoków co 1/30 s
-      const f = Math.floor(u), q = s.w + f; u -= f; const m1 = q - (f > 0 ? 1 : 0), p2 = q + 1, p3 = q + (f + 2 < s.m ? 2 : 1), u2 = u * u, u3 = u2 * u, c0 = -0.5 * u3 + u2 - 0.5 * u, c1 = 1.5 * u3 - 2.5 * u2 + 1, c2 = -1.5 * u3 + 2 * u2 + 0.5 * u, c3 = 0.5 * u3 - 0.5 * u2, P = this.P, w = (e) => P[m1 * 3 + e] * c0 + P[q * 3 + e] * c1 + P[p2 * 3 + e] * c2 + P[p3 * 3 + e] * c3; this.obrot(q, p2, u); this.pisz(D, i, w(0), w(1), w(2), _q, 1); s.stan = 1; zm = true;
+      const f = Math.floor(u), q = s.w + f; u -= f; const m1 = q - (f > 0 ? 1 : 0), p2 = q + 1, p3 = q + (f + 2 < s.m ? 2 : 1), u2 = u * u, u3 = u2 * u, c0 = -0.5 * u3 + u2 - 0.5 * u, c1 = 1.5 * u3 - 2.5 * u2 + 1, c2 = -1.5 * u3 + 2 * u2 + 0.5 * u, c3 = 0.5 * u3 - 0.5 * u2, P = this.P, w = (e) => P[m1 * 3 + e] * c0 + P[q * 3 + e] * c1 + P[p2 * 3 + e] * c2 + P[p3 * 3 + e] * c3; this.obrot(q, p2, u); let r = s.k.mur ? 0 : clamp(1 - (t - s.t) / 0.32); r = r * r * (3 - 2 * r); if (r > 0) _q.slerp(_jed, r); const j = s.w * 3, prz = (e, v) => w(e) + (v - P[j + e]) * r; this.pisz(D, i, prz(0, p0.x), prz(1, p0.y), prz(2, p0.z), _q, 1);      // mebel rusza z miejsca płynnie, bez skoku na starcie
+      s.stan = 1; zm = true;
     }
     for (const s of this.sas) { const st = t >= s.t ? 1 : 2; if (st !== s.stan) { s.stan = st; D[s.k.id * 8 + 3] = st; zm = true; } }
     if (sw || przed === null) pk.swiatlo(); const koniec = t > this.koniec; if (koniec !== this.krotkie) { this.krotkie = koniec; for (const o of pk.siatki) { o.geometry.setDrawRange(0, koniec ? o.userData.zostaje : o.userData.wszystko); o.visible = !koniec || o.userData.zostaje > 0; } } if (zm) pk.tex.needsUpdate = true; return zm;

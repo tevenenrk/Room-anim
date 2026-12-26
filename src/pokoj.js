@@ -16,16 +16,24 @@ export const SW = { uLampa: { value: 1 }, uDzien: { value: 0 }, uDziury: { value
 const poza = { value: null };
 const WIERZ = `attribute float cialo; uniform highp sampler2D uPoza; varying vec3 vSwiat; vec4 pozaP, pozaQ; vec3 obrocQ(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void wczytajPoze(){ int i = int(cialo + 0.5) * 2; ivec2 t = ivec2(i % ${SZER}, i / ${SZER}); pozaP = texelFetch(uPoza, t, 0); pozaQ = texelFetch(uPoza, t + ivec2(1, 0), 0); }\n`;
-function zCialem(m, swiatlo) {
+// dodatkowe światło (tryb rakiety): łuna silników, blask Ziemi, poświata telewizora, odbicie nieba i Słońca w gładkich powierzchniach
+const DOD_DEKL = 'uniform vec3 uBok[2], uBokK[2], uTv, uTvP, uOdbG, uOdbD, uSlKier, uSlKol; uniform float uPolysk;\n', DOD = `
+      { vec3 Vv = normalize(cameraPosition - vSwiat), R = reflect(-Vv, nS), dT = uTvP - vSwiat; float nv = max(dot(nS, Vv), 0.0), fr = 0.045 + 0.955 * pow(1.0 - nv, 5.0), gl = uPolysk;
+      if (gl < 0.0) gl = -gl * smoothstep(0.8, 0.95, nS.y) * step(vSwiat.y, 0.2);
+      float ot = smoothstep(-0.25, 0.45, R.x + max(R.y, 0.0) * 0.6) * min(o * 1.6, 1.0), sw = clamp(dot(reflectedLight.directDiffuse, vec3(1.2)) / (dot(alb, vec3(1.0)) + 0.02), 0.0, 1.0);
+      dod += gl * (fr * ot * mix(uOdbD, uOdbG, smoothstep(-0.12, 0.3, R.y)) + sw * uSlKol * (0.5 * pow(max(dot(R, uSlKier), 0.0), 140.0) + 0.10 * pow(max(dot(R, uSlKier), 0.0), 18.0)));
+      for (int i = 0; i < 2; i++) { float w = dot(nS, uBok[i]) * 0.5 + 0.5; dod += alb * uBokK[i] * w * w; }
+      tv = alb * uTv * max(dot(nS, normalize(dT)), 0.0) * smoothstep(0.05, 0.4, dT.x) / (1.0 + 0.9 * dot(dT, dT)); }`;
+function zCialem(m, swiatlo, polysk) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoza = poza; s.vertexShader = WIERZ + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = obrocQ(pozaQ, position) * (pozaP.w > 1.5 ? (fract(cialo + 0.1) > 0.2 ? 0.0 : 1.0) : pozaP.w) + pozaP.xyz; vSwiat = transformed;').replace('void main() {', 'void main() { wczytajPoze();');
     if (!swiatlo) return; Object.assign(s.uniforms, SW); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = obrocQ(pozaQ, normal);');
-    s.fragmentShader = 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
+    const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
       for (int i = 0; i < 4; i++) { vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
-      vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce; outgoingLight = alb * uLampa + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
+      vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce, tv = vec3(0.0); ${ma ? DOD : ''} outgoingLight = alb * uLampa + tv + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
       #include <opaque_fragment>`).replace('#include <dithering_fragment>', 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
   };
-  m.customProgramCacheKey = () => 'pokoj' + !!swiatlo; return m;
+  m.customProgramCacheKey = () => 'pokoj' + !!swiatlo + (polysk !== undefined); return m;
 }
 
 // ---------- cięcie wielokątów ----------
@@ -59,7 +67,8 @@ const PEKA = { Telewizor: 0.3, Kallax: 0.42, Stolik_kawowy: 0.36, Stol: 0.42, Ka
 const GEST = { Kanapa: 90, Choinka: 60, Pufa: 60, Wozek: 90, Dywan: 40 };
 
 export class Pokoj {
-  constructor(scene, { pekaPodloga = 0, peka = {} } = {}) { this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
+  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null } = {}) { this.polysk = polysk;      // polysk: { materiał: 0–1 }, liczba ujemna = tylko podłoga
+     this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
 
   async wczytaj(url) {
@@ -115,7 +124,7 @@ export class Pokoj {
   zbudujSiatki() {
     this.poz = new Float32Array(SZER * Math.ceil((MAX * 2) / SZER) * 4); this.tex = new THREE.DataTexture(this.poz, SZER, Math.ceil((MAX * 2) / SZER), THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; poza.value = this.tex; this.siatki = [];
     for (const [n, s] of this.sklad) {
-      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true); if (z.map) z.map.anisotropy = 4; m.shadowSide = THREE.DoubleSide;
+      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true, this.polysk ? this.polysk[n] ?? 0 : undefined); if (z.map) z.map.anisotropy = 4; m.shadowSide = THREE.DoubleSide;
       const o = new THREE.Mesh(s.geo(), m); o.name = n; o.frustumCulled = false; o.receiveShadow = !prz; o.castShadow = !prz && n !== 'wycinanki'; o.renderOrder = prz ? 5 : -2; if (o.castShadow) o.customDepthMaterial = zCialem(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: z.alphaTest ? z.map : null, alphaTest: z.alphaTest || 0, side: THREE.DoubleSide }), false); this.g.add(o); this.siatki.push(o);
     }
     this.sklad = null;
