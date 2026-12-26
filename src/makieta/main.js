@@ -34,7 +34,7 @@ function kameraEkran(dt) {
   if (wstep < 5.2) { wstep += dt; const t = gl((wstep - 0.9) / 4.0), S = { c: V(0, 20, 0), k: 0, p: 1.553, d: OK.d0 ??= OK.d }; OK.c.lerpVectors(S.c, CEL.c, t); OK.k = CEL.k * t; OK.p = S.p + (CEL.p - S.p) * t; OK.d = S.d + (CEL.d - S.d) * t; if (ruszone) wstep = 9; }      // najpierw widok z góry jak na mapie, potem zjazd
   else { const f = Math.min(1, dt * 9); if (!ruszone && !test) CEL.k -= dt * 0.035; OK.c.lerp(CEL.c, f); OK.k += (CEL.k - OK.k) * f; OK.p += (CEL.p - OK.p) * f; OK.d *= Math.pow(CEL.d / OK.d, f); }
   const c = OK.c.clone().applyMatrix4(korzen.matrixWorld), cp = Math.cos(OK.p); kamera.position.set(c.x + Math.sin(OK.k) * cp * OK.d, c.y + Math.sin(OK.p) * OK.d, c.z + Math.cos(OK.k) * cp * OK.d); const loc = kamera.position.clone().applyMatrix4(U.uInv.value); if (Math.abs(loc.x) < 500 && Math.abs(loc.z) < 790) { const min = G.wys(loc.x, loc.z) + 4; if (loc.y < min) kamera.position.y += (min - loc.y) * M.s; } kamera.up.set(0, 1, 0); kamera.lookAt(c); if (OK.p > 1.5) { kamera.rotation.set(-Math.PI / 2, 0, 0); kamera.rotateZ(OK.k); }
-  kamera.near = Math.max(0.004, OK.d * 0.02); kamera.far = 24; kamera.updateProjectionMatrix();
+  kamera.near = Math.max(0.0012, OK.d * 0.02); kamera.far = 24; kamera.updateProjectionMatrix();
 }
 const przesun = (dx, dy) => { const s = OK.d * 2 * Math.tan(kamera.fov * Math.PI / 360) / innerHeight / M.s, C = Math.cos(OK.k), S = Math.sin(OK.k), a = -dx * s, b = -dy * s / Math.max(0.35, Math.sin(OK.p)); CEL.c.x = zak(CEL.c.x + a * C + b * S, -490, 490); CEL.c.z = zak(CEL.c.z - a * S + b * C, -780, 780); CEL.c.y = G.wys(CEL.c.x, CEL.c.z) + 6; };
 const zbliz = (f) => { CEL.d = zak(CEL.d * f, 0.07, 3.4); if (CEL.d < 0.5) CEL.p = Math.min(CEL.p, 1.45); };
@@ -79,10 +79,10 @@ $('ar').onclick = () => wejdz('immersive-ar'); $('vr').onclick = () => wejdz('im
 
 // gdy gogle nie wyrabiają: najpierw prostsze drzewa z daleka, potem mocniejsze rozmycie na brzegu pola widzenia
 const JAK = { sr: 14, t: 0, p: 0 }; function jakosc(ms) { if (!G.xr || ms > 120) return; JAK.t += ms / 1000; JAK.sr += (ms - JAK.sr) * 0.03; const cel = 1000 / (renderer.xr.getSession()?.frameRate || 72); if (JAK.t < 2 || JAK.sr < cel * 1.12 || JAK.p > 2) return; JAK.t = 0; JAK.p++; miasto.drz.jakosc = [0.6, 0.35, 0.2, 0.1][JAK.p]; miasto.drz.ost.set(1e9, 0, 0); if (JAK.p === 2) renderer.xr.setFoveation(1); }
-let ost = 0; const okoM = V();
+let ost = 0; const okoM = V(), kierM = V();
 function klatka(ms) {
   const d = ms - ost, dt = Math.min(0.05, Math.max(0, d / 1000)); ost = ms; G.t += dt; U.uCzas.value = G.t; jakosc(d); if (G.doba) godzina(G.h + dt * 0.42 > 24 ? 5 : G.h + dt * 0.42);
-  if (G.xr && renderer.xr.isPresenting) wGoglach(dt); else kameraEkran(dt); kamera.updateMatrixWorld(); okoM.setFromMatrixPosition(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).applyMatrix4(U.uInv.value); miasto.drz.rozdziel(okoM, 1 / M.s); miasto.krok(dt, G.t); nazwy.g.visible = G.nazwy && (G.xr || wstep > 3.6); if (nazwy.g.visible) nazwy.krok(dt, G.xr ? renderer.xr.getCamera() : kamera, korzen, G.wyb);
+  if (G.xr && renderer.xr.isPresenting) wGoglach(dt); else kameraEkran(dt); kamera.updateMatrixWorld(); okoM.setFromMatrixPosition(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).applyMatrix4(U.uInv.value); kierM.set(0, 0, -1).transformDirection(G.xr ? renderer.xr.getCamera().matrixWorld : kamera.matrixWorld).transformDirection(U.uInv.value); miasto.drz.rozdziel(okoM, 1 / M.s, kierM, G.xr ? 1.20 : Math.atan(Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect))); miasto.krok(dt, G.t); nazwy.g.visible = G.nazwy && (G.xr || wstep > 3.6); if (nazwy.g.visible) nazwy.krok(dt, G.xr ? renderer.xr.getCamera() : kamera, korzen, G.wyb);
   G.cz = (G.cz || 0) + 1; if (!G.doba || G.cz % 3 === 0) cien.krok(); renderer.render(scene, kamera);
 }
 function okno() { if (G.xr) return; const a = innerWidth / innerHeight; kamera.aspect = a; kamera.fov = a < 0.8 ? 46 : 38; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (nazwy) nazwy.roz.value = nazwyRoz(); } const nazwyRoz = () => 2 * Math.tan(kamera.fov * Math.PI / 360) * (innerWidth < 700 ? 25 : 28) / innerHeight;

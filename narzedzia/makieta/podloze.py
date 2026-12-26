@@ -73,6 +73,7 @@ for j in range(NZ):
     for i in range(NX):
         x0, z0 = -SX/2 + i * KROK, -SZ/2 + j * KROK; a, b, c, d = (x0, z0), (x0 + KROK, z0), (x0 + KROK, z0 + KROK), (x0, z0 + KROK); KOM += [Polygon([a, b, c]), Polygon([a, c, d])]
 drz = STRtree(KOM); poz, kla, idx = [], [], []; NR = {n: ['woda', 'asfalt', 'kraweznik', 'chodnik', 'sciezka', 'boisko', 'plac_zabaw', 'kwiaty', 'plaza', 'opaska', 'las', 'szuwary', 'ogrodki', 'ogrod', 'park', 'laka', 'przemysl', 'podworze', 'trawa'].index({'mokradlo': 'laka'}.get(n, n)) for n, _ in KL}
+okr = lambda g: [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > .004]      # także okruchy na granicach klas: bez nich w gruncie widać szpary
 def dodaj(p, nr, hf):
     T = shapely.constrained_delaunay_triangles(p)
     for t in T.geoms:
@@ -89,11 +90,11 @@ for n, g in kl.items():
         if n == 'woda':
             for q in pol(p.simplify(.4)): 
                 for k in drz.query(q, 'intersects') if q.area < 60000 else []:
-                    for w in pol(KOM[k].intersection(q)): dodaj(w, NR[n], hf)
+                    for w in okr(KOM[k].intersection(q)): dodaj(w, NR[n], hf)
                 if q.area >= 60000: dodaj(q, NR[n], hf)
             continue
         for k in drz.query(p, 'intersects'):
-            for w in pol(KOM[k].intersection(p)): dodaj(w, NR[n], hf)
+            for w in okr(KOM[k].intersection(p)): dodaj(w, NR[n], hf)
 nk = 19
 # brzegi: ścianka od lądu do lustra wody
 br = 0
