@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rakieta z salonu – szkielet animacji</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<style>
+html, body { margin: 0; height: 100%; background: #05070c; color: #e8eef8; font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
+#app canvas { display: block; touch-action: none; }
+#pas { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(6, 9, 16, 0.78); display: flex; gap: 10px; align-items: center; }
+#os { display: flex; gap: 6px; overflow-x: auto; flex: 1; }
+button { font: inherit; color: inherit; background: #1b2436; border: 0; border-radius: 8px; padding: 8px 12px; white-space: nowrap; cursor: pointer; } button.tu { background: #2f5fa8; } #start { background: #a8471c; font-weight: 600; min-width: 84px; } button:focus-visible { outline: 2px solid #ffd08a; }
+#czas { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; } #stan { position: fixed; left: 0; right: 0; top: 40%; text-align: center; font-size: 20px; pointer-events: none; }
+#dane { position: fixed; right: 10px; top: 8px; font-size: 11px; opacity: 0.55; max-width: 46ch; text-align: right; }
+</style></head><body><div id="app"></div><div id="stan">Wczytuję…</div>
+<div id="dane">Mapa: © autorzy OpenStreetMap, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0)</div>
+<div id="pas"><button id="start">Start</button><div id="os"></div><div id="czas"></div></div>
+<script type="module" src="./src/rakieta/main.js"></script></body></html>
