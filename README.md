@@ -37,21 +37,44 @@ Na komputerze wystarczy dowolny serwer plików, np. `python3 -m http.server`, i 
 - Komputer: mysz rozgląda, WASD to ruch, spacja startuje, Esc przerywa.
 - `?t=60` w adresie zaczyna od 60. sekundy.
 
-## Rakieta (szkielet)
+## Rakieta z salonu
 
-`rakieta.html` to drugi tryb, na razie szkielet do oceny ujęć na ekranie: bez dźwięku i bez wejścia do gogli.
-Odliczanie na telewizorze, rozpad pokoju, start z plaży w Kołobrzegu, lot na zachód, orbita, Księżyc i podróż po granicę
-widzialnego Wszechświata. Pasek na dole przeskakuje między scenami, `?t=156` zaczyna od wybranej sekundy.
+`rakieta.html`, drugi tryb w tym samym pokoju. Oglądaj go na siedząco, z kanapy.
 
-- `src/rakieta/lot.js`: tor lotu i czasy scen, tu zmienia się przebieg
-- `src/rakieta/main.js`: rozpad pokoju, światło, składanie obrazu; `rakieta.js`: rakieta, wieża, dym; `kosmos.js`: od Księżyca po granicę Wszechświata
-- `src/ziemia/`: Ziemia i okolice Kołobrzegu, `src/miasto/`: miasto
+| Czas | Co się dzieje |
+|---|---|
+| 0:05 | telewizor odlicza od 5 |
+| 0:10 | zapłon, pokój pęka, a od 0:12 rozpada się ściana z telewizorem, sufit, boczne ściany i podłoga do stolika |
+| 0:21 | start z plaży w Kołobrzegu, widok na miasto i katedrę |
+| 0:47 | obrót na zachód, 1:24 orbita |
+| 2:02 | zejście z orbity, pokój obraca się i widać rakietę od tyłu |
+| 2:33 | Księżyc, potem planety, gwiazdy, Droga Mleczna, galaktyki i granica widzialnego Wszechświata (4:32) |
+
+### Pasek czasu
+
+- Naciśnij oś, żeby przewinąć w dowolną stronę. Cały obraz wynika z chwili na osi, więc pokój też składa się z powrotem.
+- **Tempo i zwolnienia** otwiera resztę: tempo całości od ×0,2 do ×5 i zwolnienia w wybranych miejscach.
+- **Dodaj tutaj** wstawia zwolnienie (pomarańczowa górka: wyższa zwalnia mocniej, szersza dłużej). Naciśnięta górka robi się
+  żółta, można ją przeciągnąć albo zmienić przyciskami. **Zapisz** zostawia ustawienia w tej przeglądarce.
+
+Gogle: A albo X pauza, B albo Y chowa i pokazuje pasek, prawa gałka ◀ ▶ przewija, ▲ ▼ zmienia tempo.
+Komputer: spacja, strzałki, Esc. `?t=156` zaczyna od wybranej sekundy.
+
+### Pliki
+
+- `src/rakieta/lot.js`: tor lotu, czasy scen i domyślne zwolnienia; `czas.js`: tempo i zwolnienia; `pasek.js`: wygląd paska
+- `src/rakieta/rozpad.js`: rozpad pokoju. Fizyka jest nagrana w `assets/rakieta/rozpad.bin`; po zmianie pokoju, planu rozpadu albo
+  chwil w `lot.js` uruchom `node narzedzia/nagraj_rozpad.mjs`
+- `src/rakieta/rakieta.js`: rakieta, stanowisko, dym, korony drzew; `kosmos.js`: od Księżyca po granicę Wszechświata
+- `src/rakieta/dzwiek.js`: głośność w czasie i lista dźwięków; `narzedzia/dzwieki_rakiety.py` tworzy pliki
+- `src/rakieta/main.js`: składanie obrazu, gogle, sterowanie; `src/ziemia/`: Ziemia i Kołobrzeg; `src/miasto/`: miasto
+- `narzedzia/test_czasu.mjs`: test paska, tempa i zwolnień
 
 ## Bezpieczeństwo
 
 Model zasłania prawdziwy pokój. Meble i ściany **nadal stoją**, nawet gdy w goglach już ich nie ma.
 Stój albo siedź i nie chodź podczas animacji. Gdy zbliżysz głowę lub rękę do prawdziwej ściany, po wybiciu dziury
-pojawia się na niej siatka ostrzegawcza. Siatka pilnuje tylko ścian, nie mebli.
+pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy większych mebli, ale nie drobiazgi.
 
 ## Co jest gdzie
 
@@ -67,9 +90,11 @@ pojawia się na niej siatka ostrzegawcza. Siatka pilnuje tylko ścian, nie mebli
 
 - Model pokoju `assets/salon_na_skan.glb` pochodzi z repozytorium `vr-brainstorm` (tryb Kostucha, „Twój pokój”), a sposób
   dopasowania do skanu z `vr-brainstorm` i `room-scanner`.
-- Dinozaury, dżungla i wszystkie dźwięki powstały w tym repozytorium, bez cudzych nagrań i modeli.
+- Dinozaury, dżungla i ich dźwięki powstały w tym repozytorium, bez cudzych nagrań i modeli.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
   Dane: © OpenStreetMap contributors i Overture Maps (ODbL); Contains modified Copernicus Sentinel data 2025;
   © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium;
   NASA; Solar System Scope (CC BY 4.0).
+- Rakieta i stanowisko startowe pochodzą z `vr-cosmos` (tryb Rakieta). Głos odliczania: model Kokoro-82M (Apache 2.0),
+  zmieniony na brzmienie radiowe. Muzyka i pozostałe dźwięki rakiety powstały w tym repozytorium.
 - Biblioteki: three.js (MIT) i Rapier (Apache 2.0), licencje w `vendor/`.

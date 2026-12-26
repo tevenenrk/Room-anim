@@ -15,7 +15,7 @@ export function plan(pokoj) {
     else if (k.nazwa === 'Lampa') { t = T.sciana + 1.75; v = V(9, 6.5, 2); }
     else if (k.rodzaj === 'sufit') { if (p.x < 0.32) continue; t = T.sciana + 1.0 + (3.4 - p.x) * 0.85 + r(0, 0.35); v = V(r(5.5, 8.5) + (3.4 - p.x) * 0.8, r(4, 6), (p.z - 0.2) * 1.2 + r(-1, 1)); }
     else if (k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_S') { if (p.x < 0.42 - p.y * 0.1) continue; t = T.sciana + 1.8 + (3.4 - p.x) * 0.9 + r(0, 0.4); v = V(r(0.5, 3), r(0, 2), (k.nazwa === 'Sciana_N' ? -1 : 1) * r(3, 6)); }
-    else if (k.rodzaj === 'podloga') { if (p.x < KRAWEDZ) continue; t = T.sciana + 3.4 + (3.4 - p.x) * 1.7 + r(0, 0.5); v = V(r(0, 0.8), r(-1.5, 0), r(-0.6, 0.6)); }
+    else if (k.rodzaj === 'podloga') { if (p.x < (p.z < -0.7 && p.z > -1.7 ? 1.8 : KRAWEDZ)) continue; t = T.sciana + 3.4 + (3.4 - p.x) * 1.7 + r(0, 0.5); v = V(r(0, 0.8), r(-1.5, 0), r(-0.6, 0.6)); }
     else if (k.nazwa === 'Dywan') { if (p.x < (p.z < -1 ? 2.0 : DYWAN)) continue; t = T.sciana + 4.3 + (3 - p.x) * 1.6 + r(0, 0.3); v = V(r(1.5, 3), r(0.4, 1.4), r(-0.6, 0.6)); }
     else if (p.x > 1.93 && k.nazwa !== 'Kanapa') { t = T.sciana + 3.3 + Math.max(0, 3.2 - p.x) * 1.5 + r(0, 0.4); v = V(r(1.2, 2.8), r(0, 1.2), r(-0.8, 0.8)); }
     if (t !== null) L.push({ k, t, v });
@@ -25,10 +25,10 @@ export function plan(pokoj) {
 function odcisk(pokoj) { let s = 0; for (const k of pokoj.ciala) s = (s * 31 + Math.round(k.p0.x * 50) * 7 + Math.round(k.p0.y * 50) * 13 + Math.round(k.p0.z * 50) * 17 + 100000) % 1000000007; return s; }
 // ---------- nagranie (uruchamiane w narzędziu albo awaryjnie w przeglądarce) ----------
 export function nagraj(pokoj) {
-  pokoj.odNowa(); const pl = plan(pokoj), n = Math.round((DO - OD) * HZ) + 1, S = new Map(), od = new Map(); let i = 0; const kr = 1 / 60; pokoj.kr = kr; pokoj.swiat.timestep = kr; const zyl = new Set(pl.map((q) => q.k));
+  pokoj.odNowa(); const pl = plan(pokoj), n = Math.round((DO - OD) * HZ) + 1, S = new Map(), od = new Map(); let i = 0; const kr = 1 / 60; pokoj.kr = kr; pokoj.swiat.timestep = kr; const zyl = new Set(pl.map((q) => q.k)), grupy = [];
   for (let f = 0; f < n; f++) {
     const t = OD + f / HZ; for (let h = 0; h < 2; h++) {
-      const th = t + h * kr; while (i < pl.length && pl[i].t <= th) { const { k, v } = pl[i++]; pokoj.brudne = false; if (pokoj.odczep(k, v)) od.set(k, th); if (k.nazwa === 'Lampa') for (const c of k.kol) c.setEnabled(false); } for (const k of pokoj.ciala) if (k.wolne && !od.has(k)) { od.set(k, th); zyl.add(k); } pokoj.brudne = false; pokoj.opoznione.length = 0;
+      const th = t + h * kr; while (i < pl.length && pl[i].t <= th) { const { k, v } = pl[i++]; pokoj.brudne = false; if (pokoj.odczep(k, v)) od.set(k, th); if (k.nazwa === 'Lampa' || k.nazwa === 'Dywan') for (const c of k.kol) { grupy.push([c, c.collisionGroups()]); c.setCollisionGroups(0); } } for (const k of pokoj.ciala) if (k.wolne && !od.has(k)) { od.set(k, th); zyl.add(k); } pokoj.brudne = false; pokoj.opoznione.length = 0;
       // nic nie zostaje na dywanie ani na stole: resztki zdmuchuje pęd powietrza
       if (th > T.sciana + 5.2 && f % 8 === 0 && h === 0) for (const k of zyl) if (k.wolne && !k.ukryte && k.p.y > -0.5 && k.p.x < 3.2 && th - od.get(k) > 1.1) { const q = k.rb.linvel(); if (q.x < 3) k.rb.setLinvel({ x: 5 + (f % 5), y: Math.max(q.y, 2.6), z: k.p.z * 1.2 }, true); }
       pokoj.swiat.step(); pokoj.reszta = 0; pokoj.pobierz(); for (const k of pokoj.ciala) if (k.wolne && !k.ukryte) { k.p.copy(k.b); k.q.copy(k.qb); if (k.p.y < DNO) { k.ukryte = true; k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.sleep(); } }
@@ -38,7 +38,7 @@ export function nagraj(pokoj) {
   // zapis: nagłówek, opis kawałków, położenia (float32), obroty (int16)
   const L = [...S].sort((a, b) => a[0].id - b[0].id), R = L.reduce((a, [, s]) => a + s.P.length / 3, 0), buf = new ArrayBuffer(16 + L.length * 16 + R * 20), d = new DataView(buf); d.setUint32(0, WERSJA, true); d.setUint32(4, odcisk(pokoj), true); d.setUint32(8, L.length, true); d.setUint32(12, R, true); let o = 16, w = 0; const P = new Float32Array(buf, 16 + L.length * 16, R * 3), K = new Int16Array(buf, 16 + L.length * 16 + R * 12, R * 4);
   for (const [k, s] of L) { const m = s.P.length / 3; d.setUint16(o, k.id, true); d.setUint16(o + 2, s.f0, true); d.setUint16(o + 4, m, true); d.setUint16(o + 6, k.ukryte ? 1 : 0, true); d.setFloat32(o + 8, od.get(k), true); d.setUint32(o + 12, w, true); o += 16; P.set(s.P, w * 3); for (let j = 0; j < s.K.length; j++) K[w * 4 + j] = Math.round(clamp(s.K[j], -1, 1) * SKALA_Q); w += m; }
-  pokoj.odNowa(); return buf;
+  for (const [c, g] of grupy) c.setCollisionGroups(g); pokoj.odNowa(); return buf;
 }
 // ---------- odtwarzanie ----------
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
