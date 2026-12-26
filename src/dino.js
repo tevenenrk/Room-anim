@@ -1,25 +1,10 @@
 import * as THREE from 'three';
-import { V, Q, X, Y, clamp, lerp, gl, rnd, staw, obrotMiedzy } from './matma.js';
-import { uszum } from './szum.js';
+import { V, Q, X, Y, clamp, lerp, gl, rnd, staw, obrotMiedzy, SprezynaV } from './matma.js';
+import { material } from './skora.js';
 
 // Wspólne ciało dinozaura: siatki ze skórą, kości ustawiane wprost w układzie pokoju, oczy z powiekami i nogi,
 // których stopy naprawdę stoją na ziemi (krok zaczyna się dopiero, gdy ciało odjedzie od stopy).
 
-// skóra: tekstury z wypieku + drobne łuski dorysowane z bliska (współrzędne z pozy spoczynkowej, więc nie pływają)
-function skora(mat, skala) {
-  mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uszum({ uLus: { value: skala } }));
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp, vSn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSp = position; vSn = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D szum; uniform float uLus; varying vec3 vSp, vSn;
-      vec3 wypukle(vec3 N, float h){ vec3 P = -vViewPosition, sx = dFdx(P), sy = dFdy(P), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * N - g); }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      float bl = 1.0 - smoothstep(2.0, 7.0, length(vViewPosition)), pas = smoothstep(1.7, 2.6, diffuseColor.r / max(0.004, diffuseColor.g));
-      if (bl > 0.0) { vec3 w = pow(abs(normalize(vSn)), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vSp * uLus; vec4 a = texture2D(szum, q.zy) * w.x + texture2D(szum, q.xz) * w.y + texture2D(szum, q.xy) * w.z; float l = smoothstep(0.0, 0.45, a.g) * (1.0 - pas); normal = wypukle(normal, (l * 0.0016 + a.a * 0.0006) * bl); diffuseColor.rgb *= mix(1.0, 0.80 + 0.26 * l + (a.a - 0.5) * 0.18, bl); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness; { float p = smoothstep(1.7, 2.6, diffuseColor.r / max(0.004, diffuseColor.g)); roughnessFactor = mix(roughnessFactor, 0.28, p); }');
-  };
-  return mat;
-}
 function teksturaOka(kol) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = kol.bialko; g.fillRect(0, 0, 128, 128);
   const r = g.createRadialGradient(64, 64, 4, 64, 64, 46); r.addColorStop(0, kol.srodek); r.addColorStop(0.55, kol.tecz); r.addColorStop(0.9, kol.brzeg); r.addColorStop(1, '#0a0705'); g.fillStyle = r; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.fill();
@@ -29,7 +14,7 @@ function teksturaOka(kol) {
 }
 
 export class Dino {
-  constructor(gltf, { luski = 5, promienOka = 0.055, oko, polysk = 0.62 } = {}) {
+  constructor(gltf, { luski = 0.16, promienOka = 0.055, oko } = {}) {
     const dane = gltf.scene.userData; this.kosci = dane.kosci.map(([n, p]) => ({ n, p0: V(...p), P: V(...p), R: Q() })); this.K = {}; for (const k of this.kosci) this.K[k.n] = k;
     // gałki oczne i powieki mają własne kości, dopisane na końcu
     this.oczy = []; for (const [l, s] of [['L', 1], ['P', -1]]) { const p = V(s * dane.oko[0], dane.oko[1], dane.oko[2]), k = { n: 'oko' + l, p0: p, P: p.clone(), R: Q(), s }; this.kosci.push(k); this.K[k.n] = k; this.oczy.push(k); }
@@ -39,10 +24,10 @@ export class Dino {
     const dodaj = (geo, mat, nazwa) => { const m = new THREE.SkinnedMesh(geo, mat); m.name = nazwa; m.bind(this.szkielet, I); m.bindMode = 'detached'; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.g.add(m); this.siatki.push(m); return m; };
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return; const s = o.material;
-      if (s.map) { for (const t of [s.map, s.normalMap]) t.anisotropy = 4; dodaj(o.geometry, skora(new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(1, 1), roughness: polysk, metalness: 0 }), luski), o.name); }
-      else dodaj(o.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }), o.name);
+      if (s.map) { for (const t of [s.map, s.normalMap, s.roughnessMap]) t.anisotropy = 4; dodaj(o.geometry, material('skora', { map: s.map, normalMap: s.normalMap, orm: s.roughnessMap, skala: Math.round((dane.skala?.[o.name] || 4) / luski) }), o.name); }
+      else dodaj(o.geometry, material('twarde', { vertexColors: true, roughness: 0.3 }), o.name);
     });
-    dodaj(this.geoOczu(promienOka), new THREE.MeshStandardMaterial({ map: teksturaOka(oko), roughness: 0.12, side: THREE.DoubleSide }), 'oczy').castShadow = false;
+    dodaj(this.geoOczu(promienOka), material('oko', { map: teksturaOka(oko), roughness: 0.1, side: THREE.DoubleSide }), 'oczy').castShadow = false;
     this.czas = 0; this.mrug = 0; this.doMrug = 2; this.zmruz = 0; this.wzrok = V(0, 0, 1); this._a = V(); this._b = V(); this._q = Q(); this._m = new THREE.Matrix4(); this._s = V(1, 1, 1);
   }
   geoOczu(r) {
@@ -61,6 +46,18 @@ export class Dino {
   dziecko(k, rodzic, r) { if (typeof k === 'string') k = this.K[k]; if (typeof rodzic === 'string') rodzic = this.K[rodzic]; k.P.copy(k.p0).sub(rodzic.p0).applyQuaternion(rodzic.R).add(rodzic.P); k.R.copy(rodzic.R); if (r) k.R.multiply(r); return k; }
   // odcinek kończyny: kość od a do b, bok – w którą stronę patrzy zawias
   odcinek(nazwa, d0, a, b, bok0, bok) { const k = this.K[nazwa]; k.P.copy(a); obrotMiedzy(k.R, d0, bok0, this._a.copy(b).sub(a), bok); return k; }
+  // szyja: gładki łuk (krzywa Béziera o długości równej szyi) od pierwszego stawu C[0] do głowy; bez załamań nawet przy zwiniętej szyi
+  luk(C, dl, zasieg, kon, dirP, dirK, hMax, min = 0.68, wGore = false) {
+    const n1 = C.length - 1, N = 28, L = this._luk ||= { pt: Array.from({ length: N + 1 }, () => V()), cum: new Float32Array(N + 1) }, { pt, cum } = L, A = C[0]; const od = this._a.copy(kon).sub(A), dd = od.length() || 1e-3; let lo = 0.05 * zasieg; const cel = clamp(dd, zasieg * min, zasieg * 0.985); if (dd !== cel) kon.copy(A).addScaledVector(od, cel / dd);     // za blisko: głowa się odsuwa, zamiast zwijać szyję w pętlę
+    // długa szyja: nadmiar długości idzie w łagodny łuk ku górze, a nie w pętlę
+    const wyg = this._wyg ||= V(); if (wGore) { od.normalize(); wyg.set(0, 1, 0).addScaledVector(dirP, 0.35); wyg.addScaledVector(od, -wyg.dot(od)).normalize(); hMax = 2; lo = 0.05; }
+    const licz = (h) => { let s = 0, H = h, W = 0; if (wGore) { H = 0.42 * cel * Math.min(h, 1); W = Math.max(0, h - 1) * zasieg * 1.3; } for (let i = 0; i <= N; i++) { const u = i / N, v = 1 - u, b = 3 * v * v * u, c = 3 * v * u * u, a0 = v * v * v + b, d0 = c + u * u * u; const p = pt[i]; p.x = A.x * a0 + kon.x * d0 + dirP.x * b * H - dirK.x * c * H; p.y = A.y * a0 + kon.y * d0 + dirP.y * b * H - dirK.y * c * H; p.z = A.z * a0 + kon.z * d0 + dirP.z * b * H - dirK.z * c * H; if (W) p.addScaledVector(wyg, W * 3 * u * v); if (i) s += p.distanceTo(pt[i - 1]); cum[i] = s; } return s; };
+    let hi = hMax, s = 0; for (let i = 0; i < 9; i++) { const h = (lo + hi) / 2; if (licz(h) < zasieg) lo = h; else hi = h; } s = licz((lo + hi) / 2);
+    let sk = 0, j = 0; for (let i = 1; i < n1; i++) { sk += dl[i - 1]; const w = (sk / zasieg) * s; while (j < N - 1 && cum[j + 1] < w) j++; C[i].lerpVectors(pt[j], pt[j + 1], clamp((w - cum[j]) / Math.max(1e-5, cum[j + 1] - cum[j]))); }
+    for (let it = 0; it < 3; it++) { C[n1].copy(kon); for (let i = n1 - 1; i > 0; i--) C[i].sub(C[i + 1]).setLength(dl[i]).add(C[i + 1]); for (let i = 1; i <= n1; i++) C[i].sub(C[i - 1]).setLength(dl[i - 1]).add(C[i - 1]); }
+  }
+  // miękka część ciała: wlecze się za kością-rodzicem na sprężynie i dobija z opóźnieniem
+  miekkie(dt, nazwa, rodzic, f, z, maks) { const k = this.K[nazwa]; if (!k) return null; this.dziecko(k, rodzic); const s = k.spr ||= new SprezynaV(k.P, f, z); if (s.x.distanceTo(k.P) > 1.5) s.ustaw(k.P); s.krok(dt, k.P); this._a.copy(s.x).sub(k.P).clampLength(0, maks); k.P.add(this._a); return k; }
   oczyKrok(dt, patrz) {
     this.doMrug -= dt; if (this.doMrug <= 0) { this.doMrug = rnd(1.8, 6); this.mrug = 1; } this.mrug = Math.max(0, this.mrug - dt * 5.5); const zam = Math.max(this.zmruz, Math.sin(Math.PI * Math.min(1, this.mrug)));
     const g = this.K.glowa; for (const o of this.oczy) {

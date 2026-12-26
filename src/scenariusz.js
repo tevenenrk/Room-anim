@@ -1,6 +1,7 @@
 import { V, clamp, lerp, rnd, zak, gl } from './matma.js';
 import { SW } from './pokoj.js';
 import { teren, odPokoju } from './dzungla.js';
+import { SK } from './skora.js';
 
 // Reżyseria. Scenariusz to jedna funkcja z „yield”: liczba = tyle sekund czekaj, funkcja = czekaj, aż zwróci prawdę.
 // 0–5 s cisza → kroki coraz bliżej → stopa diplodoka przebija ścianę z telewizorem i kawałek sufitu → dżungla → tyranozaur po trochu rozbiera pokój.
@@ -24,7 +25,7 @@ export class Scenariusz {
   start() { this.zakoncz(); this.stan = 'gra'; this.t = 0; this.czek = 0; this.bieg = this.akcja(); this.dalej(); }
   zakoncz() {
     this.stan = 'stop'; this.bieg = null; this.trex.nisko = this.trex.nis = 0; this.pokoj.odNowa(); this.pyl.czysc(); this.dzw.cisza(); this.zdarzenia.length = 0; this.dzungla.g.visible = this.trex.g.visible = this.dip.g.visible = false; this.trexGra = this.dipGra = false; this.wyrwa = 0; this.lampaPekla = false; this.swieci = 1; this.lampaA.set(0, 0, 0); this.lampaV.set(0, 0, 0); this.znikle = {}; this.las = 0; this.dip.podn = 0; this.dip.zucie = 0; this.dip.glowaDo(null);
-    SW.uLampa.value = 1; SW.uDzien.value = 0; this.eksp = 1; for (const c of [...this.czT, ...this.czD]) c.p.set(0, -50, 0);
+    SW.uLampa.value = 1; SW.uDzien.value = 0; SK.uDach.value = 1; this.pokoj.dziuraDachu = 0; this.eksp = 1; for (const c of [...this.czT, ...this.czD]) c.p.set(0, -50, 0);
   }
   dalej(w) { const r = this.bieg.next(w); if (r.done) { this.bieg = null; this.stan = 'koniec'; this.naKoniec?.(); return; } this.czek = r.value; this.czekT = 0; }
   za(t, f) { this.zdarzenia.push([this.t + t, f]); }
@@ -52,7 +53,7 @@ export class Scenariusz {
     }
     P.krok(dt, this.glowa); let n = 0; while (P.pylKolejka.length && n++ < 9) { const k = P.pylKolejka.shift(), w = k.rb.linvel(), vv = V(w.x, w.y, w.z).multiplyScalar(0.35); if (n % 2) this.pyl.chmura(k.p, 0.34, 1, vv, 0.42); this.pyl.okruchy(k.p, 3, vv.multiplyScalar(1.6), k.rodzaj === 'sufit' ? 2 : 1); if (this.wyrwa) this.swiat = true; } if (P.pylKolejka.length > 60) P.pylKolejka.length = 60; if (this.swiat) { this.swiat = false; P.swiatlo(); }
     if (this.wyrwa) { this.doOsyp = (this.doOsyp ?? 2) - dt; if (this.doOsyp < 0) { this.doOsyp = rnd(1.2, 4); const k = P.murK[Math.floor(Math.random() * P.murK.length)]; if (!k.wolne && k.odsl) { this.pyl.okruchy(k.p, 4, V(0, -0.2, 0), 1, 0.3, 0.009); this.dzw.graj('gruz', k.p, 0.18, { tempo: 1.6, ref: 1.2 }); } } }
-    this.pyl.krok(dt, this.skala, SW.uDzien.value); this.dzw.krok();
+    SK.uDach.value += (1 - P.dziuraDachu - SK.uDach.value) * Math.min(1, dt * 1.5); this.pyl.krok(dt, this.skala, SW.uDzien.value); this.dzw.krok();
   }
   ciala(L, dino, dt, meble) {
     const P = this.pokoj; for (const c of L) { const k = dino.K[c.n], p = V(c.o.x, c.o.y, c.o.z).applyQuaternion(k.R).add(k.P); if (c.p.y > -40 && dt > 0) c.v.lerp(p.clone().sub(c.p).divideScalar(dt).clampLength(0, 9), 0.5); c.p.copy(p); if (p.x > P.x1 + 0.55 + c.r || p.x < P.x0 - 1 || p.z < P.z0 - 1 || p.z > P.z1 + 1 || p.y > P.H + 0.4 + c.r) continue; P.przebij(p, c.r, c.v, meble && p.y < 1.4); }
@@ -91,8 +92,8 @@ export class Scenariusz {
     }
     yield 3.0; A.graj('zew', V(5.5, 4.6, 0), 0.9, { ref: 8, tempo: 0.82 }); yield 2.3; this.dipTnie = false;
     // ---------- olbrzym cofa się, zagląda i odchodzi ----------
-    D.patrz = g; D.glowaDo(V(6.5, 4.6, -0.8), V(-1, -0.3, 0.1), 0.35); D.stan(10.2, clamp(this.wKadrze(8).z, -1.6, 1.2), NA_ZACH, 1.25); yield Object.assign(() => D.pos.x > 9.0, { max: 9 });
-    const pat = this.wKadrze(3.85, 1.75, 0.75); D.glowaDo(pat, V(-1, -0.05, 0.12), 0.42); D.zucie = 0; yield 3.2; A.graj('fuk', pat, 0.8, { ref: 3, tempo: 0.6 }); this.pyl.chmura(V(4.4, 1.7, tvZ), 0.2, 2, V(-1, -0.2, 0), 0.12, [0.9, 0.95, 0.95]); D.zucie = 0.55; D.glowaDo(pat.clone().add(V(0.2, 0.15, 0.35)), V(-1, 0.02, 0.35), 0.3); yield 3.6;
+    D.patrz = g; D.glowaDo(V(6.5, 4.6, -0.8), V(-1, -0.3, 0.1), 0.35); D.stan(11.3, clamp(this.wKadrze(8).z, -1.6, 1.2), NA_ZACH, 1.35); yield Object.assign(() => D.pos.x > 9.6, { max: 9 });
+    const pat = this.wKadrze(4.15, 1.75, 0.75); D.glowaDo(pat, V(-1, -0.05, 0.12), 0.42); D.zucie = 0; yield 3.2; A.graj('fuk', pat, 0.8, { ref: 3, tempo: 0.6 }); this.pyl.chmura(V(4.4, 1.7, tvZ), 0.2, 2, V(-1, -0.2, 0), 0.12, [0.9, 0.95, 0.95]); D.zucie = 0.55; D.glowaDo(pat.clone().add(V(0.2, 0.15, 0.35)), V(-1, 0.02, 0.35), 0.3); yield 3.6;
     D.glowaDo(V(5.2, 5.6, -4.4), V(-0.6, -0.1, -0.7), 0.3); yield 1.2; D.glowaDo(null); D.patrz = null; D.idz([[13.2, -6], [12.2, -14], [11, -30]], 1.35); A.graj('zew', V(10, 5, -4), 0.8, { ref: 8, tempo: 0.75 }); yield 6.5;
     // ---------- cisza i ryk w głębi lasu ----------
     this.cicho = true; yield 2.6; T.ustaw(27, this.wKadrze(24).z, NA_ZACH); T.patrz = g; T.zadyszka = 0.3; A.graj('ryk', V(30, 3, -2), 0.9, { ref: 11, tempo: 0.9 }); this.dudni(V(9, 0, 0), 1.2); yield 1.2; D.idz([[11, -34]], 2.3); A.graj('skrzek', V(12, 14, 6), 0.7, { ref: 8 }); yield 1.4; A.graj('skrzek', V(18, 14, -8), 0.6, { ref: 8, tempo: 1.2 });

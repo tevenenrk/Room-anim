@@ -53,21 +53,31 @@ def smax(a, b, k): return -smin(-a, -b, k)
 
 class Bryla:
     """lista operacji: ('+', kształt, k, etykieta) dokleja, ('-', kształt, k) wycina"""
-    def __init__(s): s.op = []
+    def __init__(s): s.op = []; s.fal = None        # fal(P) – wysokość fałd i wałków skóry dodana na gotowej bryle
     def plus(s, f, k=0.1, et=None): s.op.append(('+', f, k, et)); return f
     def minus(s, f, k=0.05): s.op.append(('-', f, k, None)); return f
     def para(s, zrob, k=0.1, et=None, znak='+'):
         for sd, li in ((1, 'L'), (-1, 'P')): s.op.append((znak, zrob(sd), k, (et + li) if et else None))
+    def miesien(s, tuba, t0, t1, a0, a1, szer, wyp, k=0.05, sd=1, n=7, plask=1.0):
+        """pasmo mięśnia na powierzchni tuby: od rzędu t0 do t1, kąt a (0 = na zewnątrz, 90 = przód/góra), szerokość i wypukłość"""
+        W = []
+        for u in np.linspace(0, 1, n):
+            j = np.interp(t0 + (t1 - t0) * u, tuba.t, np.arange(len(tuba.t))); i = int(round(j)); a = np.radians(a0 + (a1 - a0) * u); br = np.sin(np.pi * np.clip(.06 + .88 * u, 0, 1)) ** .7; r = max(.012, szer * br); R = tuba.R[i]; ca, sa = np.cos(a), np.sin(a); rb = R[1] if sa > 0 else R[2]
+            q = 1 / ((abs(ca) / R[0]) ** tuba.e + (abs(sa) / rb) ** tuba.e) ** (1 / tuba.e); d = q - r * plask + wyp * br; W.append([*(tuba.C[i] + (tuba.S[i] * ca * sd + tuba.U[i] * sa) * d), r, r * plask, r * plask])
+        s.op.append(('+', Tuba(W, n=90), k, None))
     def __call__(s, P, etykiety=False):
         P = np.asarray(P, float); d = np.full(len(P), 9.0); et = [o[3] for o in s.op]; naj = np.full(len(P), 9.0); kto = np.full(len(P), -1)
         for i, (z, f, k, e) in enumerate(s.op):
-            m = k + 0.35 if z == '+' else k + 0.02; w = np.nonzero(((P > f.lo - m) & (P < f.hi + m)).all(1))[0]
+            m = k + 0.35 if z == '+' else k * 2 + 0.06; w = np.nonzero(((P > f.lo - m) & (P < f.hi + m)).all(1))[0]
             if not len(w): continue
             v = f(P[w])
             if z == '+':
                 d[w] = smin(d[w], v, k)
                 if etykiety and e: l = v < naj[w]; naj[w[l]] = v[l]; kto[w[l]] = i
             else: d[w] = smax(d[w], -v, k)
+        if s.fal is not None:
+            w = np.nonzero(np.abs(d) < .09)[0]
+            if len(w): d[w] -= s.fal(P[w])
         return (d, kto, et) if etykiety else d
     def grad(s, P, h=0.004):
         K = A([1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]); return norm(sum(k * s(P + k * h)[:, None] for k in K))
@@ -124,14 +134,25 @@ def luski(P, rozm, ziarno=3):
                 l = r < d1; d2 = np.where(l, d1, np.minimum(d2, r)); id1 = np.where(l, h(k, 4), id1); d1 = np.where(l, r, d1)
     return np.clip((d2 - d1) * 1.6, 0, 1), id1
 
+_SZ = [Szum(20 + i) for i in range(4)]
+def zmarszczki(u, v, su, sv, nr=0, wij=.35):
+    """wałki skóry rozdzielone bruzdami: gęste wzdłuż u (co ok. su metrów), wydłużone wzdłuż v. Wynik ok. -1 (bruzda) .. +0.4 (grzbiet wałka)"""
+    Q = np.stack([u, v, np.full(len(u), nr * 9.7)], 1); w = _SZ[(nr + 1) % 4].fbm(Q, sv * .8, 2) * wij * su * 3
+    n = _SZ[nr % 4](np.stack([(u + w) / su, v / sv, np.full(len(u), nr * 3.3)], 1), 1.0) + .35 * _SZ[(nr + 2) % 4](np.stack([(u + w) / su * 2.1, v / sv * 1.7, np.full(len(u), nr * 1.3 + 5)], 1), 1.0)
+    return np.minimum(1, np.abs(n) / .42) ** .55 * 1.4 - 1
+
 # ---------- UV i wypiekanie ----------
 def rozwin(V, F, waga, rozdz, margines=5):
     """xatlas; waga – ile razy gęściej teksturować trójkąty (np. głowę)"""
     import xatlas
-    at = xatlas.Atlas(); Fg = F
-    at.add_mesh((V * 1.0).astype(np.float32), Fg.astype(np.uint32)); co = xatlas.ChartOptions(); co.max_iterations = 2; co.normal_deviation_weight = 1.2; co.max_cost = 4.0
-    po = xatlas.PackOptions(); po.resolution = rozdz; po.padding = margines; po.bilinear = True; po.create_image = False
-    at.generate(co, po); vm, f, uv = at[0]; print('  atlas', at.width, at.height, 'płaty', at.chart_count, 'wypełnienie', round(at.utilization, 2)); return vm, f.astype(np.int64), uv
+    co = xatlas.ChartOptions(); co.max_iterations = 2; co.normal_deviation_weight = 1.2; co.max_cost = 4.0; co.max_chart_area = float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum() / 2 * .045)
+    pole = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum() / 2; ile = float(np.sqrt(.70 * rozdz * rozdz / pole))
+    for _ in range(4):       # układ, który mieści się w jednym kwadracie bez marnowania miejsca
+        po = xatlas.PackOptions(); po.resolution = 0; po.padding = margines; po.bilinear = True; po.create_image = False; po.texels_per_unit = ile
+        at = xatlas.Atlas(); at.add_mesh((V * 1.0).astype(np.float32), F.astype(np.uint32)); at.generate(co, po); m = max(at.width, at.height); print('   próba', at.width, at.height, round(ile), flush=True)
+        if .96 * rozdz <= m <= rozdz: break
+        ile *= rozdz / m * .985
+    vm, f, uv = at[0]; uv = uv * [at.width / rozdz, at.height / rozdz]; print('  atlas', at.width, at.height, 'płaty', at.chart_count, 'wypełnienie', round(at.utilization, 2)); return vm, f.astype(np.int64), uv
 
 def raster(uv, F, V, N, rozdz):
     """dla każdego teksela: punkt i normalna na siatce; uv z y w dół (jak w glTF)"""

@@ -10,7 +10,7 @@ const SZ = [...Array.from({ length: 10 }, (_, i) => 'szyja' + (i + 1)), 'glowa']
 
 export class Diplodok extends Dino {
   constructor(gltf) {
-    super(gltf, { luski: 4, promienOka: 0.045, polysk: 0.74, oko: { bialko: '#1c120c', srodek: '#8a5a2a', tecz: '#5a3516', brzeg: '#2c180a', zr: [20, 15], skora: '#3a3c36' } });
+    super(gltf, { luski: 0.24, promienOka: 0.045, oko: { bialko: '#1c120c', srodek: '#8a5a2a', tecz: '#5a3516', brzeg: '#2c180a', zr: [20, 15], skora: '#3a3c36' } });
     this.pos = V(); this.yaw = 0; this.v = 0; this.vb = 0; this.om = 0; this.przod = V(0, 0, 1); this.bok = V(1, 0, 0); this.ziemia = () => 0; this.patrz = null; this.droga = this.cel = null; this.faza = 0; this.szyja = null;
     const K = this.K, mk = (pre, s, of) => { const l = s > 0 ? 'L' : 'P', q = (n) => K[pre + n + l].p0; return new Noga({ s, l, pre, przednia: pre === 'p', of, L1: q('udo').distanceTo(q('lydka')), L2: q('lydka').distanceTo(q('stopa')), dom: q('palce').clone().setY(0), kost: q('stopa').clone().sub(q('palce')), hS: q('palce').y }); };
     this.nogi = [mk('t', 1, 0), mk('p', 1, 0.25), mk('t', -1, 0.5), mk('p', -1, 0.75)]; for (const n of this.nogi) { n.dom.z -= SR; n.dom.x *= 0.86; }
@@ -59,24 +59,23 @@ export class Diplodok extends Dino {
     // ---------- szyja: krzywa od barków do głowy ----------
     const C = this.C, ce = _c, ki = _d; let f = 0.45, pysk = 0; if (this.szyja) { this.lok(this.szyja.p, ce); f = this.szyja.f; pysk = this.szyja.pysk; const k = this.szyja.kier; if (k) ki.set(k.x * this.bok.x + k.z * this.bok.z, k.y, k.x * this.przod.x + k.z * this.przod.z); else ki.copy(ce).sub(_a.set(0, 5, 2)).setY(-0.6).normalize(); }
     else { const yw = szum1(t * 0.22, 3) * 0.5 + this.om * 1.6, h = 5.8 + szum1(t * 0.17, 8) * 0.7 - 0.12 * Math.sin(this.faza * Math.PI * 4) * pr; ce.set(Math.sin(yw) * 6.4, h, 2.2 + Math.cos(yw) * 6.3); ki.set(Math.sin(yw * 1.5), -0.28 + szum1(t * 0.31, 1) * 0.15, Math.cos(yw * 1.5)).normalize(); pysk = 0; }
-    const g = this.glP.krok(dt, ce, f, 0.9), kd = this.glK.krok(dt, ki, f * 1.4, 0.9); this.dziecko('szyja1', 'barki'); C[0].copy(K.szyja1.P); const kon = this.swi(g, V()), od0 = _a.copy(kon).sub(C[0]), dd = od0.length(), mx = this.zasieg * 0.985; if (dd > mx) kon.copy(C[0]).addScaledVector(od0, mx / dd);
-    const dirP = V(0, 0.36, 1).normalize().applyQuaternion(K.barki.R), kier = V(kd.x * this.bok.x + kd.z * this.przod.x, kd.y, kd.x * this.bok.z + kd.z * this.przod.z).normalize(), dirK = kier.clone().lerp(_b.copy(kon).sub(C[0]).normalize(), 0.45).add(V(0, 0.12, 0)).normalize(); let lo = 0.3, hi = 5.5, h = 2;
-    const P = (u, H, out) => { const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; return out.set(0, 0, 0).addScaledVector(C[0], a + b).addScaledVector(dirP, b * H).addScaledVector(kon, c + d).addScaledVector(dirK, -c * H); };
-    const dlug = (H) => { let s = 0; P(0, H, _a); for (let i = 1; i <= 12; i++) { P(i / 12, H, _b); s += _a.distanceTo(_b); _a.copy(_b); } return s; }; for (let i = 0; i < 8; i++) { h = (lo + hi) / 2; if (dlug(h) < this.zasieg) lo = h; else hi = h; }
-    { const N = 40, pt = []; let s = 0; const cum = [0]; for (let i = 0; i <= N; i++) { pt.push(P(i / N, h, V())); if (i) { s += pt[i].distanceTo(pt[i - 1]); cum.push(s); } } let sk = 0, j = 0; for (let i = 1; i < SZ.length; i++) { sk += this.dl[i - 1]; const w = (sk / this.zasieg) * s; while (j < N - 1 && cum[j + 1] < w) j++; C[i].lerpVectors(pt[j], pt[j + 1], clamp((w - cum[j]) / Math.max(1e-5, cum[j + 1] - cum[j]))); } }
-    const n1 = SZ.length - 1; for (let it = 0; it < 3; it++) { C[n1].copy(kon); for (let i = n1 - 1; i > 0; i--) C[i].sub(C[i + 1]).setLength(this.dl[i]).add(C[i + 1]); for (let i = 1; i <= n1; i++) C[i].sub(C[i - 1]).setLength(this.dl[i - 1]).add(C[i - 1]); }
+    const g = this.glP.krok(dt, ce, f, 0.9), kd = this.glK.krok(dt, ki, f * 1.4, 0.9); this.dziecko('szyja1', 'barki'); C[0].copy(K.szyja1.P); const kon = this.swi(g, V()), dirP = V(0, 0.36, 1).normalize().applyQuaternion(K.barki.R), kier = V(kd.x * this.bok.x + kd.z * this.przod.x, kd.y, kd.x * this.bok.z + kd.z * this.przod.z).normalize(), dirK = kier.clone().lerp(_b.copy(kon).sub(C[0]).normalize(), 0.45).add(V(0, 0.12, 0)).normalize(), n1 = SZ.length - 1; this.luk(C, this.dl, this.zasieg, kon, dirP, dirK, 8, 0.5, true);
     const gK = K.glowa; _b.crossVectors(Y, kier).normalize(); obrotMiedzy(gK.R, Z0, B0, kier, _b); gK.P.copy(C[n1]); const b1 = V(1, 0, 0).applyQuaternion(K.barki.R), b2 = V(1, 0, 0).applyQuaternion(gK.R);
     for (let i = 0; i < n1; i++) { const k = K[SZ[i]]; k.P.copy(C[i]); _d.copy(K[SZ[i + 1]].p0).sub(k.p0); obrotMiedzy(k.R, _d, B0, _a.copy(C[i + 1]).sub(C[i]), _b.lerpVectors(b1, b2, (i + 1) / n1)); if (i === n1 - 1) k.R.slerp(gK.R, 0.35); }
     // żucie i ryk
     const zu = this.zucie ? this.zucie * (0.35 + 0.35 * Math.sin(t * 7)) : 0, pk = S.pysk.krok(dt, Math.max(pysk, zu)); this.dziecko('zuchwa', 'glowa', obr(lerp(-0.215, 0.2, pk), this.zucie * Math.sin(t * 3.5) * 0.05, 0, _q2));
     // ---------- ogon ----------
     const oy = S.ogY.krok(dt, this.ogonBok || 0); for (let i = 0; i < 16; i++) { const o = this.og[i], w = i / 15; o.y.krok(dt, -this.om * 0.2 * (0.5 + w) + oy * 0.1 + Math.sin(t * (0.55 + pr * 0.9) - i * 0.42) * (0.012 + 0.022 * w) * (0.7 + pr)); o.p.krok(dt, (i < 4 ? 0.02 : 0.008) + Math.sin(t * 0.8 - i * 0.35) * 0.006 * (1 + w)); this.dziecko('ogon' + (i + 1), i ? 'ogon' + i : 'miednica', obr(-o.p.x - (i ? 0 : px * 0.5), o.y.x, 0, _q2)); }
-    for (const n of this.nogi) this.noga(n); this.oczyKrok(dt, this.patrz); this.zapisz();
+    for (const n of this.nogi) this.noga(n);
+    const pg = this.miekkie(dt, 'podgardle', 'szyja10', 2.6, 0.3, 0.07), br = this.miekkie(dt, 'brzuch', 'klatka', 1.5, 0.22, 0.16); if (pg) { const w = 1 + 0.10 * pk + 0.03 * od; (pg.S ||= V()).set(w, w, 1); } if (br) (br.S ||= V()).set(1 + 0.02 * od, 1 + 0.02 * od, 1);
+    this.oczyKrok(dt, this.patrz); this.zapisz();
   }
   noga(n) {
     const K = this.K, k = (x) => K[n.pre + x + n.l], h = this.pkt(n.przednia ? 'barki' : 'miednica', k('udo').p0, _a), fp = V(Math.sin(n.yaw), 0, Math.cos(n.yaw)), fb = V(Math.cos(n.yaw), 0, -Math.sin(n.yaw)); if (n.przednia) h.y += clamp(n.h * 0.16, 0, 0.35);
     const x = (h.x - n.p.x) * fp.x + (h.z - n.p.z) * fp.z, rol = n.h > 0.02 ? 0 : clamp((x - 0.75) * 0.5, 0, 0.4), kat = n.kat + rol, R = Q().setFromAxisAngle(Y, n.yaw).multiply(_q.setFromAxisAngle(X, kat)), st = V(n.p.x, n.p.y + n.hS + Math.sin(Math.max(0, kat)) * 0.26, n.p.z), an = V(n.kost.x * 0, n.kost.y, n.kost.z).applyQuaternion(R).add(st), ko = V();
     const wys = clamp((n.h - 0.7) / 0.9), bieg = n.przednia ? fp.clone().multiplyScalar(-1 + wys * 0.9).addScaledVector(Y, wys * 1.4).addScaledVector(fb, n.s * 0.25) : fp.clone().addScaledVector(fb, n.s * 0.2); staw(ko, h, an, n.L1, n.L2, bieg); const pb = fb.clone().lerp(this.bok, 0.5).normalize(), d = (a, b) => _d.copy(k(b).p0).sub(k(a).p0), N = n.pre;
     this.odcinek(N + 'udo' + n.l, d('udo', 'lydka'), h, ko, B0, pb); this.odcinek(N + 'lydka' + n.l, d('lydka', 'stopa'), ko, an, B0, pb); const s = k('stopa'), p = k('palce'); st.copy(an).sub(V(0, n.kost.y, n.kost.z).applyQuaternion(R)); s.P.copy(an); s.R.copy(R); p.P.copy(st); p.R.copy(R);
+    // słupowa noga pod ciężarem: mięśnie grubieją, stopa lekko się rozpłaszcza
+    const nap = n.nap = lerp(n.nap ?? 0, n.h > 0.02 ? 0 : 1, 0.07); (k('udo').S ||= V()).set(1 + 0.03 * nap, 1, 1 + 0.03 * nap); (k('lydka').S ||= V()).set(1 + 0.025 * nap, 1, 1 + 0.025 * nap); (p.S ||= V()).set(1 + 0.05 * nap, 1 - 0.03 * nap, 1 + 0.05 * nap);
   }
 }
