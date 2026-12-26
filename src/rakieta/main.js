@@ -11,6 +11,7 @@ import { kolobrzeg } from '../miasto/godzilla/kolobrzeg.js';
 import { Lot, T, SCENY, ZWOLNIENIA, WYS_POKOJU, krzywa } from './lot.js';
 import { Rakieta, SWIATLO, stanowisko, korony, Dym } from './rakieta.js';
 import { Kosmos } from './kosmos.js';
+import { platforma, pomnik, POKLAD } from './morze.js';
 import { Rozpad, PylRozpadu, nagraj } from './rozpad.js';
 import { Czas } from './czas.js';
 import { Pasek } from './pasek.js';
@@ -25,24 +26,26 @@ renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); re
 const swiat = new THREE.Scene(), scene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 1e9), trzes = new THREE.Group(); scene.add(trzes);
 const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x8a8a84, 1.7), sl = new THREE.DirectionalLight(0xfff0d8, 3.2); sl.castShadow = true; Object.assign(sl.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 2, far: 50 }); sl.shadow.mapSize.set(1536, 1536); sl.shadow.bias = -0.0008; sl.shadow.normalBias = 0.022; scene.add(hemi, sl, sl.target);
 const warstwa = new THREE.Group(); warstwa.matrixAutoUpdate = false; swiat.add(warstwa);
-const SLON = V(-0.60, 0.66, 0.46).normalize(), RAK = V(271, 0, -40), MIASTO = [-149, 224];      // Słońce z południowego zachodu; stanowisko na plaży i miasto (układ terenu)
+const SLON = V(-0.60, 0.66, 0.46).normalize(), RAK = V(-230, 0, -430), MIASTO = [-149, 224], NAPIS = [-172, -146];      // Słońce z południowego zachodu; platforma na morzu przed molem, miasto i pomnik z napisem (układ terenu)
 const MIEJSCE = V(0.72, 1.22, -0.30), glowa = MIEJSCE.clone(), widok = { yaw: -Math.PI / 2, pitch: -0.03 }, G = { gotowe: false, xr: false, ar: false, klatki: 0, reczne: false, start: false };
 let pamiec = null; try { pamiec = localStorage; } catch { /* prywatne okno */ }
 const czas = new Czas(T.koniec, ZWOLNIENIA, pamiec), dzw = new Dzwiek(), pasek = new Pasek(czas, SCENY, $('pasek')), pasekVR = new Pasek(czas, SCENY); pasekVR.rozmiar(1024, 1.25);
 let las = null, pokoj, W, lot, rak, dym, kos, miasto = null, rozpad, pyl, tv, straz, ust, stan;
 
 // ---------- telewizor odlicza ----------
+// Odliczanie wyświetla się dokładnie na ekranie telewizora ze skanu: ten sam prostokąt i pochylenie, więc bryła telewizora zostaje bez zmian.
+const EKRAN = { p: [3.2666, 1.4053, -0.385], n: [-0.9743, -0.2249, 0], sz: 0.885, wy: 0.498 };
 class Licznik {
-  constructor() { this.c = document.createElement('canvas'); this.c.width = 512; this.c.height = 466; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.m = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.80).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.t })); this.m.position.set(3.195, 1.215, pokoj.tv.z); this.n = null; trzes.add(this.m); }
+  constructor() { this.c = document.createElement('canvas'); this.c.width = 910; this.c.height = 512; this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 4; this.m = new THREE.Mesh(new THREE.PlaneGeometry(EKRAN.sz, EKRAN.wy), new THREE.MeshBasicMaterial({ map: this.t })); const n = V(...EKRAN.n); this.m.position.set(...EKRAN.p).addScaledVector(n, 0.004); this.m.lookAt(this.m.position.clone().add(n)); this.n = null; trzes.add(this.m); }
   krok(t) {
-    this.m.visible = t < T.sciana + 0.02; if (!this.m.visible) return; const n = t < T.licz ? '' : t < T.zero ? String(clamp(5 - Math.floor(t - T.licz), 1, 5)) : 'IGNITION', f = n && n.length < 3 ? Math.floor(((t - T.licz) % 1) * 20) / 20 : 0, kl = n + f; if (kl === this.n) return; this.n = kl; const g = this.c.getContext('2d'), W = 512, H = 466; g.fillStyle = '#04070d'; g.fillRect(0, 0, W, H); this.t.needsUpdate = true; if (!n) return; const zap = n === 'IGNITION'; g.textAlign = 'center';
-    if (!zap) { g.lineWidth = 12; g.strokeStyle = '#1b2c47'; g.beginPath(); g.arc(256, 262, 158, 0, 7); g.stroke(); g.strokeStyle = '#ff9a3c'; g.beginPath(); g.arc(256, 262, 158, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); g.stroke(); g.fillStyle = '#9fc4e8'; g.font = '600 34px system-ui, sans-serif'; g.fillText('LAUNCH IN', 256, 66); g.fillStyle = '#fff'; g.font = '800 230px system-ui, sans-serif'; g.fillText(n, 256, 344); } else { g.fillStyle = '#ff7a26'; g.fillRect(0, 170, W, 126); g.fillStyle = '#120600'; g.font = '800 84px system-ui, sans-serif'; g.fillText(n, 256, 262, 480); }
+    this.m.visible = t >= T.licz && t < T.sciana + 0.02; if (!this.m.visible) return; const n = t < T.zero ? String(clamp(5 - Math.floor(t - T.licz), 1, 5)) : 'IGNITION', f = n.length < 3 ? Math.floor(((t - T.licz) % 1) * 20) / 20 : 0, kl = n + f; if (kl === this.n) return; this.n = kl; const g = this.c.getContext('2d'), W = 910, H = 512, x = 610, y = 256; g.fillStyle = '#04070d'; g.fillRect(0, 0, W, H); this.t.needsUpdate = true; const zap = n === 'IGNITION'; g.textAlign = 'center';
+    if (!zap) { g.lineWidth = 14; g.strokeStyle = '#1b2c47'; g.beginPath(); g.arc(x, y, 190, 0, 7); g.stroke(); g.strokeStyle = '#ff9a3c'; g.beginPath(); g.arc(x, y, 190, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); g.stroke(); g.fillStyle = '#9fc4e8'; g.font = '600 58px system-ui, sans-serif'; g.fillText('LAUNCH', 220, 246); g.fillText('IN', 220, 316); g.fillStyle = '#fff'; g.font = '800 270px system-ui, sans-serif'; g.fillText(n, x, 352); } else { g.fillStyle = '#ff7a26'; g.fillRect(0, 166, W, 180); g.fillStyle = '#120600'; g.font = '800 140px system-ui, sans-serif'; g.fillText(n, W / 2, 306, 860); }
   }
 }
 const oddech = () => new Promise((r) => setTimeout(r, 0));
 Object.assign(SW, SWIATLO);
 async function wczytaj() {
-  dzw.pobierz(); info('Wczytuję pokój…'); pokoj = new Pokoj(trzes, { pekaPodloga: 1.72, peka: { Dywan: 0.36 }, polysk: { sciany_podloga_sufit: -0.8, szafki_okna_drzwi: 0.45, wozek_biurko_drobiazgi: 0.3, kanapa_stol_dywan: 0.12, kolory: 0.8, szklo: 0.9, szklo_kolor: 0.9 } }); const [, nagranie] = await Promise.all([pokoj.wczytaj('./assets/salon_na_skan.glb'), fetch('./assets/rakieta/rozpad.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  dzw.pobierz(); info('Wczytuję pokój…'); pokoj = new Pokoj(trzes, { pekaPodloga: 1.72, peka: { Dywan: 0.36, Telewizor: 0 }, polysk: { sciany_podloga_sufit: -0.8, szafki_okna_drzwi: 0.45, wozek_biurko_drobiazgi: 0.3, kanapa_stol_dywan: 0.12, kolory: 0.8, szklo: 0.9, szklo_kolor: 0.9 } }); const [, nagranie] = await Promise.all([pokoj.wczytaj('./assets/salon_na_skan.glb'), fetch('./assets/rakieta/rozpad.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
   if (par.has('nagraj')) window.nagranie = nagraj(pokoj); try { rozpad = new Rozpad(pokoj, window.nagranie || nagranie); } catch (e) { console.info('rozpad liczony na miejscu:', e.message); info('Przygotowuję rozpad pokoju…'); await oddech(); rozpad = new Rozpad(pokoj, nagraj(pokoj)); } pyl = new PylRozpadu(trzes, pokoj, rozpad); { const { z0, z1 } = pokoj; straz = new Straz(scene, pokoj, (x, y, z) => x > (z < z0 + 0.02 || z > z1 - 0.02 ? 0.4 : 1.9)); }      // tylko to, czego już nie widać, a naprawdę nadal stoi
   ust = new Ustawienie(renderer, pokoj.dane, [MIEJSCE.x, MIEJSCE.z]); tv = new Licznik();
   info('Buduję Kołobrzeg…'); await oddech(); const gm = new THREE.Group(); let pomin = null; if (!par.has('bezmiasta')) {
@@ -51,16 +54,16 @@ async function wczytaj() {
     const KR = 40, M = new Map(); for (const b of miasto.buildings) { const c = Math.cos(b.kat), s = Math.sin(b.kat), w = miasto.CW || 4; for (let i = 0; i <= b.nx; i++) for (let j = 0; j <= b.nz; j++) { const u = b.x0 + i * w, v = b.z0 + j * w, k = `${Math.floor((u * c - v * s) / KR)},${Math.floor((u * s + v * c) / KR)}`; let L = M.get(k); if (!L) M.set(k, L = []); if (!L.includes(b)) L.push(b); } }
     pomin = (cx, cz, z) => { const x = -(cx - HUMAN[0] - MIASTO[0]), y = -(cz - HUMAN[1] - MIASTO[1]), L = M.get(`${Math.floor(x / KR)},${Math.floor(y / KR)}`); return !!L && L.some((b) => { const c = Math.cos(b.kat), s = Math.sin(b.kat), u = x * c + y * s - b.x0, v = y * c - x * s - b.z0, w = miasto.CW || 4; return u > -z && v > -z && u < b.nx * w + z && v < b.nz * w + z; }); };
   }
-  info('Wczytuję Ziemię…'); W = createJourneyEarth({ renderer, pomin }); warstwa.add(W.pad); swiat.add(W.shell); await W.ready; RAK.y = W.groundAt(RAK.x, RAK.z) + 1.6;
+  info('Wczytuję Ziemię…'); W = createJourneyEarth({ renderer, pomin }); warstwa.add(W.pad); swiat.add(W.shell); await W.ready; const woda = W.groundAt(RAK.x, RAK.z); RAK.y = woda + POKLAD + 1.2;
   const C = W.fromLatLon(54.2013, 15.697, 0); C.addScaledVector(W.fromLatLon(54.2013, 15.697, 1000).sub(C).normalize(), -R_EARTH); lot = new Lot(C, RAK.clone().add(V(0, WYS_POKOJU, 0))); rak = new Rakieta(trzes);
   // stanowisko obrócone tak, żeby wieża stała za pokojem, a dziura w ścianie patrzyła na miasto
-  lot.krok(0); const x = V(1, 0, 0).applyQuaternion(lot.Q), kat = Math.atan2(-x.z, x.x), os = V(-0.25, 0, 0.17).applyQuaternion(lot.Q); const pad = W.pad.position; stan = stanowisko(W.land, RAK.x + os.x - pad.x, RAK.y - pad.y, RAK.z + os.z - pad.z, kat); for (const m of stan) m.frustumCulled = false;
+  lot.krok(0); const x = V(1, 0, 0).applyQuaternion(lot.Q), kat = Math.atan2(-x.z, x.x), os = V(-0.25, 0, 0.17).applyQuaternion(lot.Q); const pad = W.pad.position; stan = stanowisko(W.land, RAK.x + os.x - pad.x, RAK.y - pad.y, RAK.z + os.z - pad.z, kat); stan.push(platforma(W.land, RAK.x + os.x - pad.x, woda - pad.y, RAK.z + os.z - pad.z, kat)); { const [nx, nz] = NAPIS, dx = RAK.x - nx, dz = RAK.z - nz, l = Math.hypot(dx, dz); stan.push(pomnik(W.land, nx - pad.x, woda - pad.y, nz - pad.z, dx / l, dz / l, 19)); } for (const m of stan) m.frustumCulled = false;
   dym = new Dym(warstwa, V(RAK.x + os.x, RAK.y, RAK.z + os.z), kat, (t) => { lot.krok(t); return { P: lot.P.clone().addScaledVector(lot.nos, -WYS_POKOJU), n: lot.nos.clone(), h: lot.h }; });
   if (miasto) { gm.position.set(MIASTO[0], W.groundAt(-300, 500) + 0.5, MIASTO[1]); warstwa.add(gm); const h2 = new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6), s2 = new THREE.DirectionalLight(0xfff0dc, 1.9); swiat.add(h2, s2, s2.target); miasto.s = s2; las = korony(W.land, pad, RAK, x, pomin, SLON); warstwa.add(las); }
-  lot.krok(T.koniec); kos = new Kosmos(swiat, lot.U.clone(), V(0, 0, 1).applyQuaternion(lot.Q), V(0, 1, 0).applyQuaternion(lot.Q), SLON); kos.pkt.value = renderer.getPixelRatio();
+  kos = new Kosmos(swiat, lot, SLON); kos.pkt.value = renderer.getPixelRatio();
   G.gotowe = true; const pt = pasekVR.p; G.tex = new THREE.CanvasTexture(pt); panel.material.map = G.tex; panel.material.needsUpdate = true;
   // rozgrzewka: każda scena rysuje się raz teraz, żeby potem obraz nie przycinał
-  if (!par.has('szybko')) { const L = [2, 13.4, 15.5, 22, 32, 45, 60, 75, 100, 126, 138, 156, 170, 184, 205, 216, 232, 255, 271]; panel.visible = straz.m.visible = true; for (let i = 0; i < L.length; i++) { info(`Przygotowuję obraz… ${Math.round((i / L.length) * 100)}%`); czas.t = L[i]; krok(0); kamera.position.copy(glowa); kamera.rotation.set(-0.05, widok.yaw, 0, 'YXZ'); rysuj(0.016); await oddech(); } panel.visible = straz.m.visible = false; }
+  if (!par.has('szybko')) { const L = [2, 13.4, 15.5, 22, 32, 45, 60, 75, 100, 126, 138, T.ksiezyc + 3, T.mars + 2, T.jowisz + 1.5, T.saturn + 2, T.neptun + 1, T.uklad, T.gwiazdy, T.gwiazdy + 12, T.galaktyka - 8, T.galaktyka, T.grupa, T.siec, T.siec + 9, T.siec + 18, T.granica + 2]; panel.visible = straz.m.visible = true; for (let i = 0; i < L.length; i++) { info(`Przygotowuję obraz… ${Math.round((i / L.length) * 100)}%`); czas.t = L[i]; krok(0); kamera.position.copy(glowa); kamera.rotation.set(-0.05, widok.yaw, 0, 'YXZ'); rysuj(0.016); await oddech(); } panel.visible = straz.m.visible = false; }
   czas.t = 0; czas.skok++; krok(0); info(''); document.body.classList.add('gotowe'); $('start').disabled = false; sprawdzXR(); if (par.has('t')) { czas.idz(+par.get('t')); zacznij(); }
 }
 
@@ -68,7 +71,7 @@ async function wczytaj() {
 const dzienK = krzywa([[T.zero, 0], [T.sciana, 0], [T.sciana + 3.5, 1]]), NIEBO = new THREE.Color(0.72, 0.86, 1.05), KOSMOS = new THREE.Color(0.16, 0.24, 0.42), sd = V(), sdCien = V();
 let cienT = -1, nr = 0;
 // drżenie: stały pomruk silników i osobne uderzenia, które szybko gasną; nic nie przeskakuje, bo zależy tylko od t
-const UDERZENIA = [[T.zero + 0.75, 0.9], [T.sciana, 1.5], [T.sciana + 1.25, 0.9], [T.sciana + 2.2, 0.8], [T.sciana + 3.45, 1.2], [T.start + 0.1, 1.1]];
+const UDERZENIA = [[T.zero + 0.75, 0.9], [T.sciana, 1.5], [T.sciana + 1.25, 0.9], [T.sciana + 2.2, 0.8], [T.sciana + 3.45, 1.2], [T.start + 0.1, 1.1], [T.granica, 1.4], [T.granica + 0.9, 0.5]];
 function wstrzasnij(t, w) { let u = 0, v = 0; for (const [a, m] of UDERZENIA) { const d = t - a; if (d > 0 && d < 1.6) { const e = m * Math.exp(-d * 4.2) * ss(d, 0, 0.09); u += e * Math.sin(d * 38); v += e * Math.sin(d * 29 + 0.6); } } const n = (a, b) => Math.sin(t * a) * 0.55 + Math.sin(t * a * 1.618 + b) * 0.45, o = 0.75 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 3.7 + 1); trzes.position.set(0.0034 * w * o * n(47, 1) + 0.0035 * u, 0.0040 * w * o * n(53, 2) + 0.0042 * v, 0.0028 * w * o * n(61, 4) + 0.0012 * (u - v)); }
 // żarówka traci prąd, gdy ściany zaczynają pękać
 function mruga(t) { const d = t - T.zero; if (d < 0.5 || t > T.sciana + 2) return 1; const s = Math.sin(d * 31) + Math.sin(d * 47.3) + Math.sin(d * 12.7); return 1 - 0.42 * clamp((d - 0.5) * 2) * clamp((T.sciana + 2 - t) * 0.8) * ss(s, 0.2, 1.4); }

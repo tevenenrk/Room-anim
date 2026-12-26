@@ -121,6 +121,8 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
   dopasowania do skanu z `vr-brainstorm` i `room-scanner`.
 - Dinozaury, dżungla i ich dźwięki powstały w tym repozytorium, bez cudzych nagrań i modeli.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
+  Chmury nad Europą i Atlantykiem: VIIRS / Suomi NPP (NOAA, 20 IV 2023, 375 m, wysokości z temperatury wierzchołków);
+  wybrzeże od Kołobrzegu po Rugię: Contains modified Copernicus Sentinel data 2024 (17 V 2024), kroki w `narzedzia/ziemia/`;
   Dane: © OpenStreetMap contributors i Overture Maps (ODbL); Contains modified Copernicus Sentinel data 2025;
   © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium;
   NASA; Solar System Scope (CC BY 4.0).

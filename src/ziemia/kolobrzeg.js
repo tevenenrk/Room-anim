@@ -215,7 +215,7 @@ void main() {
     vec2 q = vW / vec2(3.6, 3.0), f = fract(q), id = floor(q); float aa = d * 0.0011 / 3.0, k = smoothstep(0.7, 0.2, aa), par = smoothstep(0.36 + aa, 0.36 - aa, f.y), dv = smoothstep(0.045 + aa, 0.045, min(f.x, 1.0 - f.x));
     float hs = h21(id + 3.0); win = (1.0 - par) * (1.0 - dv) * step(0.0, vW.y) * mix(0.55, 1.0, k); on = mix(0.35, step(0.62, hs), k);
     c = mix(c, vec3(0.05, 0.06, 0.075) + 0.05 * step(0.8, h21(id + 9.0)), win * 0.85); c *= mix(1.0, 0.80, par * smoothstep(0.30, 0.36, f.y) * k);
-  } else if (vK > 5.5) {                                             // szklana ściana ze słupkami co 1,5 m
+  } else if (vK > 5.5 && vK < 6.5) {                                             // szklana ściana ze słupkami co 1,5 m
     float f = fract(vW.x / 1.5), aa = d * 0.0011 / 1.5; win = smoothstep(0.03, 0.05 + aa, min(f, 1.0 - f)); on = 0.8; c = mix(vec3(0.5), vec3(0.03, 0.045, 0.05), win);
   }
   float ao = mix(0.62, 1.0, smoothstep(0.0, 4.0, vW.y)); if (vK > 1.5) ao = 1.0;
@@ -223,6 +223,7 @@ void main() {
   vec3 r = reflect(-V, n); L += win * uSky / PI * 0.45 * (0.3 + 0.7 * max(r.y, 0.0));
   L += win * on * uDark * vec3(1.0, 0.68, 0.34) * 0.11;
   if (vK > 2.5 && vK < 3.5) L += lin(vC) * mix(0.0, 0.5, uDark);                   // lampy
+  if (vK > 6.5) L += lin(vC) * mix(1.15, 0.7, uDark);                            // litery napisu: świecą własnym światłem
   L += c * vec3(0.55, 0.75, 1.0) * 0.012 * uDark;
   gl_FragColor = vec4(film(air(L, vPos) * uExposure), 1.0);
 }`,

@@ -1,0 +1,60 @@
+# Ostre zdjęcia wybrzeża z Sentinel-2 (17 V 2024, otwarte dane AWS): python wybrzeze.py  (numpy, scipy, pillow, rasterio, pyproj)
+# Trzy kroki użyte do zrobienia earth_wybrzeze.webp (A) i earth_odra.webp (B): pobranie kafla, złożenie, barwa.
+
+# ===== s2w.py =====
+import sys,numpy as np,rasterio
+from rasterio.warp import reproject,Resampling
+from rasterio.transform import from_bounds
+from rasterio.windows import from_bounds as wfb
+from pyproj import Transformer
+N={'A':(14.55,53.82,15.65,54.30,4096,3072),'B':(13.0,53.35,16.1,54.75,4096,3136)}
+k,t=sys.argv[1],sys.argv[2]; lo0,la0,lo1,la1,W,H=N[k]
+u=f'/vsicurl/https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/33/U/{t}/2024/5/S2A_33U{t}_20240517_0_L2A/TCI.tif'
+out=np.zeros((3,H,W),np.float32); T=from_bounds(lo0,la0,lo1,la1,W,H)
+with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif',GDAL_HTTP_MULTIRANGE='YES',GDAL_HTTP_MERGE_CONSECUTIVE_RANGES='YES'), rasterio.open(u) as s:
+    tr=Transformer.from_crs(4326,s.crs,always_xy=True); xs,ys=tr.transform([lo0,lo0,lo1,lo1],[la0,la1,la0,la1]); b=s.bounds; l,r=max(min(xs)-300,b.left),min(max(xs)+300,b.right); d,g=max(min(ys)-300,b.bottom),min(max(ys)+300,b.top)
+    f=1.6 if k=='A' else 4.5
+    if l<r and d<g:
+        w=wfb(l,d,r,g,s.transform); h_,w_=int(w.height/f),int(w.width/f); a=s.read(window=w,out_shape=(3,h_,w_),resampling=Resampling.average).astype(np.float32); a[:, (a==0).all(0)]=np.nan
+        for i in range(3): reproject(a[i],out[i],src_transform=from_bounds(l,d,r,g,w_,h_),src_crs=s.crs,dst_transform=T,dst_crs=4326,resampling=Resampling.cubic if k=='A' else Resampling.bilinear,src_nodata=np.nan,dst_nodata=0)
+np.save(f's2/{k}_{t}.npy',np.clip(out,0,255).astype(np.uint8)); print(k,t,(out.sum(0)>0).mean())
+
+# ===== s2k.py =====
+import numpy as np,sys
+from PIL import Image
+from scipy.ndimage import gaussian_filter as G, distance_transform_edt as DT
+Image.MAX_IMAGE_PIXELS=None
+R={'A':(14.55,53.82,15.65,54.30),'B':(13.0,53.35,16.1,54.75)}; k=sys.argv[1]; lo0,la0,lo1,la1=R[k]
+o=None
+for t in ['WV','WA','VV','VA']+(['UV','UA'] if k=='B' else []):
+    a=np.load(f's2/{k}_{t}.npy').transpose(1,2,0)
+    if o is None: o=a.copy()
+    else: m=o.sum(2)<6; o[m]=a[m]
+H,W=o.shape[:2]; brak=o.sum(2)<6; print('brak',brak.mean())
+p=Image.open('assets/ziemia/earth/earth_pomorze.webp').convert('RGBA'); pw,ph=p.size; px=pw/6.0; py=ph/3.2
+q=Image.merge('RGB',p.split()[:3]).crop((int((lo0-12.6)*px),int((55.8-la1)*py),int((lo1-12.6)*px),int((55.8-la0)*py)))
+sw,sh=W//4,H//4; q=np.asarray(q.resize((sw,sh),Image.BICUBIC)).astype(np.float32); s=np.asarray(Image.fromarray(o).resize((sw,sh),Image.BOX)).astype(np.float32); ok=(np.asarray(Image.fromarray((~brak).astype(np.uint8)*255).resize((sw,sh),Image.BOX))>250).astype(np.float32)
+print('S2',s[ok>0].mean(0),s[ok>0].std(0),'POM',q.mean(0),q.std(0))
+np.savez(f's2/{k}_m.npz',o=o,brak=brak,q=q,s=s,ok=ok)
+Image.fromarray(np.hstack([q,s]).clip(0,255).astype(np.uint8)).save(f's2/{k}_cmp.jpg')
+
+# ===== s2f.py =====
+import numpy as np,sys
+from PIL import Image
+from scipy.ndimage import gaussian_filter as G, distance_transform_edt as DT, zoom, binary_dilation
+k=sys.argv[1]; z=np.load(f's2/{k}_m.npz'); o,brak,q,s,ok=z['o'],z['brak'],z['q'],z['s'],z['ok']; H,W=o.shape[:2]; h,w=q.shape[:2]
+up=lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((W,H),Image.BILINEAR))
+px={'A':17.5,'B':50}[k]*4
+ls=s@[.3,.59,.11]; wo=(np.abs(q-[29,47,58]).sum(2)<26)&(ls<34); wo=G(binary_dilation(wo,iterations=2).astype(np.float32),1.2)          # woda na starej mapie
+wU=up(wo); lum=o.astype(np.float32)@[.3,.59,.11]; wU=np.clip(wU*1.3,0,1)*np.clip((60-lum)/22,0,1)
+f=o.astype(np.float32); land=255*np.power(f/255,.80)*np.array([1.02,.98,1.06]); g=land@np.array([.3,.59,.11],np.float32); land=g[...,None]+(land-g[...,None])*.80
+# wspólny odcień z resztą mapy Pomorza (tylko wolnozmienny, 55 %)
+L=ok*(1-np.clip(wo,0,1)); sg=2500/px; den=G(L,sg)+1e-3; lm=np.asarray(Image.fromarray(land.clip(0,255).astype(np.uint8)).resize((w,h),Image.BOX)).astype(np.float32)
+for c in range(3):
+    r=np.clip((G(q[...,c]*L,sg)/den)/np.maximum(G(lm[...,c]*L,sg)/den,8),.75,1.7); land[...,c]*=up(1+.55*(r-1))
+    del r
+wat=f*1.0+np.array([18,27,37],np.float32); out=land*(1-wU[...,None])+wat*wU[...,None]
+if brak.any():
+    d=np.clip(DT(~brak[::4,::4])*px/32000,0,1); d=d*d*(3-2*d); d=up(d)[...,None]; Q=np.dstack([up(q[...,c]) for c in range(3)]); out=np.where(brak[...,None],Q,Q*(1-d)+out*d)
+im=Image.fromarray(out.clip(0,255).astype(np.uint8)); im.save(f's2/{k}_f.png'); im.save({'A':'assets/ziemia/earth/earth_wybrzeze.webp','B':'assets/ziemia/earth/earth_odra.webp'}[k],quality=84,method=5)
+im.resize((1400,int(1400*H/W*1.6)),Image.LANCZOS).save(f's2/{k}_f.jpg')

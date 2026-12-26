@@ -18,7 +18,7 @@ export function createJourneyEarth({ renderer, pomin = null }) {     // pomin(x,
   const b = enu(LAT, LON), P0 = ecef(LAT, LON, 4);
   const toE = v => [0, 1, 2].map(i => b.east[i] * v[0] + b.up[i] * v[1] - b.north[i] * v[2]);
   const mPad = new THREE.Matrix3().set(b.east[0], b.up[0], -b.north[0], b.east[1], b.up[1], -b.north[1], b.east[2], b.up[2], -b.north[2]);
-  const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, clear: { lat: LAT, lon: LON, radiusKm: 28 }, scaled: true }), EU = earth.uniforms;
+  const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, lok: { a: REGIONS.odra, b: REGIONS.wybrzeze, c: REGIONS.chmury }, clear: { lat: LAT, lon: LON, radiusKm: 28 }, scaled: true }), EU = earth.uniforms;
   EU.uStars.value = 0; EU.uGlow.value = 0;                         // gwiazdy rysuje scena Podróży
   const land = createKolobrzeg({ keep, pomin, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
   const clouds = createCumulus({ renderer, U: land.U, keep, seed: 11, count: 90, near: [] });

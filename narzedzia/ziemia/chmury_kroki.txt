@@ -1,0 +1,88 @@
+# Chmury z VIIRS (Suomi NPP, 20 IV 2023, otwarte dane NOAA na AWS), kroki: pobranie, siatka, składanie dwóch orbit, jasność i wysokość.
+
+# ===== pob.py =====
+import re,os,urllib.request,urllib.parse
+from concurrent.futures import ThreadPoolExecutor as TP
+def L(b,p): return re.findall(r'<Key>([^<]+)',urllib.request.urlopen(f'https://{b}.s3.amazonaws.com/?list-type=2&prefix={p}',timeout=30).read().decode())
+G=[('noaa-nesdis-snpp-pds','npp',t) for t in ['1212','1214','1215','1217','1218','1220','1354','1355','1356','1358','1359','1401']]
+J=[]
+for b,s,t in G:
+    for prod,f in [('VIIRS-IMG-GEO-TC','GITCO'),('VIIRS-I1-SDR','SVI01'),('VIIRS-I3-SDR','SVI03')]:
+        k=L(b,f'{prod}/2023/04/20/{f}_{s}_d20230420_t{t}'); J+=[(b,x) for x in k[:1]]
+def d(a):
+    b,k=a; o='viirs/d/'+k.split('/')[-1][:35]+'.h5'
+    if not os.path.exists(o):
+        with urllib.request.urlopen(f'https://{b}.s3.amazonaws.com/{k}',timeout=60) as r, open(o+'.p','wb') as f:
+            while (c:=r.read(1<<20)): f.write(c)
+        os.rename(o+'.p',o)
+    return o
+for o in TP(6).map(d,J): print(o,os.path.getsize(o)>>20,flush=True)
+
+# ===== vg.py =====
+# granule -> siatka: odbicie I1 (biel), I3 (śnieg ciemny), temperatura I5
+import h5py,numpy as np,sys,glob
+W,H,lo0,lo1,la0,la1=8192,4096,-35.,30.,35.,62.
+t=sys.argv[1]; g=lambda p: h5py.File(glob.glob(f'viirs/d/{p}_npp_d20230420_t{t}*.h5')[0],'r')
+f=g('GITCO')['All_Data/VIIRS-IMG-GEO-TC_All']; la=f['Latitude'][:]; lo=f['Longitude'][:]; sz=f['SolarZenithAngle'][:]; vz=f['SatelliteZenithAngle'][:]
+def B(p,n,k):
+    d=g(p)[f'All_Data/VIIRS-{n}-SDR_All']; a=d[k][:]; q=d[k+'Factors'][:]; bad=a>65527; return np.where(bad,np.nan,a*q[0]+q[1]).astype(np.float32)
+r1=B('SVI01','I1','Reflectance'); r3=B('SVI03','I3','Reflectance'); bt=B('SVI05','I5','BrightnessTemperature'); n=min(len(la),len(r1),len(r3),len(bt))
+x=(lo[:n]-lo0)/(lo1-lo0)*W; y=(la1-la[:n])/(la1-la0)*H; ok=(x>=0)&(x<W)&(y>=0)&(y<H)&np.isfinite(r1[:n])&np.isfinite(bt[:n])&(sz[:n]<82)
+i=(y[ok].astype(int)*W+x[ok].astype(int)); w=(np.cos(np.radians(vz[:n][ok]))**3+1e-3).astype(np.float32)
+o={}
+for nm,a in (('r',r1),('s',np.nan_to_num(r3,nan=0.3)),('t',bt)): o[nm]=np.bincount(i,w*a[:n][ok],W*H).astype(np.float32)
+o['w']=np.bincount(i,w,W*H).astype(np.float32); print(t,ok.sum(), np.nanpercentile(r1,[5,50,95]), np.nanpercentile(bt,[5,50,95]))
+np.savez(f'viirs/g_{t}.npz',**{k:v.reshape(H,W) for k,v in o.items()})
+
+# ===== vk.py =====
+import numpy as np,glob,sys
+from scipy.ndimage import gaussian_filter as G, maximum_filter as MX, percentile_filter, zoom
+from PIL import Image
+W,H=8192,4096
+def orb(ts):
+    o={k:np.zeros((H,W),np.float32) for k in 'rstw'}
+    for t in ts:
+        try: z=np.load(f'viirs/g_{t}.npz')
+        except FileNotFoundError: continue
+        for k in o: o[k]+=z[k]
+    w=o['w']; out={}
+    for k in 'rst':
+        v=o[k]+0; ww=w+0
+        for s,e in ((.6,1e-1),(1.1,1e-2),(2.5,1e-4),(6,1e-6)):
+            if s==.6: num=G(v,s); den=G(ww,s)*1.0; a=num/np.maximum(den,1e-9); q=np.clip(den/.12,0,1); 
+            else: n2=G(v,s); d2=G(ww,s); a=a*q+(n2/np.maximum(d2,1e-9))*(1-q); q=np.maximum(q,np.clip(d2/(e*8),0,1))
+        out[k]=np.nan_to_num(a)
+    cov=G((G(w,3)>1e-3).astype(np.float32),30); out['cov']=cov; return out
+i=int(sys.argv[1]); np.savez(f'viirs/o{i}.npz',**orb([['1212','1214','1215','1217','1218','1220'],['1354','1355','1356','1358','1359','1401']][i]))
+
+# ===== vz.py =====
+import numpy as np
+from scipy.ndimage import gaussian_filter as G, maximum_filter as MX, percentile_filter as PF, zoom
+from PIL import Image
+W,H=8192,4096; A=np.load('viirs/o0.npz'); B=np.load('viirs/o1.npz')
+lon=np.linspace(-35,30,W)[None]; lat=np.linspace(62,35,H)[:,None]; ss=lambda a,b,x: (lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+m=ss(.5,.95,A['cov'])*ss(-19,-14,lon+ (54-lat)*.35).astype(np.float32); m=np.where(B['cov']<.3,np.maximum(m,ss(.2,.6,A['cov'])),m).astype(np.float32)
+r,s,t=(A[k]*m+B[k]*(1-m) for k in 'rst'); cov=np.clip(A['cov']*m+B['cov']*(1-m),0,1)
+up=lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((W,H),Image.BICUBIC))
+b=lambda a,n: a.reshape(H//n,n,W//n,n)
+rs=b(r,8).transpose(0,2,1,3).reshape(H//8,W//8,64); lowr=np.percentile(rs,15,axis=2); bg=G(PF(lowr,18,size=(15,13)),4); bg=np.clip(bg,.03,.16)
+ts=b(np.where(t<200,np.nan,t),8).transpose(0,2,1,3).reshape(H//8,W//8,64); hi=np.nan_to_num(np.nanpercentile(ts,90,axis=2),nan=280); T0=G(PF(hi,88,size=(25,21)),8); T0=np.maximum(T0,277)
+bg,T0=up(bg),up(T0)
+Image.MAX_IMAGE_PIXELS=None
+E='assets/ziemia/earth/'; box=lambda W0: ((-35+180)/360*W0,(90-62)/180*W0/2,(30+180)/360*W0,(90-35)/180*W0/2)
+land=np.asarray(Image.open(E+'earth_aux_4k.jpg').split()[2].resize((W,H),Image.BICUBIC,box=box(4096))).astype(np.float32)/255
+a=np.clip((r-bg-.03-.05*land)/(.93-bg),0,1); a=a**.92
+snow=ss(1.9,3.2,r/np.maximum(s,.02))*ss(258,266,t)*((lat>56.5)|((lat<48.2)&(lon>5))|((lat<43.5)&(lon>-6)&(lon<3))); a*=1-snow
+h=np.clip((T0-t)/6.6,0,12.8)*(a>.02); h=MX(h,size=5); h=G(np.maximum(h,1.1*(a>.03)),1.3); h=np.clip(h/13,0,1)
+g8=np.zeros((4096,8192),np.uint8)
+for j in range(2):
+    for i in range(4): g8[j*2048:(j+1)*2048,i*2048:(i+1)*2048]=np.asarray(Image.open(E+f'earth_cloud8k_{i}{j}.jpg').convert('L'))
+gl=np.asarray(Image.fromarray(g8).resize((W,H),Image.BICUBIC,box=box(8192))).astype(np.float32)/255
+k=ss(.35,.95,cov); a=a*k+gl*.66*(1-k); h=h*k+G((1.3+11.5*gl)/13*np.clip(gl*5,0,1),3)*(1-k)
+Image.fromarray((a*255).astype(np.uint8)).save('viirs/a.png'); Image.fromarray((h*255).astype(np.uint8)).resize((4096,2048),Image.BOX).save('viirs/h.png'); Image.fromarray((ss(.2,.9,cov)*255).astype(np.uint8)).resize((1024,512)).save('viirs/cov.png')
+im=Image.fromarray((a*255).astype(np.uint8))
+for j in range(2):
+    for i in range(4): im.crop((i*2048,j*2048,i*2048+2048,j*2048+2048)).save(E+f'earth_chmury8k_{i}{j}.jpg',quality=84)
+Image.open('viirs/h.png').save(E+'earth_szczyty.jpg',quality=88)
+im.resize((2048,1024),Image.BOX).save('viirs/av.jpg')
+f=lambda lo,la:(int((lo+35)/65*W),int((62-la)/27*H)); c=im.crop((*f(9,56.5),*f(18,52))); Image.fromarray(np.vstack([np.asarray(c),np.asarray(Image.open('viirs/h.png').resize((W,H)).crop((*f(9,56.5),*f(18,52))))])).save('viirs/c.jpg'); print(a.mean(),np.percentile(h*13,[50,90,99]))

@@ -40,6 +40,11 @@ export const REGIONS = {
   yucatan: { file: 'earth_yucatan.webp', lon0: -98, lon1: -82, lat0: 17, lat1: 25 },
   europa: { file: 'earth_europa.webp', lon0: -12, lon1: 36, lat0: 40, lat1: 62 },
   pomorze: { file: 'earth_pomorze.webp', lon0: 12.6, lon1: 18.6, lat0: 52.6, lat1: 55.8 },
+  // dodatkowe, ostrzejsze zdjęcia (Sentinel-2, 17 V 2024) kładzione na wycinkach: ujście Odry oraz wybrzeże na zachód od Kołobrzegu
+  odra: { file: 'earth_odra.webp', lon0: 13.0, lon1: 16.1, lat0: 53.35, lat1: 54.75 },
+  wybrzeze: { file: 'earth_wybrzeze.webp', lon0: 14.55, lon1: 15.65, lat0: 53.82, lat1: 54.30 },
+  // chmury z satelity Suomi NPP (VIIRS, 375 m, 20 IV 2023): jasność i prawdziwa wysokość wierzchołków (z temperatury)
+  chmury: { lon0: -35, lon1: 30, lat0: 35, lat1: 62 },
   siberia: { file: 'earth_siberia.webp', lon0: 66, lon1: 114, lat0: 46, lat1: 66, clouds: false },
   tonga: { file: 'earth_tonga.webp', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
   tongaisl: { file: 'earth_tongaisl.webp', lon0: -180, lon1: -170, lat0: -23, lat1: -18 },
@@ -68,6 +73,10 @@ uniform float uH;           // wysokość oka nad poziomem morza [m]
 #endif
 uniform vec3 uSun;          // kierunek na Słońce (ECEF)
 uniform sampler2D uDay, uAux, uReg, uFine, uLum, uCloud, uDet, uLut;
+#ifdef EARTH_LOK
+uniform sampler2D uLokA, uLokB, uCl, uClH; uniform vec4 uLokAR, uLokBR, uClR;      // ostre zdjęcia lądu, chmury i ich wysokości
+uniform vec3 uHasL;                    // wczytane: ujście Odry, wybrzeże, chmury
+#endif
 uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, szer0, dł1, szer1 [rad]
 uniform vec4 uHas;          // czy wczytane: jasność 8k, chmury 8k; szerokość przejścia chmur z wycinka na mapę świata [m]: duży, mały (0 = nie wczytany)
 uniform vec4 uClear;        // rejon bez chmur (pogoda startowa): kierunek xyz, promień kątowy [rad]
@@ -153,11 +162,19 @@ vec3 groundMap(Spot s) {
       c += srgb2lin(g) * left;
     }
   }
+  #ifdef EARTH_LOK
+  if (uHasL.x > 0.0 && (w = rectW(uLokAR, s.ll, 2.2e4, uv) * uHasL.x) > 0.0) { vec2 k = 1.0 / (uLokAR.zw - uLokAR.xy); c = mix(c, srgb2lin(textureGrad(uLokA, uv, s.gx * k, s.gy * k).rgb), w); }
+  if (uHasL.y > 0.0 && (w = rectW(uLokBR, s.ll, 5e3, uv) * uHasL.y) > 0.0) { vec2 k = 1.0 / (uLokBR.zw - uLokBR.xy); c = mix(c, srgb2lin(textureGrad(uLokB, uv, s.gx * k, s.gy * k).rgb), w); }
+  #endif
   return c;
 }
-float gTexel;                                    // rozdzielczość ostatnio czytanej mapy chmur [m]
+float gTexel, gTop, gBr = 1.0;                   // ostatnio czytana mapa chmur: rozdzielczość [m], wysokość wierzchołka [m], jasność
 float cloudMap(Spot s) {
-  vec2 uv; float a = 0.0, left = 1.0, w = 0.0; gTexel = 4900.0;
+  vec2 uv; float a = 0.0, left = 1.0, w = 0.0; gTexel = 4900.0; gBr = 1.0;
+  #ifdef EARTH_LOK
+  float a9 = 0.0, w9 = uHasL.z > 0.0 ? rectW(uClR, s.ll, 2.5e5, uv) : 0.0;
+  if (w9 > 0.0) { vec2 k = 1.0 / (uClR.zw - uClR.xy); float v = textureGrad(uCl, uv, s.gx * k, s.gy * k).r; a9 = min(v * 1.6, 1.0); gBr = mix(1.0, 0.70 + 0.42 * v, w9); if (w9 > 0.999) { gTexel = 560.0; return a9; } }
+  #endif
   if (uHas.w > 0.0) {
     w = rectW(uFineRect, s.ll, uHas.w, uv);
     if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); a = textureGrad(uFine, uv, s.gx * k, s.gy * k).a * w; left = 1.0 - w; gTexel = mix(gTexel, 450.0, w); }
@@ -170,6 +187,9 @@ float cloudMap(Spot s) {
     uv = s.ll * LL2UV + 0.5;
     a += left * (uHas.y > 0.0 ? textureGrad(uCloud, uv, s.gx * LL2UV, s.gy * LL2UV).r : textureGrad(uAux, uv, s.gx * LL2UV, s.gy * LL2UV).g);
   }
+  #ifdef EARTH_LOK
+  a = mix(a, a9, w9); gTexel = mix(gTexel, 560.0, w9);
+  #endif
   return a;
 }
 // drobne szczegóły (kłęby, faktura lądu, zmarszczki na wodzie) z małej powtarzanej tekstury, rzutowanej z trzech stron
@@ -185,6 +205,13 @@ vec4 detail(vec3 P, vec3 n, float size, float px) {
 // to samo szybciej (bez filtrowania kierunkowego) – do wielu próbek przy liczeniu wysokości i cieni; m = wielkość próbki na ziemi [m]
 float cloudFast(vec2 ll, float m) {
   vec2 uv; float a = 0.0, left = 1.0, w = 0.0;
+  #ifdef EARTH_LOK
+  float a9 = 0.0, h9 = 0.0, w9 = uHasL.z > 0.0 ? rectW(uClR, ll, 2.5e5, uv) : 0.0;
+  if (w9 > 0.0) {
+    a9 = min(textureLod(uCl, uv, log2(m / 733.0)).r * 1.6, 1.0); h9 = 13000.0 * textureLod(uClH, uv, log2(m / 1466.0)).r * smoothstep(0.02, 0.2, a9);
+    if (w9 > 0.999) { gTop = h9; return a9; }
+  }
+  #endif
   if (uHas.w > 0.0) {
     w = rectW(uFineRect, ll, uHas.w, uv);
     if (w > 0.0) { a = textureLod(uFine, uv, log2(m * 4096.0 / ((uFineRect.z - uFineRect.x) * RE))).a * w; left = 1.0 - w; }
@@ -197,10 +224,15 @@ float cloudFast(vec2 ll, float m) {
     uv = ll * LL2UV + 0.5;
     a += left * (uHas.y > 0.0 ? textureLod(uCloud, uv, log2(m / 4887.0)).r : textureLod(uAux, uv, log2(m / 9774.0)).g);
   }
+  gTop = 1300.0 + 11500.0 * a;
+  #ifdef EARTH_LOK
+  a = mix(a, a9, w9); gTop = mix(gTop, h9, w9);
+  #endif
   return a;
 }
 // wysokość wierzchołka chmury [m]: cienkie obłoki nisko, grube chmury burzowe do ok. 13 km
-float cloudTop(float a) { return 1300.0 + 11500.0 * a; }
+// (dla ostrych chmur nad Europą: z mapy wysokości); wołać zaraz po cloudFast
+float cloudTop(float a) { return gTop; }
 // ile Słońca zasłaniają chmury po drodze: start na wysokości h0, kilka próbek w stronę Słońca (s0 – przesunięcie na mapie na 1 m)
 float cloudShade(Spot s, vec2 s0, float h0, float tn, float ck) {
   float sh = 0.0, m = max(gTexel * 0.6, s.px);
@@ -371,7 +403,11 @@ void main() {
     Spot ss = sp; ss.ll += vec2(dot(ts, E1) / cw, dot(ts, N1)) * stp;
     float low = 1.0 - smoothstep(0.15, 0.95, ns);                          // przy niskim Słońcu wypukłości widać mocniej
     float rel = EARTH_N > 5 && a0 > 0.01 ? a0 + nz * 0.25 - cloudFast(ss.ll, sp.px) : nz * 0.3;
-    float form = clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1);
+    rel *= gTexel < 700.0 ? 0.35 : 1.0;
+    #ifdef EARTH_LOK
+    if (uH < 120e3) gBr *= mix(0.60, 1.0, smoothstep(12e3, 75e3, uH)) * (1.0 + nz * 0.75 * (1.0 - smoothstep(40e3, 120e3, uH)));       // z bliska: kłęby na białych płatach
+    #endif
+    float form = gBr * clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1);
     if (EARTH_N > 5 && relief > 0.0 && ns > 0.02 && a > 0.02) {      // wyższe chmury rzucają cień na niższe
       float tn = max(ns, 0.12) / sqrt(max(1.0 - ns * ns, 0.02));
       form *= 1.0 - 0.62 * relief * cloudShade(sp, vec2(dot(ts, E1) / cw, dot(ts, N1)) / RE, max(hc, 1500.0) + 500.0, tn, 1.0);
@@ -581,7 +617,7 @@ void main() {
 
 // uNoDepthNear: bliżej niż tyle metrów Ziemia nie zapisuje głębi (tam leży dokładniejszy teren z siatki)
 // Ziemia: siatka-kula wokół oka, rysowana jako pierwsza. Zwraca obiekt z metodą update().
-export function createEarth({ renderer, path = 'assets/ziemia/earth/', region = null, fine = null, clear = null, fx = false, ecl = false, scaled = false } = {}) {
+export function createEarth({ renderer, path = 'assets/ziemia/earth/', region = null, fine = null, clear = null, lok = null, fx = false, ecl = false, scaled = false } = {}) {
   const loader = new THREE.TextureLoader();
   const blank = new THREE.DataTexture(new Uint8Array([40, 60, 110, 255]), 1, 1); blank.needsUpdate = true;
   const blankAux = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blankAux.needsUpdate = true;
@@ -602,6 +638,7 @@ export function createEarth({ renderer, path = 'assets/ziemia/earth/', region = 
     uCrater: { value: new THREE.Vector4() },
   });
   if (ecl) Object.assign(U, { uMoonP: { value: new THREE.Vector3(1e12, 0, 0) }, uEcl: { value: new THREE.Vector4(0.004653, 0.00484, 0, 0) } });
+  if (lok) Object.assign(U, { uLokA: { value: blank }, uLokB: { value: blank }, uCl: { value: blankAux }, uClH: { value: blankAux }, uLokAR: { value: new THREE.Vector4() }, uLokBR: { value: new THREE.Vector4() }, uClR: { value: new THREE.Vector4() }, uHasL: { value: new THREE.Vector3() } });
   if (scaled) Object.assign(U, { uUp0: U.uUp, uH0: U.uH, uEyeC: { value: new THREE.Vector3() }, uK: { value: 1 } });
   const textures = [];
   let disposed = false;
@@ -619,6 +656,7 @@ export function createEarth({ renderer, path = 'assets/ziemia/earth/', region = 
     tex.flipY = false; tex.anisotropy = opts.aniso ?? aniso;
     tex.wrapS = opts.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    if (opts.typ) { tex.format = opts.typ[0]; tex.type = opts.typ[1]; tex.internalFormat = opts.typ[2] ?? null; tex.unpackAlignment = 1; }
     tex.onUpdate = () => { img.close(); tex.onUpdate = null; };                          // po wysłaniu na kartę graficzną kopia niepotrzebna
     tex.needsUpdate = true;
     textures.push(tex);
@@ -673,8 +711,14 @@ export function createEarth({ renderer, path = 'assets/ziemia/earth/', region = 
   load('earth_aux_4k.jpg', 'uAux', { repeat: true });
   setRegion(region, fine);
   if (big) loadBig('cloud', 'uCloud', () => { U.uHas.value.y = 1; }).then(() => { if (!disposed) return loadBig('lum', 'uLum', () => { U.uHas.value.x = 1; }); });
+  // ostre wycinki (16 bitów na piksel – połowa pamięci) i ostre chmury nad Europą i Atlantykiem
+  if (lok) {
+    const rc = (rg, k) => U[k].value.set(rg.lon0 * DEG, rg.lat0 * DEG, rg.lon1 * DEG, rg.lat1 * DEG), T565 = [THREE.RGBFormat, THREE.UnsignedByteType, 'RGB565'], H = U.uHasL.value;
+    load(lok.a.file, 'uLokA', { typ: T565, done() { rc(lok.a, 'uLokAR'); H.x = 1; } }); load(lok.b.file, 'uLokB', { typ: T565, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()), done() { rc(lok.b, 'uLokBR'); H.y = 1; } });
+    load('earth_szczyty.jpg', 'uClH', { typ: [THREE.RedFormat, THREE.UnsignedByteType], aniso: 1 }).then(() => { if (big && !disposed) loadBig('chmury', 'uCl', () => { rc(lok.c, 'uClR'); H.z = 1; }); });
+  }
   if (clear) { const [x, y, z] = ecef(clear.lat, clear.lon); U.uClear.value.set(x / R_EARTH, y / R_EARTH, z / R_EARTH, clear.radiusKm * 1000 / R_EARTH); }
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}, ecl ? { EARTH_ECL: 1 } : {}, scaled ? { EARTH_SCALED: 1 } : {}) });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}, ecl ? { EARTH_ECL: 1 } : {}, lok ? { EARTH_LOK: 1 } : {}, scaled ? { EARTH_SCALED: 1 } : {}) });
   // wersja „scaled” ma obie odmiany (z głębią i bez) gotowe od początku – przełączenie nie zacina obrazu
   let mat2 = null; if (scaled) { mat2 = mat.clone(); mat2.uniforms = U; delete mat2.defines.EARTH_DEPTH; mat2.depthWrite = false; }
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), mat);

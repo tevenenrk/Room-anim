@@ -11,7 +11,8 @@ export function plan(pokoj) {
   const L = [], l = losowe(9173), r = (a, b) => a + l() * (b - a), tv = pokoj.tv;
   for (const k of pokoj.ciala) {
     if (!k.rb) continue; const p = k.p0; let t = null, v = null;
-    if (k.nazwa === 'Sciana_E' || k.nazwa === 'Telewizor') { const od = Math.hypot(p.y - tv.y, p.z - tv.z); t = T.sciana + od * 0.42 + r(0, 0.25); v = V(r(3.5, 7), r(0.5, 3), (p.z - tv.z) * 1.3 + r(-1, 1)); }
+    if (k.nazwa === 'Telewizor') { t = T.sciana + 0.5; v = V(5.2, 3.4, 0.5); }      // w całości wylatuje na zewnątrz
+    else if (k.nazwa === 'Sciana_E') { const od = Math.hypot(p.y - tv.y, p.z - tv.z); t = T.sciana + od * 0.42 + r(0, 0.25); v = V(r(3.5, 7), r(0.5, 3), (p.z - tv.z) * 1.3 + r(-1, 1)); }
     else if (k.nazwa === 'Lampa') { t = T.sciana + 1.75; v = V(9, 6.5, 2); }
     else if (k.rodzaj === 'sufit') { if (p.x < 0.32) continue; t = T.sciana + 1.0 + (3.4 - p.x) * 0.85 + r(0, 0.35); v = V(r(5.5, 8.5) + (3.4 - p.x) * 0.8, r(4, 6), (p.z - 0.2) * 1.2 + r(-1, 1)); }
     else if (k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_S') { if (p.x < 0.42 - p.y * 0.1) continue; t = T.sciana + 1.8 + (3.4 - p.x) * 0.9 + r(0, 0.4); v = V(r(0.5, 3), r(0, 2), (k.nazwa === 'Sciana_N' ? -1 : 1) * r(3, 6)); }
@@ -28,7 +29,7 @@ export function nagraj(pokoj) {
   pokoj.odNowa(); const pl = plan(pokoj), n = Math.round((DO - OD) * HZ) + 1, S = new Map(), od = new Map(); let i = 0; const kr = 1 / 60; pokoj.kr = kr; pokoj.swiat.timestep = kr; const zyl = new Set(pl.map((q) => q.k)), grupy = [];
   for (let f = 0; f < n; f++) {
     const t = OD + f / HZ; for (let h = 0; h < 2; h++) {
-      const th = t + h * kr; while (i < pl.length && pl[i].t <= th) { const { k, v } = pl[i++]; pokoj.brudne = false; if (pokoj.odczep(k, v)) od.set(k, th); if (k.nazwa === 'Lampa' || k.nazwa === 'Dywan') for (const c of k.kol) { grupy.push([c, c.collisionGroups()]); c.setCollisionGroups(0); } } for (const k of pokoj.ciala) if (k.wolne && !od.has(k)) { od.set(k, th); zyl.add(k); } pokoj.brudne = false; pokoj.opoznione.length = 0;
+      const th = t + h * kr; while (i < pl.length && pl[i].t <= th) { const { k, v } = pl[i++]; pokoj.brudne = false; if (pokoj.odczep(k, v)) od.set(k, th); if (k.nazwa === 'Telewizor') k.rb.setAngvel({ x: 0.5, y: 0.35, z: -0.9 }, true); if (k.nazwa === 'Lampa' || k.nazwa === 'Dywan' || k.nazwa === 'Telewizor') for (const c of k.kol) { grupy.push([c, c.collisionGroups()]); c.setCollisionGroups(0); } } for (const k of pokoj.ciala) if (k.wolne && !od.has(k)) { od.set(k, th); zyl.add(k); } pokoj.brudne = false; pokoj.opoznione.length = 0;
       // nic nie zostaje na dywanie ani na stole: resztki zdmuchuje pęd powietrza
       if (th > T.sciana + 5.2 && f % 8 === 0 && h === 0) for (const k of zyl) if (k.wolne && !k.ukryte && k.p.y > -0.5 && k.p.x < 3.2 && th - od.get(k) > 1.1) { const q = k.rb.linvel(); if (q.x < 3) k.rb.setLinvel({ x: 5 + (f % 5), y: Math.max(q.y, 2.6), z: k.p.z * 1.2 }, true); }
       pokoj.swiat.step();
