@@ -17,8 +17,9 @@ function geoDrzewa(rodz, blisko) {
   const pien = (h, r) => { const g = new THREE.CylinderGeometry(r * 0.45, r, h, blisko ? 6 : 3, 1, true).translate(0, h / 2, 0).toNonIndexed(); g.deleteAttribute('uv'); return kolor(g, rodz ? 0.42 : 0.3, rodz ? 0.26 : 0.24, rodz ? 0.17 : 0.18); };
   const konar = (h, a, l, kat) => { const g = new THREE.CylinderGeometry(0.05, 0.15, l, 3, 1, true).translate(0, l / 2, 0).rotateZ(kat).rotateY(a).translate(0, h, 0).toNonIndexed(); g.deleteAttribute('uv'); return kolor(g, rodz ? 0.38 : 0.27, rodz ? 0.24 : 0.22, 0.17); };
   const L = (g, s) => kolor(g, ...(rodz ? [0.13 * s, 0.24 * s, 0.12 * s] : [0.2 * s, 0.33 * s, 0.1 * s]));
-  if (blisko === 0) return L(new THREE.OctahedronGeometry(1, 0).scale(rodz ? 2.6 : 3.3, rodz ? 2.1 : 3.4, rodz ? 2.6 : 3.3).translate(0, rodz ? 9.6 : 6, 0), 0.92);
-  if (blisko === null) return mergeGeometries(rodz ? [pien(10.5, 0.34), L(kula(2.9, 0.1, 10, 0, 0.62, 0, 1), 0.92)] : [pien(5.5, 0.4), L(kula(3.5, 0, 6.6, 0, 0.95, 0, 2), 0.92)]);
+  // z daleka: jedna nierówna korona na pniu; najdalej 20 trójkątów, bliżej 80
+  if (blisko === 0) return mergeGeometries(rodz ? [pien(9.5, 0.4), L(kula(3.0, 0.1, 9.9, 0, 0.72, 0, 1), 1.02)] : [pien(5, 0.45), L(kula(3.9, 0, 6.5, 0, 0.98, 0, 2), 1.05)]);
+  if (blisko === null) return mergeGeometries(rodz ? [pien(9.8, 0.36), L(kula(2.7, 0.1, 10.1, 0, 0.66, 1, 1), 1.02)] : [pien(5.2, 0.42), L(kula(3.6, 0, 6.6, 0, 0.98, 1, 2), 1.05)]);
   if (!blisko) return mergeGeometries(rodz ? [pien(10.5, 0.34), L(kula(2.7, 0.2, 10.4, 0, 0.62, 0, 1), 0.98), L(kula(2, 0.2, 8.9, -0.2, 0.5, 0, 4), 0.86)] : [pien(5.5, 0.4), L(kula(3.3, -0.2, 7.2, -0.1, 0.95, 0, 2), 0.98), L(kula(2.6, 0.5, 5.5, 0.4, 0.8, 0, 5), 0.86)]);
   return mergeGeometries(rodz
     ? [pien(10.8, 0.34), konar(8, 0.6, 1.9, 1), konar(8.6, 3, 1.9, 0.9), konar(7.6, 4.6, 1.6, 1.15), L(kula(2.4, 0.2, 10.8, 0, 0.55, 1, 1), 1), L(kula(1.8, -1.3, 9.2, 0.8, 0.46, 1, 4), 0.85), L(kula(1.7, 1.4, 9.5, -0.9, 0.46, 1, 7), 0.92)]
@@ -32,7 +33,7 @@ function mat() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vL, vLn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 w = abs(vLn) + 0.001; w /= w.x + w.y + w.z; float a = texture2D(szum, vL.zy * 0.21).r * w.x + texture2D(szum, vL.xz * 0.21).r * w.y + texture2D(szum, vL.xy * 0.21).r * w.z, b = texture2D(szum, vL.xy * 0.63 + vL.z * 0.3).g;
-          float ziel = step(diffuseColor.r, diffuseColor.g); if (ziel > 0.5) { if (a + b * 0.35 < 0.36 + 0.5 * pow(1.0 - abs(normalize(vNormal).z), 3.0) * 0.5) discard; diffuseColor.rgb *= 0.35 + 1.5 * a * (0.6 + 0.8 * b); } }`);
+          float ziel = step(diffuseColor.r, diffuseColor.g); if (ziel > 0.5) { if (a + b * 0.35 < 0.36 + 0.5 * pow(1.0 - abs(normalize(vNormal).z), 3.0) * 0.5 && length(vViewPosition) < 190.0) discard; diffuseColor.rgb *= 0.35 + 1.5 * a * (0.6 + 0.8 * b); } }`);
   };
   m.customProgramCacheKey = () => 'drzewa-godzilla'; return m;
 }
@@ -54,7 +55,7 @@ function geoLisci(rodz) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _o = new THREE.Vector3(), _k = new THREE.Quaternion();
-const PION = new THREE.Vector3(0, 1, 0), HB = 16, GESTE = 36, PROG = 60, DAL = 170, BDAL = 380;      // BDAL: dalej sama bryłka bez pnia
+const PION = new THREE.Vector3(0, 1, 0), HB = 16, GESTE = 36, PROG = 60, DAL = 170, BDAL = 620;      // BDAL: dalej najprostsza korona
 export class Drzewa {
   constructor(grupa, dane, naMat = (m) => m) {
     const n = dane.length; this.n = n; this.x = new Float32Array(n); this.z = new Float32Array(n); this.sk = new Float32Array(n); this.sy = new Float32Array(n); this.ob = new Float32Array(n);

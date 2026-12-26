@@ -10,7 +10,7 @@ export class Cienie {
     this.wys = new Float32Array(n); this.drz = new Float32Array(n); this.kto = new Int32Array(n).fill(-1); this.E = new Float32Array(n); this.dane = new Uint8Array(n * 2);
     const l = Math.hypot(slonce[0], slonce[2]); this.sx = slonce[0] / l; this.sz = slonce[2] / l; this.spad = slonce[1] / l;
     this.tex = new THREE.DataTexture(this.dane, this.nx, this.nz, THREE.RGFormat, THREE.UnsignedByteType); this.tex.magFilter = this.tex.minFilter = THREE.LinearFilter; this.tex.unpackAlignment = 1;
-    this.uni = { cienT: { value: this.tex }, cienO: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) } }; this.kol = -1; this.zn = null;
+    this.uni = { cienG: { value: new THREE.Matrix4() }, cienT: { value: this.tex }, cienO: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) } }; this.kol = -1; this.zn = null;
   }
   idx(x, z) { const i = Math.floor((x - this.x0) / R), j = Math.floor((z - this.z0) / R); return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? -1 : j * this.nx + i; }
   // wierzch stojącej części budynku nad polem siatki budynku
@@ -66,14 +66,15 @@ export class Cienie {
     if (this.kol < 0 && this.zn) { this.start(this.zn); this.zn = null; }
     if (this.kol >= 0) { this.kolumny(KROK); if (this.kol < 0) this.tex.needsUpdate = true; }
   }
+  // cienG: ze świata do układu miasta (miasto może być obrócone i przesunięte, a cienie liczone są w jego układzie)
   // dokłada cień do materiału; wPikselu: ziemia (duże trójkąty), inaczej odczyt w wierzchołku
   naMat(mat, { wPikselu = false, sciana = false, moc = 0.86 } = {}) {
     wPikselu ||= sciana;      // ściana: duża płaszczyzna pionowa, cień czytany tuż przed licem
     const st = mat.onBeforeCompile, uni = this.uni, licz = `smoothstep(0.1, 1.1, cH) * smoothstep(-0.9, 0.7, cH - cY) * ${moc.toFixed(2)}`;
     mat.onBeforeCompile = (sh, r) => {
       if (st) st.call(mat, sh, r); Object.assign(sh.uniforms, uni);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${wPikselu ? 'varying vec3 vCw;' : 'varying vec3 vCi; uniform sampler2D cienT; uniform vec4 cienO;'}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; ${wPikselu ? (sciana ? 'vec3 cn = inverseTransformDirection(transformedNormal, viewMatrix); vCw = cw.xyz + vec3(cn.x, 0.0, cn.z) * 1.7;' : 'vCw = cw.xyz;') : 'vec3 cn = inverseTransformDirection(transformedNormal, viewMatrix); vec4 ct = texture2D(cienT, (cw.xz + cn.xz * 1.7 - cienO.xy) * cienO.zw); vCi = vec3(ct.r * 48.0, cw.y, ct.g);'} }`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${wPikselu ? 'varying vec3 vCw;' : 'varying vec3 vCi; uniform sampler2D cienT; uniform vec4 cienO;'} uniform mat4 cienG;`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = cienG * (modelMatrix * cw); ${wPikselu ? (sciana ? 'vec3 cn = mat3(cienG) * inverseTransformDirection(transformedNormal, viewMatrix); vCw = cw.xyz + vec3(cn.x, 0.0, cn.z) * 1.7;' : 'vCw = cw.xyz;') : 'vec3 cn = mat3(cienG) * inverseTransformDirection(transformedNormal, viewMatrix); vec4 ct = texture2D(cienT, (cw.xz + cn.xz * 1.7 - cienO.xy) * cienO.zw); vCi = vec3(ct.r * 48.0, cw.y, ct.g);'} }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${wPikselu ? 'varying vec3 vCw; uniform sampler2D cienT; uniform vec4 cienO;' : 'varying vec3 vCi;'}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{ ${wPikselu ? 'vec2 cp = (vCw.xz - cienO.xy) * cienO.zw; vec4 ct = texture2D(cienT, cp); cp = abs(cp - 0.5); ct *= smoothstep(0.5, 0.485, max(cp.x, cp.y)); float cH = ct.r * 48.0, cY = max(vCw.y, 0.0), cA = ct.g' + (sciana ? ' * smoothstep(3.0, 0.0, vCw.y);' : ';') : 'float cH = vCi.x, cY = max(vCi.y, 0.0), cA = vCi.z * smoothstep(3.0, 0.0, vCi.y);'} float ci = ${licz}; reflectedLight.directDiffuse *= 1.0 - ci; reflectedLight.indirectDiffuse *= (1.0 - 0.16 * ci) * (1.0 - 0.42 * cA); }`);
     };

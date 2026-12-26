@@ -12,7 +12,7 @@ import { wyposazenie } from './kol-rekwizyty.js';
 
 // Kołobrzeg: od portu, latarni i mola przez dworzec i starówkę z katedrą po ulicę Budowlaną. Obrysy budynków, ulice, ścieżki, drzewa, lampy, brzeg i falochrony
 // pochodzą z OpenStreetMap; wysokości z liczby pięter, a tam, gdzie mapa jej nie zna, z rodzaju budynku. Wygląd fasad jest przybliżony.
-const SLONCE = [-430, 440, 170];
+const SLONCE = [390, 429, -299];      // to samo Słońce co w scenie rakiety, w układzie miasta obróconego o 180°
 const TX0 = -475, TX1 = 475, TZ0 = -292, TZ1 = 322;      // zasięg obrazu terenu w metrach
 const POZIOM = -1.2, PLAZA0 = 246, PX1 = 390;
 const lerp = (a, b, t) => a + (b - a) * t;

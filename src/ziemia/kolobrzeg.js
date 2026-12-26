@@ -278,9 +278,11 @@ void main() {
     const d = new DataView(buf), nG = d.getUint32(0, true), nF = d.getUint32(4, true), S = 3000, key = (x, z) => Math.floor((x + HALF) / S) + Math.floor((z + HALF) / S) * 10, A = new Map(), B = new Map();
     const put = (M, k, i) => { let l = M.get(k); if (!l) M.set(k, l = []); l.push(i); };
     const skip = (x, z) => (pomin && pomin(x, z, 5)) || (Math.abs(x + 8765) < 45 && z < 1650) || Math.hypot(x + 9434, z - 1647) < 25 || Math.hypot(x + 7966, z - 2806) < 45;    // tu stoją dokładniejsze modele
+    // dom z mapy odpada także wtedy, gdy którykolwiek jego róg albo środek ściany wchodzi w dokładniejszy budynek
+    let usuniete = 0; const wchodzi = (Q) => pomin && Q.some(([x, z], i) => { const [u, v] = Q[(i + 1) % Q.length]; return pomin(x, z, -1.5) || pomin((x + u) / 2, (z + v) / 2, -1.5); });
     let o = 8;
-    for (let i = 0; i < nG; i++, o += 18) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; if (!skip(x, z)) put(A, key(x, z), o); }
-    for (let i = 0; i < nF; i++) { const n = d.getUint16(o, true), x = d.getInt16(o + 10, true) / 2, z = d.getInt16(o + 12, true) / 2; if (!skip(x, z)) put(B, key(x, z), o); o += 10 + n * 4; }
+    for (let i = 0; i < nG; i++, o += 18) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; if (skip(x, z)) continue; if (pomin) { const l = d.getUint16(o + 4, true) / 20, w = d.getUint16(o + 6, true) / 20, a = d.getInt16(o + 8, true) / 10000, c = Math.cos(a), q = Math.sin(a), R = (s) => [[l, w], [l, -w], [-l, -w], [-l, w]].map(([u, v]) => [x + u * c - s * v * q, z + s * u * q + v * c]); if (wchodzi(R(1)) && wchodzi(R(-1))) { usuniete++; continue; } } put(A, key(x, z), o); }
+    for (let i = 0; i < nF; i++) { const n = d.getUint16(o, true), x = d.getInt16(o + 10, true) / 2, z = d.getInt16(o + 12, true) / 2; if (!skip(x, z)) { const Q = []; if (pomin) for (let k = 0; k < n; k++) Q.push([d.getInt16(o + 10 + k * 4, true) / 2, d.getInt16(o + 12 + k * 4, true) / 2]); if (wchodzi(Q)) usuniete++; else put(B, key(x, z), o); } o += 10 + n * 4; }
     const tame = c => { const m = (c[0] + c[1] + c[2]) / 3, sp = Math.max(...c) - Math.min(...c), k = Math.min(1, 62 / Math.max(sp, 1)); return c.map(v => Math.round((m + (v - m) * k) * 0.94)); };   // jaskrawe dachy przygaszone
     const walls = [[236, 230, 216], [226, 214, 190], [240, 238, 232], [214, 200, 178], [222, 206, 170], [206, 208, 204], [196, 150, 126]];
     const flush = (M, k, far) => { const m = M.mesh(); chunks.push({ m, far }); m.visible = false; };
@@ -356,7 +358,7 @@ void main() {
     for (let c = 0; c < 2; c++) {
       const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.attributes.position = base.attributes.position; g.attributes.uv = base.attributes.uv;
       const P = new Float32Array(n[c] * 3), T = new Uint8Array(n[c] * 4);
-      for (let i = 0; i < n[c]; i++, o += 8) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; P[i * 3] = x; P[i * 3 + 1] = heightAt(x, z) - (pomin && pomin(x, z, 2) ? 60 : 0.3); P[i * 3 + 2] = z; T[i * 4] = d.getUint8(o + 4); T[i * 4 + 1] = d.getUint8(o + 5); T[i * 4 + 2] = d.getUint8(o + 6); }
+      for (let i = 0; i < n[c]; i++, o += 8) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; P[i * 3] = x; P[i * 3 + 1] = heightAt(x, z) - (pomin && (pomin(x, z, 2) || pomin.drzewo?.(x, z)) ? 60 : 0.3); P[i * 3 + 2] = z; T[i * 4] = d.getUint8(o + 4); T[i * 4 + 1] = d.getUint8(o + 5); T[i * 4 + 2] = d.getUint8(o + 6); }
       g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 3)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4)); g.instanceCount = n[c]; drzewa.push(P, T);
       const mat = keep(new THREE.ShaderMaterial({
         uniforms: { ...U, uAtlas: atlas, uFar2: { value: c ? 9000 : 2600 } }, alphaToCoverage: true, side: THREE.DoubleSide,
