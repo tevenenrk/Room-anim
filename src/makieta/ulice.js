@@ -1,0 +1,41 @@
+import { bin, MI } from './miasta.js';
+
+// Ulice dla pieszych: gdzie można stanąć (mapa odległości od przeszkód), jak wysoko jest chodnik, sieć chodników z nazwami i szukanie drogi.
+const zak = (x, a, b) => Math.max(a, Math.min(b, x));
+export const KOSZT = [1, 1, 1, 1, 1.15, 1.3, 1.05, 1.25, 1.35, 1.25, 3];      // chodnik, chodnik przy jezdni, przejście, deptak, ścieżka, schody, strefa zamieszkania, uliczka, droga wewnętrzna, rowerowa, jezdnia
+const STRONY = { pl: ['północ', 'północny wschód', 'wschód', 'południowy wschód', 'południe', 'południowy zachód', 'zachód', 'północny zachód'], en: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] };
+export const strona = (dx, dz, j = 'pl') => STRONY[j][((Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) % 8) + 8) % 8];
+export class Ulice {
+  static async wczytaj(wys) { const [a, b] = await Promise.all([bin(MI.kat + 'chod.bin'), bin(MI.kat + 'piesi.json').then((b) => JSON.parse(new TextDecoder().decode(b)))]); return new Ulice(a, b, wys); }
+  constructor(b, S, wys) {
+    [this.X, this.Z, this.w, this.h] = new Int32Array(b, 0, 4); const n = this.w * this.h; this.od = new Int8Array(b, 16, n); this.fl = new Uint8Array(b, 16 + n, n); this.kl = new Uint8Array(b, 16 + 2 * n, n); this.wys = wys; this.N = S.n; this.naz = S.naz; this.miejsca = S.m.map(([n, r, x, z, a]) => ({ n, r, x, z, a })); this.S = S.n.map(() => []);
+    this.E = S.e.map(([a, c, k, u, p], i) => { const P = [S.n[a]]; for (let j = 0; j < p.length; j += 2) P.push([p[j] / 10, p[j + 1] / 10]); P.push(S.n[c]); const D = [0]; for (let j = 1; j < P.length; j++) D.push(D[j - 1] + Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1])); const e = { i, a, b: c, k, u, P, D, l: Math.max(0.1, D[D.length - 1]) }; this.S[a].push(e); this.S[c].push(e); return e; });
+    // siatka 50 m do szybkiego szukania odcinków w pobliżu
+    this.kr = new Map(); for (const e of this.E) { const K = new Set(); for (let s = 0; s <= e.l; s += 12) { const [x, z] = this.na(e, s); K.add(Math.floor(x / 50) * 1000 + Math.floor(z / 50)); } for (const k of K) { if (!this.kr.has(k)) this.kr.set(k, []); this.kr.get(k).push(e); } }
+  }
+  bil(T, x, z) { const u = zak(x - this.X - 0.5, 0, this.w - 1.001), v = zak(z - this.Z - 0.5, 0, this.h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * this.w + i; return (T[o] * (1 - a) + T[o + 1] * a) * (1 - b) + (T[o + this.w] * (1 - a) + T[o + this.w + 1] * a) * b; }
+  odl(x, z) { return x < this.X + 1 || z < this.Z + 1 || x > this.X + this.w - 1 || z > this.Z + this.h - 1 ? -1 : this.bil(this.od, x, z) * 0.05; }      // metry do najbliższej przeszkody (do 4)
+  podl(x, z) { const f = this.bil(this.fl, x, z) * 0.05; return this.wys(x, z) + (f > 0.02 ? f : this.jezdnia(x, z) ? -0.1 : 0); }
+  jezdnia(x, z) { const i = Math.floor(x - this.X), j = Math.floor(z - this.Z); return i >= 0 && j >= 0 && i < this.w && j < this.h && this.kl[j * this.w + i] === 1; }
+  // ruch koła o promieniu r z (x,z) o (dx,dz): ślizga się wzdłuż ścian, nie wchodzi na wysokie progi
+  idz(p, dx, dz, r = 0.32) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15)); dx /= n; dz /= n; let y = this.podl(p.x, p.z), ruch = 0; for (let i = 0; i < n; i++) { let x = p.x + dx, z = p.z + dz; for (let k = 0; k < 3; k++) { const d = this.odl(x, z); if (d >= r) break; const e = 0.35, gx = this.odl(x + e, z) - this.odl(x - e, z), gz = this.odl(x, z + e) - this.odl(x, z - e), l = Math.hypot(gx, gz) || 1; x += gx / l * (r - d); z += gz / l * (r - d); } const y2 = this.podl(x, z), byl = this.odl(p.x, p.z), jest = this.odl(x, z); if (jest < r - 0.1 && jest < byl - 0.001 || Math.abs(y2 - y) > 0.40) break; ruch += Math.hypot(x - p.x, z - p.z); p.x = x; p.z = z; y = y2; } return ruch;
+  }
+  na(e, s, odw = false) { if (odw) s = e.l - s; const { P, D } = e; let i = 1; while (i < D.length - 1 && D[i] < s) i++; const f = zak((s - D[i - 1]) / (D[i] - D[i - 1] || 1), 0, 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f]; }
+  wPoblizu(x, z, r) { const L = new Set(); for (let i = Math.floor((x - r) / 50); i <= Math.floor((x + r) / 50); i++) for (let j = Math.floor((z - r) / 50); j <= Math.floor((z + r) / 50); j++) for (const e of this.kr.get(i * 1000 + j) || []) L.add(e); return [...L]; }
+  najblizej(x, z, r = 60, ok = () => true) { let n = null; for (let q = r; q < 700 && !n; q *= 2) for (const e of this.wPoblizu(x, z, q)) { if (!ok(e)) continue; for (let i = 1; i < e.P.length; i++) { const a = e.P[i - 1], b = e.P[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-6, t = zak(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (d < q && (!n || d < n.d)) n = { e, d, s: e.D[i - 1] + t * (e.D[i] - e.D[i - 1]), x: a[0] + dx * t, z: a[1] + dz * t }; } } return n; }
+  ulica(x, z) { const n = this.najblizej(x, z, 40, (e) => this.naz[e.u]); return n ? this.naz[n.e.u] : ''; }
+  // najkrótsza droga po chodnikach: { P: [[x, z]…], l: metry, u: [{n: nazwa ulicy, l: metry}] } albo null
+  trasa(x0, z0, x1, z1) {
+    const A = this.najblizej(x0, z0), B = this.najblizej(x1, z1); if (!A || !B) return null; const N = this.N, g = new Map(), skad = new Map(), K = [], h = (n) => Math.hypot(N[n][0] - B.x, N[n][1] - B.z), wloz = (n, c) => { let i = K.length; K.push([c, n]); while (i > 0) { const p = (i - 1) >> 1; if (K[p][0] <= K[i][0]) break; [K[p], K[i]] = [K[i], K[p]]; i = p; } }, wez = () => { const r = K[0], q = K.pop(); if (K.length) { K[0] = q; let i = 0; for (;;) { let m = i; const a = 2 * i + 1; if (a < K.length && K[a][0] < K[m][0]) m = a; if (a + 1 < K.length && K[a + 1][0] < K[m][0]) m = a + 1; if (m === i) break; [K[m], K[i]] = [K[i], K[m]]; i = m; } } return r; };
+    const kA = KOSZT[A.e.k], kB = KOSZT[B.e.k]; let naj = A.e === B.e ? Math.abs(A.s - B.s) * kA : 1e9, kon = A.e === B.e ? 'wprost' : null; g.set(A.e.a, A.s * kA); g.set(A.e.b, (A.e.l - A.s) * kA); wloz(A.e.a, A.s * kA + h(A.e.a)); wloz(A.e.b, (A.e.l - A.s) * kA + h(A.e.b)); const gotowe = new Set();
+    while (K.length) { const [f, n] = wez(); if (f >= naj) break; if (gotowe.has(n)) continue; gotowe.add(n); const c = g.get(n); for (const [w, d] of [[B.e.a, B.s], [B.e.b, B.e.l - B.s]]) if (w === n && c + d * kB < naj) { naj = c + d * kB; kon = n; } for (const e of this.S[n]) { const m = e.a === n ? e.b : e.a, d = c + e.l * KOSZT[e.k] + 0.5; if (d < (g.get(m) ?? 1e9)) { g.set(m, d); skad.set(m, [n, e]); wloz(m, d + h(m)); } } }
+    if (kon === null) return null; const C = []; const kawalek = (e, s0, s1) => C.push([e, s0, s1]);
+    if (kon === 'wprost') kawalek(A.e, A.s, B.s); else { const W = []; let n = kon; while (skad.has(n)) { const [m, e] = skad.get(n); W.push(e.a === m && e.b === n ? [e, 0, e.l] : [e, e.l, 0]); n = m; } kawalek(A.e, A.s, n === A.e.a ? 0 : A.e.l); for (const w of W.reverse()) C.push(w); kawalek(B.e, kon === B.e.a ? 0 : B.e.l, B.s); }
+    const P = [[A.x, A.z]], u = []; let l = 0; for (const [e, s0, s1] of C) { const wp = e.D.map((d, i) => [d, e.P[i]]).filter(([d]) => d > Math.min(s0, s1) + 0.05 && d < Math.max(s0, s1) - 0.05); if (s1 < s0) wp.reverse(); for (const [, p] of wp) P.push(p); P.push(this.na(e, s1)); const d = Math.abs(s1 - s0); l += d; const n = this.naz[e.u]; if (u.length && u[u.length - 1].n === n) u[u.length - 1].l += d; else u.push({ n, l: d }); }
+    const R = P.filter((p, i) => !i || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.15); if (Math.hypot(x1 - B.x, z1 - B.z) < 25 && this.odl(x1, z1) > 0.3) R.push([x1, z1]); return { P: R, l, u: u.filter((q, i) => q.l > 14 || i === u.length - 1) };
+  }
+  // opis drogi słowami: kolejne ulice i skręty
+  opis(T, j = 'pl') { const O = []; let s = 0; for (const u of T.u) { const a = this.punkt(T, s), b = this.punkt(T, s + Math.min(u.l, 60)); O.push(`${Math.round(u.l / 5) * 5} m ${u.n || (j === 'pl' ? 'alejką' : 'along a path')} (${strona(b[0] - a[0], b[1] - a[1], j)})`); s += u.l; } return O.slice(0, 9).join(', '); }
+  punkt(T, s) { const P = T.P; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (s <= d) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * s / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * s / d]; s -= d; } return P[P.length - 1]; }
+}
