@@ -1,9 +1,25 @@
-# Pokój w dżungli
+# Animacje w pokoju
 
-Animacja VR na gogle Quest (WebXR). Stoisz w swoim pokoju, a jego model leży dokładnie na prawdziwych ścianach.
+Animacje VR i „mój pokój” na gogle Quest (WebXR), do obejrzenia też na komputerze i telefonie.
 
-Wszystkie tryby są po polsku i po angielsku: przycisk *English* / *Polski* na stronie albo `?lang=en` w adresie. Wybór zostaje zapamiętany.
-All modes are available in English: use the *English* button or add `?lang=en` to the address.
+Wszystko jest po polsku i po angielsku: przycisk *English* / *Polski* na stronie albo `?lang=en` w adresie. Wybór zostaje zapamiętany.
+Everything is available in English: use the *English* button or add `?lang=en` to the address.
+
+## Menu
+
+`index.html` to menu główne (`src/menu.js`, układ i nazwy w `src/tryby.js`):
+
+- **Makieta**: Kołobrzeg (`kolobrzeg.html`) albo Prenzlau (`makieta.html`).
+- **Pokój**: lista pokoi.
+  - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`).
+  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury i rakieta są ułożone pod Salon.
+  - **Nowy pokój** otwiera przygotowanie (`skaner.html`): skan i zdjęcia, paczka dla AI, model. Pokój bez modelu wraca z listy w to samo miejsce.
+
+Pokoje są zapisane tylko w przeglądarce, w której powstały. To samo menu jest na tabliczce w goglach pod przyciskiem *Menu*.
+
+## Pokój w dżungli (dinozaury)
+
+Stoisz w swoim pokoju, a jego model leży dokładnie na prawdziwych ścianach.
 
 | Czas | Co się dzieje |
 |---|---|
@@ -23,7 +39,7 @@ Gogle wymagają adresu `https`. Najprościej włączyć GitHub Pages: *Settings 
 gałąź z tym kodem, folder `/ (root)`. Strona pojawi się pod `https://tevenenrk.github.io/Room-anim/`.
 
 1. Na Quest zrób skan pokoju: *Ustawienia → Przestrzeń fizyczna*.
-2. Otwórz stronę w przeglądarce Quest i wybierz **Twój pokój na skanie**. Zgódź się na dane przestrzeni.
+2. Otwórz stronę w przeglądarce Quest, wejdź w **Pokój → Salon → Dinozaury** i wybierz **Twój pokój na skanie**. Zgódź się na dane przestrzeni.
 3. Model jest półprzezroczysty, więc widać, czy pasuje. Celuj w panel i naciśnij **START**.
 
 Na komputerze wystarczy dowolny serwer plików, np. `python3 -m http.server`, i przycisk **Podgląd na ekranie**.
@@ -38,7 +54,7 @@ Na komputerze wystarczy dowolny serwer plików, np. `python3 -m http.server`, i 
 
 - Gogle: spust wybiera, B lub Y przerywa.
 - Komputer: mysz rozgląda, WASD to ruch, spacja startuje, Esc przerywa.
-- `?t=60` w adresie zaczyna od 60. sekundy.
+- `dinozaury.html?t=60` zaczyna od 60. sekundy.
 
 ## Rakieta z salonu
 
@@ -174,7 +190,7 @@ Kod: `src/rozmowa/` (`gemini.js` połączenie, `dzwiek.js` mikrofon i głos, `ro
 
 ## Skaner pokoju
 
-`skaner.html`: robi z pokoju model do „Magicznego pokoju” i „Gościa”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
+`skaner.html` (w menu **Pokój → Nowy pokój**): robi z pokoju model do „Magicznego pokoju” i „Gościa”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
 
 1. **Skan**: gogle podają ściany, drzwi, okna i bryły mebli. Można poprawić stary skan albo zrobić nowy.
 2. **Zdjęcia**: chodzisz powoli po pokoju, a kamera gogli robi zdjęcia sama, gdy widzi coś nowego i głowa jest spokojna. Spust robi zdjęcie ręcznie.
@@ -182,15 +198,15 @@ Kod: `src/rozmowa/` (`gemini.js` połączenie, `dzwiek.js` mikrofon i głos, `ro
 3. **Kalibracja**: strona sama liczy kąt widzenia i przesunięcie kamery ze zgodności zdjęć na skanie.
 4. **Model automatyczny**: bryły ze skanu z teksturami ze zdjęć. Powstaje od razu w goglach. Jest prostszy niż salon: mebel to kształt ze skanu, a nie osobno wymodelowany przedmiot.
 5. **Paczka dla AI** (ZIP): skan, zdjęcia z położeniami, rendery skanu z tych samych miejsc, rzuty z wymiarami i opis zadania.
-   Agent robi z niej dokładny model (tak powstał `assets/salon_na_skan.glb`), a gotowy plik GLB wczytuje się przyciskiem **Wczytaj gotowy model**.
+   Agent robi z niej dokładny model (tak powstał `assets/salon_na_skan.glb`), a gotowy plik GLB wczytuje się przyciskiem **Wczytaj model (GLB)** na stronie tego samego pokoju. Zastępuje on wtedy prosty model.
 
 Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury i rakieta nadal używają salonu, bo ich sceny są ułożone pod ten pokój.
 Mechanizmy skanu pochodzą z `room-scanner` i `hause-scanner`. Kod jest w `src/skaner/`.
 
 ## Przejścia w goglach
 
-Na tabliczce każdego trybu są przyciski *Mój pokój* / *Przejdź do VR* i przejście do pozostałych trybów (`src/przejscia.js`). Gdy gogle potrafią pokazać pokój,
-obie wersje działają w jednej sesji. Przy zmianie strony przeglądarka może przenieść sesję sama, a jeśli tego nie zrobi, wystarczy jedno naciśnięcie. Na stronie wszystkie tryby są pod przyciskiem *Inne tryby* (`src/tryby.js`).
+Na tabliczce każdego trybu są przyciski *Mój pokój* / *Przejdź do VR* i *Menu*, takie samo jak na stronie głównej: makieta albo pokój, potem miasto albo pokój i animacja (`src/przejscia.js`, `src/tryby.js`). Gdy gogle potrafią pokazać pokój,
+obie wersje działają w jednej sesji. Przy zmianie strony przeglądarka może przenieść sesję sama, a jeśli tego nie zrobi, wystarczy jedno naciśnięcie.
 W *moim pokoju* model pokoju jest prawie przezroczysty aż do pierwszego uderzenia albo zapłonu rakiety.
 
 ## Bezpieczeństwo

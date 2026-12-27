@@ -1,45 +1,18 @@
 <!doctype html>
-<html lang="pl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title data-en="Room in the jungle – VR animation">Pokój w dżungli – animacja VR</title>
-  <link rel="icon" href="data:,">
-  <style>
-    html, body { margin: 0; height: 100%; background: #0d130c; overflow: hidden; font-family: system-ui, sans-serif; color: #e4ead8; }
-    #app canvas { display: block; touch-action: none; }
-    #karta { position: fixed; left: 24px; top: 24px; width: min(400px, calc(100vw - 48px)); box-sizing: border-box; max-height: calc(100vh - 48px); overflow: auto; background: rgba(16, 24, 14, 0.92); border-radius: 18px; padding: 22px 24px; }
-    h1 { margin: 0 0 8px; font: 700 30px/1.1 Georgia, serif; color: #f2c566; }
-    p { margin: 10px 0; font-size: 15px; line-height: 1.5; }
-    .rz { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; }
-    button { font: 600 16px system-ui, sans-serif; padding: 12px 16px; border: 0; border-radius: 12px; background: #34422c; color: #f6f2e4; cursor: pointer; }
-    button#ar { background: #c8641e; color: #fff; flex: 1 1 100%; font-size: 18px; padding: 15px; }
-    button:hover:not(:disabled) { filter: brightness(1.15); } button:focus-visible { outline: 3px solid #f2c566; outline-offset: 2px; }
-    button:disabled, button#ar:disabled { background: #2a3127; color: #8d9684; cursor: not-allowed; }
-    #stan { color: #ffcf8a; min-height: 1.5em; } .uwaga { color: #ffcf8a; } .male { font-size: 13.5px; color: #b9c3aa; }
-    #stop { position: fixed; right: 20px; top: 20px; display: none; background: rgba(16, 24, 14, 0.8); } body.gra #karta { display: none; } body.gra:not(.xr) #stop { display: block; } body.xr #karta { display: none; }
-  </style>
-  <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
-<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
-<script type="module" src="./src/jezyk.js"></script>
-</head>
-<body>
-  <div id="app"></div>
-  <main id="karta">
-    <h1 data-en="Room in the jungle">Pokój w dżungli</h1>
-    <p data-en="You are standing in your room. For the first 5 seconds nothing happens. Then something very large walks up to the wall with the TV.">Stoisz w swoim pokoju. Przez pierwsze 5 sekund nic się nie dzieje. Potem coś bardzo dużego podchodzi do ściany z telewizorem.</p>
-    <div class="rz">
-      <button id="ar" disabled data-en="Your room on the scan">Twój pokój na skanie</button>
-      <button id="start" disabled data-en="Preview on screen">Podgląd na ekranie</button>
-      <button id="vr" disabled data-en="VR only">Samo VR</button>
-      <button data-tryby data-en="Other modes">Inne tryby</button>
-      <button data-jezyk>English</button>
-    </div>
-    <p id="stan" role="status" data-en="Loading…">Wczytuję…</p>
-    <p class="uwaga" data-en="The real walls and furniture stay where they are, even when they vanish in the headset. Stand or sit, and do not walk during the animation.">Prawdziwe ściany i meble zostają na miejscu, nawet gdy w goglach znikną. Stój albo siedź i nie chodź podczas animacji.</p>
-    <p class="male" data-en="Quest: you need a room scan (Settings → Physical space) and permission for spatial data. B or Y stops.&lt;br&gt;Computer: drag with the mouse to look around, WASD to move, Space to start, Esc to stop.">Quest: potrzebny jest skan pokoju (Ustawienia → Przestrzeń fizyczna) i zgoda na dane przestrzeni. B lub Y przerywa.<br>Komputer: przeciągaj myszą, żeby się rozglądać, WASD to ruch, spacja start, Esc przerywa.</p>
-  </main>
-  <button id="stop" data-en="Stop">Przerwij</button>
-  <script type="module" src="./src/main.js"></script>
-</body>
-</html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Room animations">Animacje w pokoju</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --tlo: #10140f; --karta: #1a2118; --tekst: #edf1e6; --cichy: #aab5a0; --zloto: #f2c566; }
+* { box-sizing: border-box; } html { background: var(--tlo); color: var(--tekst); font: 17px/1.5 system-ui, sans-serif; } body { margin: 0; } [hidden] { display: none !important; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 20px 48px; } header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 22px; } h1 { margin: 0 auto 0 0; font: 700 34px/1.15 Georgia, serif; color: var(--zloto); overflow-wrap: anywhere; min-width: 0; } h1:focus { outline: none; }
+button, a.p { font: 600 16px system-ui, sans-serif; min-height: 46px; padding: 0 16px; border: 0; border-radius: 12px; background: #34422c; color: #f6f2e4; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
+button:hover, a.p:hover { filter: brightness(1.2); } :is(button, a):focus-visible { outline: 3px solid #ffd98f; outline-offset: 3px; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; } ul.dwa { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); } li { display: flex; }
+a.k { flex: 1; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--karta); color: inherit; text-decoration: none; } a.k:hover { background: #26301f; } .ob { aspect-ratio: 8 / 5; background: #0b0f0a center / cover; display: grid; place-items: center; color: var(--zloto); } .ob svg { width: 84px; height: 84px; }
+.op { padding: 14px 18px 18px; } .op b { display: block; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; } .dwa .op b { font-size: 28px; } .op span { color: var(--cichy); font-size: 16px; } .op .uw { color: #ffcf8a; }
+#stopka { margin: 22px 0 0; color: var(--cichy); display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; } #stopka p { margin: 0; }
+@media (max-width: 600px) { main { padding: 14px 14px 36px; } h1 { font-size: 28px; flex-basis: 100%; order: 3; } header [data-jezyk] { margin-left: auto; } .dwa .op b { font-size: 23px; } .dwa .ob { aspect-ratio: 2 / 1; } }
+</style>
+<script type="module" src="./src/jezyk.js"></script></head>
+<body><main><header><a class="p" id="wstecz" href="#" hidden></a><h1 id="tytul" tabindex="-1" data-en="Main menu">Menu główne</h1><button data-jezyk>English</button></header><ul id="lista" class="dwa"></ul><div id="stopka"></div></main>
+<script type="module" src="./src/menu.js"></script></body></html>

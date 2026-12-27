@@ -1,20 +1,38 @@
 import { J } from './jezyk.js';
-// Lista wszystkich trybów: przycisk z atrybutem data-tryby na każdej stronie otwiera to samo okno, a tabliczki w goglach biorą stąd nazwy.
-const L = [
-  ['dino', J('Dinozaury', 'Dinosaurs'), './index.html', J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.')],
-  ['rakieta', J('Rakieta', 'Rocket'), './rakieta.html', J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.')],
-  ['magia', J('Magiczny pokój', 'Magic room'), './magia.html', J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.')],
-  ['gosc', J('Gość', 'Visitor'), './gosc.html', J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.')],
-  ['makieta', 'Prenzlau', './makieta.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
-  ['kolobrzeg', 'Kołobrzeg', './kolobrzeg.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
-  ['skaner', J('Skaner pokoju', 'Room scanner'), './skaner.html', J('Obejdź pokój w goglach i zrób jego model.', 'Walk around a room in the headset and make its model.')],
-];
-export const STRONY = Object.fromEntries(L.map(([k, , u]) => [k, u])), inne = (ja) => L.filter(([k]) => k !== ja).map(([k, n]) => [k, n]), rzedy = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, i) => L.slice(i * n, i * n + n));
-let okno = null; const tu = () => L.findIndex(([, , u]) => location.pathname.endsWith(u.slice(1)) || (u === './index.html' && location.pathname.endsWith('/')));
-function otworz() {
-  if (!okno) {
-    const s = document.createElement('style'); s.textContent = `#tryby{border:1px solid #ffffff2e;border-radius:18px;background:#11161f;color:#eef2f8;padding:22px;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;font:400 16px/1.45 system-ui,sans-serif}#tryby::backdrop{background:#05080dcc}#tryby h2{margin:0 0 14px;font:700 24px/1.2 system-ui,sans-serif}#tryby ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}#tryby a{display:block;height:100%;box-sizing:border-box;padding:14px 16px;border-radius:12px;background:#1f2937;color:inherit;text-decoration:none}#tryby a:hover,#tryby a:focus-visible{background:#2f3f56}#tryby a[aria-current]{outline:2px solid #f0a24a;outline-offset:-2px}#tryby b{display:block;font-size:18px;margin-bottom:2px}#tryby span{color:#b9c4d4;font-size:15px}#tryby button{all:unset;cursor:pointer;margin-top:16px;padding:11px 18px;border-radius:12px;background:#33425a;font-weight:600}#tryby button:focus-visible{outline:2px solid #f0a24a}`; document.head.append(s);
-    okno = document.createElement('dialog'); okno.id = 'tryby'; okno.setAttribute('aria-labelledby', 'tryby-t'); const h = document.createElement('h2'), u = document.createElement('ul'), z = document.createElement('button'); h.id = 'tryby-t'; h.textContent = J('Wybierz tryb', 'Choose a mode'); L.forEach(([, n, adres, opis], i) => { const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), o = document.createElement('span'); a.href = adres; b.textContent = n; o.textContent = opis; if (i === tu()) a.setAttribute('aria-current', 'page'); a.append(b, o); li.append(a); u.append(li); }); z.type = 'button'; z.textContent = J('Zamknij', 'Close'); z.onclick = () => okno.close(); okno.append(h, u, z); okno.addEventListener('click', (e) => { if (e.target === okno) okno.close(); }); for (const t of ['keydown', 'keyup', 'pointerdown', 'wheel']) okno.addEventListener(t, (e) => e.stopPropagation()); document.body.append(okno);
-  } okno.showModal();
+import * as MAG from './skaner/magazyn.js';
+// Układ całej aplikacji: menu główne → makieta albo pokój → konkretne miasto albo pokój → animacja. Z tego korzystają strona menu (src/menu.js), przyciski „Menu” i tabliczki w goglach.
+export const TRYBY = {
+  dino: { n: J('Dinozaury', 'Dinosaurs'), u: './dinozaury.html', o: J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.'), salon: 1 },
+  rakieta: { n: J('Rakieta', 'Rocket'), u: './rakieta.html', o: J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.'), salon: 1 },
+  magia: { n: J('Magiczny pokój', 'Magic room'), u: './magia.html', o: J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.') },
+  gosc: { n: J('Gość', 'Visitor'), u: './gosc.html', o: J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.') },
+  kolobrzeg: { n: 'Kołobrzeg', u: './kolobrzeg.html', o: J('Morze, molo i starówka. Lot śmigłowcem, spacer i rozmowy z przechodniami.', 'The sea, the pier and the old town. Fly a helicopter, walk around and talk to people.'), mak: 1 },
+  makieta: { n: 'Prenzlau', u: './makieta.html', o: J('Miasto z murami i jeziorem. Lot śmigłowcem.', 'A walled town by a lake. Fly a helicopter.'), mak: 1 },
+};
+export const MAKIETY = Object.keys(TRYBY).filter((k) => TRYBY[k].mak), ANIMACJE = Object.keys(TRYBY).filter((k) => !TRYBY[k].mak), MENU = './index.html', SKANER = './skaner.html';
+export const animacje = (id) => ANIMACJE.filter((k) => id === 'salon' || !TRYBY[k].salon), rzedy = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, i) => L.slice(i * n, i * n + n));
+
+// Wszystkie pokoje: wbudowany Salon, zeskanowane (z modelem albo jeszcze bez) i wczytane z pliku.
+export const SALON = { id: 'salon', nazwa: J('Salon', 'Living room'), model: true };
+export async function wszystkiePokoje() {
+  const [P, M] = await Promise.all([MAG.pokoje().catch(() => []), MAG.modele().catch(() => [])]);
+  return [SALON, ...P.map((p) => { const m = M.find((x) => x.id === p.id); return { id: p.id, nazwa: p.nazwa, czas: p.czas, zdjec: p.zdjec, skan: true, model: !!m, zrodlo: m?.zrodlo }; }), ...M.filter((m) => !P.some((p) => p.id === m.id)).map((m) => ({ id: m.id, nazwa: m.nazwa, czas: m.czas, model: true, zrodlo: m.zrodlo }))];
 }
-for (const b of document.querySelectorAll('[data-tryby]')) b.addEventListener('click', otworz);
+// pokój, w którym dzieje się dany tryb: dinozaury i rakieta są ułożone pod Salon
+export const pokojTu = (k) => (TRYBY[k]?.salon ? 'salon' : MAG.aktywny() || 'salon');
+export const wybierzPokoj = (id) => MAG.ustawAktywny(id === 'salon' ? null : id);
+const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => location.pathname.endsWith('/' + plik(TRYBY[k].u)));
+export const adresMenu = () => MENU + (!tu ? '#pokoje' : TRYBY[tu].mak ? '#makiety' : '#pokoj=' + encodeURIComponent(pokojTu(tu)));
+for (const b of document.querySelectorAll('[data-tryby]')) b.addEventListener('click', () => { location.href = adresMenu(); });
+
+// ---------- to samo menu na tabliczce w goglach ----------
+let POK = [SALON]; export const odswiezPokoje = async () => { POK = await wszystkiePokoje(); }; odswiezPokoje();
+const NA = 4;      // tyle pokoi mieści się na jednej stronie tabliczki
+// poziom: 'm:glowne' | 'm:makiety' | 'm:pokoje:<strona>' | 'm:pokoj:<id>' → { linia, rzedy: [[{ t, act, tu }]] }
+export function menuGogli(poziom, ja) {
+  const [, co, ...r] = poziom.split(':'), arg = r.join(':'), wroc = (act) => [{ t: J('◀  Wróć', '◀  Back'), act, kol: '#24506a' }], tr = (k, id = '') => ({ t: TRYBY[k].n, act: `m:tryb:${k}:${id}`, tu: k === ja && (!id || id === pokojTu(k)) });
+  if (co === 'makiety') return { linia: J('Która makieta?', 'Which model?'), rzedy: [MAKIETY.map((k) => tr(k)), wroc('m:glowne')] };
+  if (co === 'pokoje') { const L = POK.filter((p) => p.model), s = Math.min(+arg || 0, Math.ceil(L.length / NA) - 1), bez = POK.length - L.length; return { linia: bez ? J('Pokoje bez modelu dokończysz na stronie, w menu.', 'Finish rooms without a model on the page, in the menu.') : J('Który pokój?', 'Which room?'), rzedy: [...rzedy(L.slice(s * NA, s * NA + NA).map((p) => ({ t: p.nazwa, act: 'm:pokoj:' + p.id, tu: !TRYBY[ja].mak && p.id === pokojTu(ja) })), 2), [...(L.length > NA ? [{ t: J('Następne', 'More'), act: 'm:pokoje:' + ((s + 1) % Math.ceil(L.length / NA)) }] : []), { t: J('＋  Nowy pokój', '＋  New room'), act: 'm:nowy' }], wroc('m:glowne')] }; }
+  if (co === 'pokoj') { const p = POK.find((x) => x.id === arg) || SALON; return { linia: J(`${p.nazwa}: wybierz animację`, `${p.nazwa}: choose an animation`), rzedy: [...rzedy(animacje(p.id).map((k) => tr(k, p.id)), 2), wroc('m:pokoje')] }; }
+  return { linia: J('Menu główne', 'Main menu'), rzedy: [[{ t: J('Makieta', 'Town model'), act: 'm:makiety' }, { t: J('Pokój', 'Room'), act: 'm:pokoje' }], [{ t: J('Zamknij', 'Close'), act: 'm:zamknij', kol: '#24506a' }]] };
+}

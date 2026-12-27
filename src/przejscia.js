@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { J } from './jezyk.js';
-import { STRONY } from './tryby.js';
-export { inne, rzedy } from './tryby.js';
+import { TRYBY, SKANER, pokojTu, wybierzPokoj, menuGogli } from './tryby.js';
+export { rzedy } from './tryby.js';
 // Przejścia w goglach: „mój pokój” ↔ „samo VR” bez wychodzenia oraz między trybami strony.
 // Sesja AR potrafi jedno i drugie (VR to po prostu pełne tło), sesja VR nie pokaże prawdziwego pokoju. Dlatego gdy się da, zawsze bierzemy AR.
 const KLUCZ = 'room-anim-wejdz';
@@ -16,7 +16,14 @@ export async function sesja(mojPokoj, gotowa) {
   document.getElementById('xr-dalej')?.remove(); return [s, !!s.environmentBlendMode && s.environmentBlendMode !== 'opaque'];
 }
 // Przeglądarka Questa sama przenosi sesję na następną stronę, dlatego jej tu nie kończymy.
-export function przejdz(kto, mojPokoj) { try { sessionStorage.setItem(KLUCZ, JSON.stringify({ mojPokoj, sesja: stan.ar ? 'immersive-ar' : 'immersive-vr', o: Date.now() })); } catch { /* prywatne okno */ } location.href = STRONY[kto]; }
+export function przejdz(kto, mojPokoj) { try { sessionStorage.setItem(KLUCZ, JSON.stringify({ mojPokoj, sesja: stan.ar ? 'immersive-ar' : 'immersive-vr', o: Date.now() })); } catch { /* prywatne okno */ } location.href = kto === 'skaner' ? SKANER : TRYBY[kto].u; }
+// Naciśnięcie w menu na tabliczce („m:…”): zwraca następny poziom albo 0, gdy menu ma zniknąć.
+export function ruchMenu(act, ja, mojPokoj) {
+  const [, co, k, ...r] = act.split(':'), id = r.join(':'); if (co === 'zamknij') return 0; if (co === 'nowy') { przejdz('skaner', true); return 0; }
+  if (co !== 'tryb') return act; if (k === ja && (!id || id === pokojTu(k))) return 0; if (id) wybierzPokoj(id); przejdz(k, mojPokoj); return 0;
+}
+// treść tabliczki Panel dla danego poziomu menu
+export const kartaMenu = (poziom, ja) => { const m = menuGogli(poziom, ja); return { linie: [[m.linia]], przyciski: m.rzedy.map((w) => w.map((b) => ({ t: b.t, act: b.act, kol: b.kol || (b.tu ? '#8a6414' : 0), duzy: poziom === 'm:glowne' && !b.kol ? 1 : 0 }))) }; };
 export async function poWczytaniu(wejdz) {
   await wsparcie; let c = null; try { c = JSON.parse(sessionStorage.getItem(KLUCZ)); sessionStorage.removeItem(KLUCZ); } catch { /* prywatne okno */ } if (c && Date.now() - c.o > 180000) c = null;
   const dana = async () => { const s = await window.xrDana; window.xrDana = null; if (!s || s.po) return false; await wejdz(!!c?.mojPokoj, s); return true; }; addEventListener('xr-dana', dana); if (await dana() || !c) return;
