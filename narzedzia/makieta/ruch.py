@@ -1,10 +1,10 @@
-# Makieta Prenzlau, krok 5: trasy jadących aut przez wszystkie arkusze. python ruch.py <katalog z a0–a3> <katalog assets/makieta>; dopisuje „trasy” do obrys.json
+# Makiety miast, krok 5: trasy jadących aut przez wszystkie arkusze. python ruch.py <katalog z a0–a3> <katalog assets/makieta>; dopisuje „trasy” do obrys.json
 import sys, os, json, numpy as np, shapely, shapely.wkb as WK, pyarrow.parquet as pq
 from shapely.geometry import LineString, Point; from shapely.ops import linemerge
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import arkusz as AR
 D, WY = sys.argv[1:3]; TH = [np.array(json.load(open(f'{D}/a{i}/plan.json'))['H']) for i in range(4)]
 def wys(x, z):
-    p = Point(x, z); i = min(range(4), key=lambda i: (AR.KADRY[i].distance(p), i)); u, v = np.clip((x - AR.SRODKI[i][0] + 500) / 10, 0, 99.9999), np.clip((z - AR.SRODKI[i][1] + 790) / 10, 0, 157.9999); a, b, h = int(u), int(v), TH[i]; u -= a; v -= b
+    p = Point(x, z); i = min(range(4), key=lambda i: (AR.KADRY[i].distance(p), i)); u, v = np.clip((x - AR.SRODKI[i][0] + AR.SX / 2) / 10, 0, AR.SX / 10 - 1e-4), np.clip((z - AR.SRODKI[i][1] + AR.SZ / 2) / 10, 0, AR.SZ / 10 - 1e-4); a, b, h = int(u), int(v), TH[i]; u -= a; v -= b
     return float(h[b, a] + u * (h[b, a+1] - h[b, a]) + v * (h[b+1, a+1] - h[b, a+1]) if u >= v else h[b, a] + v * (h[b+1, a] - h[b, a]) + u * (h[b+1, a+1] - h[b+1, a]))
 dr = {}
 for f in (f'{D}/a0/segment.parquet', f'{D}/a1/segment.parquet'):

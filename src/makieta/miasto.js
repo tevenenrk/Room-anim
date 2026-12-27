@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { mat, KONIEC, WODA, U, arkuszU, wczytajMapy } from './swiatlo.js';
 import { SX, SZ, SRODKI, KAT, O, ktory, wysokosc } from './arkusze.js';
+import { MI, bin } from './miasta.js';
+import { GRUNT, BRYLY } from './kolobrzeg.js';
 
-// Prenzlau: podłoże, budynki, drzewa, latarnie, auta, łódki. Dane z assets/makieta (tworzą je skrypty w narzedzia/makieta).
-const bin = async (u) => (await fetch(u)).arrayBuffer(), los = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+// Miasto: podłoże, budynki, drzewa, latarnie, auta, łódki. Dane z assets/makieta albo assets/kolobrzeg (tworzą je skrypty w narzedzia/makieta i narzedzia/kolobrzeg).
+const los = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export const cienProsty = ([x, z] = [0, 0]) => new THREE.ShaderMaterial({ uniforms: { uP: { value: new THREE.Vector3(x, 0, z) } }, vertexShader: 'uniform vec3 uP; void main(){ gl_Position = projectionMatrix * viewMatrix * vec4(position / 40.0 + uP, 1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide });
 
 // Duża siatka pocięta na kafle ze wspólnymi buforami: karta liczy tylko to, co w polu widzenia, i zaczyna od najbliższych.
@@ -16,29 +18,29 @@ export function kafle(g, m, { nx = 4, nz = 6, sk = 40, X0 = SX, Z0 = SZ, prog = 
 }
 
 // kafle gruntu wypadają na liniach siatki terenu, więc wersję bliską i daleką można podmieniać kafel po kaflu
-const kafelG = (x, z) => (x < -260 ? 0 : x < 0 ? 1 : x < 260 ? 2 : 3) + 4 * Math.max(0, Math.min(5, Math.floor((z + 790) / 260)));
+const kafelG = MI.kafelG;
 function podloze(b, ark, p, wys, mat0) {
   const [nv, ni] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(b, 8, nv * 4), 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b.slice(8 + nv * 8), 0, ni), 1));
   { const P = g.attributes.position.array, N = new Int8Array(nv * 4), e = 9; for (let i = 0; i < nv; i++) { const x = P[i * 4] / 40 + p[0], z = P[i * 4 + 2] / 40 + p[1], nx = wys(x - e, z) - wys(x + e, z), nz = wys(x, z - e) - wys(x, z + e), l = 127 / Math.hypot(nx, 2 * e, nz); N[i * 4] = nx * l; N[i * 4 + 1] = 2 * e * l; N[i * 4 + 2] = nz * l; } g.setAttribute('nn', new THREE.BufferAttribute(N, 4)); }      // gładkie normalne ze wzgórz, bez kantów trójkątów
   // klasy: 0 woda, 1 asfalt, 2 krawężnik, 3 chodnik, 4 ścieżka, 5 boisko, 6 plac zabaw, 7 kwiaty, 8 plaża, 9 opaska, 10 las, 11 szuwary, 12 ogródki, 13 ogród, 14 park, 15 łąka, 16 przemysł, 17 podwórze, 18 trawa, 19 brzeg
-  const KOL = [[.08, .22, .24], [.262, .264, .270], [.56, .55, .52], [.50, .475, .44], [.56, .48, .36], [.46, .27, .21], [.74, .63, .44], [.62, .30, .40], [.80, .71, .52], [.44, .42, .38], [.20, .245, .13], [.36, .36, .21], [.345, .385, .205], [.345, .405, .215], [.35, .415, .21], [.42, .445, .24], [.43, .42, .39], [.45, .43, .36], [.37, .42, .22], [.40, .37, .27]];
+  const KOL = [[.08, .22, .24], [.262, .264, .270], [.56, .55, .52], [.50, .475, .44], [.56, .48, .36], [.46, .27, .21], [.74, .63, .44], [.62, .30, .40], [.80, .71, .52], [.44, .42, .38], [.20, .245, .13], [.36, .36, .21], [.345, .385, .205], [.345, .405, .215], [.35, .415, .21], [.42, .445, .24], [.43, .42, .39], [.45, .43, .36], [.37, .42, .22], [.40, .37, .27], ...GRUNT.kol];
   const m = mat0 || mat({ ark, uni: { uPrz: { value: new THREE.Vector2(...p) }, uKol: { value: KOL.map((c) => new THREE.Vector3(...c)) } },
     v: 'attribute vec4 pk, nn; uniform vec2 uPrz; flat varying float vKl; varying vec3 vNn; void main(){ vKl = pk.w; vNn = nn.xyz; rzut(pk.xyz / 40.0 + vec3(uPrz.x, 0.0, uPrz.y)); }',
-    f: `flat varying float vKl; varying vec3 vNn; uniform vec3 uKol[20]; uniform sampler2D uGrunt; ${WODA}
+    f: `flat varying float vKl; varying vec3 vNn; uniform vec3 uKol[${20 + GRUNT.kol.length}]; uniform sampler2D uGrunt; ${WODA}${GRUNT.wst}
       void main(){
         int k = int(vKl + 0.5); vec2 p = vM.xz, uv = naMape(p); vec3 mp = texture2D(uMapa, uv).rgb; float ao = texture2D(uNiebo, uv).r; ao = mix(0.16, 1.0, ao * ao); vec3 oko = normalize(vOko - vM); vec4 s1 = texture2D(uSzum, p * 0.031), s2 = texture2D(uSzum, p * 0.21); vec3 lampy = LAMPA * mp.g * uNoc * 2.6; float od = distance(vOko, vM); vec2 gx = dFdx(p), gy = dFdy(p); float zb = smoothstep(260.0, 50.0, od), zia = 0.0; if (zb > 0.0 && k != 0) zia = (textureGrad(uSzum, p * 0.9, gx * 0.9, gy * 0.9).a - 0.5) * zb;      // ziarno tylko z bliska
         if (k == 0) {
           gl_FragColor = wyjscie(woda(p, max(mp.r * 255.0 - 128.0, 0.0) * 0.5, oko, od, ao, lampy, s2.r));
-        } else {
-          vec3 a = uKol[k]; float ziel = (k >= 10 && k <= 15 || k == 18) ? 1.0 : 0.0, n1 = mp.b - 0.5, n2 = s1.r - 0.5, n3 = s2.a - 0.5;
-          if (k >= 8 && k != 11 && k != 19 || k == 5 || k == 6) { vec3 f = texture2D(uGrunt, uv).rgb; float j = dot(f, vec3(0.333)), z = smoothstep(-0.01, 0.05, f.g - max(f.r, f.b)); f = max(mix(vec3(j), f, 1.6), 0.0) * mix(vec3(0.80, 0.775, 0.70), vec3(0.76, 0.86, 0.50), z); a = mix(a, f, k == 5 ? 0.9 : 0.78); ziel = max(ziel * z, z * 0.8); }
+        ${GRUNT.morze}} else {
+          vec3 a = uKol[k]; float ziel = (k >= 10 && k <= 15 || k == 18${GRUNT.ziel}) ? 1.0 : 0.0, n1 = mp.b - 0.5, n2 = s1.r - 0.5, n3 = s2.a - 0.5;
+          ${GRUNT.foto}if (k >= 8 && k != 11 && k != 19 || k == 5 || k == 6) { vec3 f = texture2D(uGrunt, uv).rgb; float j = dot(f, vec3(0.333)), z = smoothstep(-0.01, 0.05, f.g - max(f.r, f.b)); f = max(mix(vec3(j), f, 1.6), 0.0) * mix(vec3(0.80, 0.775, 0.70), vec3(0.76, 0.86, 0.50), z); a = mix(a, f, k == 5 ? 0.9 : 0.78); ziel = max(ziel * z, z * 0.8); }
           if (k == 9 || k == 17) { float t = smoothstep(0.42, 0.56, s1.b + n1 * 0.7); a = mix(a, uKol[18] * 0.95, t * (k == 9 ? 0.45 : 0.75)); ziel = t * 0.7; }
           a = mix(a, a * vec3(1.22, 1.06, 0.72), ziel * clamp(n1 * 1.6 + n2, 0.0, 1.0)); a = mix(a, a * vec3(0.70, 0.82, 0.66), ziel * clamp(-n1 * 1.6 - n2, 0.0, 1.0)); a *= 1.0 + n3 * mix(0.13, 0.42, ziel) * smoothstep(900.0, 150.0, od) + n2 * 0.10;
           if (k == 14 || k == 18) a *= 1.0 + 0.045 * ziel * sign(sin(dot(p, vec2(0.83, 0.55)) * 1.55)) * smoothstep(500.0, 120.0, od) * smoothstep(0.1, -0.1, n1);      // koszona trawa
           a *= 1.0 + zia * (ziel > 0.5 ? 0.95 : 0.42);
           if (k == 1) { a *= 0.86 + 0.26 * smoothstep(0.35, 0.70, s1.b); a *= 1.0 - 0.20 * smoothstep(0.62, 0.66, n1 + 0.5) ; a *= 1.0 - 0.13 * smoothstep(0.05, 0.01, s1.g) * smoothstep(0.45, 0.65, s1.r) * zb; }      // asfalt: łaty, spękania
           if (k == 7) { float c = s1.r + n3 * 0.5; vec3 kw = c < 0.42 ? vec3(0.74, 0.62, 0.22) : c < 0.55 ? vec3(0.70, 0.30, 0.34) : vec3(0.72, 0.66, 0.70); a = mix(vec3(0.24, 0.31, 0.14), kw, smoothstep(0.52, 0.66, s2.a + zia * 0.5) * 0.75); } if (k == 3) { vec2 q = abs(fract(p * 0.8) - 0.5); a *= 1.0 - 0.16 * smoothstep(0.44, 0.49, max(q.x, q.y)) * smoothstep(260.0, 60.0, od); } if (k == 12) { float gr = sin(dot(p, vec2(0.52, -0.85)) * 1.9); a = mix(a, vec3(0.30, 0.22, 0.13), smoothstep(0.1, 0.5, gr) * 0.38 * smoothstep(0.45, 0.6, s1.r)); }
-          vec3 n = normalize(vNn); if (k == 19) { n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, oko) < 0.0) n = -n; ao = max(ao, 0.6); a = mix(a, vec3(0.31, 0.36, 0.18), smoothstep(0.4, 0.6, s1.b)); } float sl = cien(vM, k == 19 ? n : vec3(0.0, 1.0, 0.0)); gl_FragColor = wyjscie(lin(a) * swiatlo(n, ao, sl, lampy));
+${GRUNT.klasy}          vec3 n = normalize(vNn); if (k == 19) { n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, oko) < 0.0) n = -n; ao = max(ao, 0.6); a = mix(a, vec3(0.31, 0.36, 0.18), smoothstep(0.4, 0.6, s1.b)); } float sl = cien(vM, k == 19 ? n : vec3(0.0, 1.0, 0.0)); gl_FragColor = wyjscie(lin(a) * swiatlo(n, ao, sl, lampy));
         }
         ${KONIEC}
       }` });
@@ -58,14 +60,14 @@ export function bryly(b, sk = 40, ark = {}, p = [0, 0]) {      // sk: ile jednos
     f: `flat varying vec3 vN; flat varying vec2 vMS; varying vec3 vKo; varying vec3 vUH; ${OKNA}
       float h1(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
       void main(){
-        vec3 n = normalize(vN), oko = normalize(vOko - vM), a = lin(vKo); a = mix(vec3(dot(a, vec3(0.30, 0.55, 0.15))), a, 0.84); int k = int(vMS.x + 0.5); float od = distance(vOko, vM), h = vUH.z, poz = 1.0 - smoothstep(0.25, 0.75, n.y), wzd = dot(vM.xz, vec2(-n.z, n.x)), blysk = 0.0; vec3 swieci = vec3(0.0), odch = vec3(0.0); float bl = smoothstep(420.0, 90.0, od);
+        vec3 n = normalize(vN), oko = normalize(vOko - vM), a = lin(vKo); a = mix(vec3(dot(a, vec3(0.30, 0.55, 0.15))), a, 0.84); int k = int(vMS.x + 0.5); ${BRYLY.przed}float od = distance(vOko, vM), h = vUH.z, poz = 1.0 - smoothstep(0.25, 0.75, n.y), wzd = dot(vM.xz, vec2(-n.z, n.x)), blysk = 0.0; vec3 swieci = vec3(0.0), odch = vec3(0.0); float bl = smoothstep(420.0, 90.0, od);
         vec4 s = texture2D(uSzum, mix(vM.xz, vec2(wzd, vM.y), poz) * 0.043 + vMS.y * 0.37), d = texture2D(uSzum, mix(vM.xz, vec2(wzd, vM.y), poz) * 0.33);
         float ao = ${sk === 40 ? 'obj(vM + n * 2.2, n, h + n.y * 1.5)' : 'mix(0.62, 1.0, clamp(h / 9.0, 0.0, 1.0))'}; float lam = ${sk === 40 ? 'texture2D(uMapa, naMape(vM.xz + n.xz * 3.0)).g' : '0.12'}; vec2 gw = vec2(dFdx(wzd), dFdy(wzd)), gy = vec2(dFdx(vM.y), dFdy(vM.y)); float mu = dot(gw, vec2(dFdx(vUH.x), dFdy(vUH.x))) / max(dot(gw, gw), 1e-9), mv = dot(gy, vec2(dFdx(vUH.y), dFdy(vUH.y))) / max(dot(gy, gy), 1e-9);      // ile przęseł i pięter na metr
         a *= 0.90 + 0.20 * s.r;
         if (k == 3 || k == 4) { a *= 0.80 + 0.42 * s.b; float c = vM.y * 5.2, w = fwidth(c); float fu = pas(fract(c), 0.0, 0.16, 0.05) * smoothstep(0.55, 0.2, w); a = mix(a, a * 1.35 + 0.02, fu * 0.5 * poz); }
         if (k == 5) { vec4 q = texture2D(uSzum, mix(vM.xz, vec2(wzd, vM.y), poz) * 0.105); a *= 0.62 + 0.75 * d.r; a = mix(a * 0.55, a, smoothstep(0.03, 0.16, q.g)); a = mix(a, a * vec3(1.18, 0.86, 0.70), smoothstep(0.55, 0.7, q.b) * 0.6); }
         if (k == 6) { vec2 t = vUH.xy * vec2(3.6, 2.9), w = fwidth(t); float r1 = 0.5 + 0.5 * sin(t.y * 6.283), r2 = 0.5 + 0.5 * sin(t.x * 6.283); a *= mix(1.0, 0.66 + 0.46 * r1, smoothstep(0.6, 0.15, w.y)) * mix(1.0, 0.86 + 0.22 * r2, smoothstep(0.6, 0.15, w.x)); a *= 0.80 + 0.40 * s.b; float bw = smoothstep(0.45, 0.12, max(w.x, w.y)); vec2 td = floor(t); a *= mix(1.0, 0.86 + 0.28 * h1(vec3(td, vMS.y)), bw); n = normalize(n + vec3(0.0, 0.30 * cos(t.y * 6.283) * bw, 0.0)); a = mix(a, a * vec3(0.62, 0.70, 0.50), smoothstep(0.58, 0.80, s.r) * 0.5); }
-        if (k == 7) { a *= 0.78 + 0.42 * s.r; vec2 q = abs(fract(vM.xz * 0.16) - 0.5); a *= 1.0 - 0.12 * smoothstep(0.47, 0.495, max(q.x, q.y)) * bl; }
+${BRYLY.mat}        if (k == 7) { a *= 0.78 + 0.42 * s.r; vec2 q = abs(fract(vM.xz * 0.16) - 0.5); a *= 1.0 - 0.12 * smoothstep(0.47, 0.495, max(q.x, q.y)) * bl; }
         if (k == 8) { float t = vUH.x * 1.6 + wzd * poz, w = fwidth(t); a *= 1.0 - 0.28 * pas(fract(t), 0.0, 0.10, 0.03) * smoothstep(0.5, 0.15, w); blysk = 0.35; }
         if (k == 13) a *= 0.72 + 0.5 * texture2D(uSzum, vec2(vM.x * 0.9, vM.z * 0.9 + vM.y)).a;
         if (k == 11) { a = vec3(0.012, 0.016, 0.022); blysk = 1.0; swieci = LAMPA * 0.55 * step(0.45, h1(vec3(floor(vM * 0.21)) + vMS.y)) * uOkna * 0.75; }
@@ -85,7 +87,7 @@ export function bryly(b, sk = 40, ark = {}, p = [0, 0]) {      // sk: ile jednos
             if (tt == tv) al = dv > 0.0 ? vec3(0.66) : vec3(0.22, 0.14, 0.08); else if (tt == tn) al *= 0.75 * (1.0 - 0.6 * pas(hp.x, 0.25 + 0.3 * st, 0.55 + 0.3 * st, 0.02) * step(hp.y, 0.55)); float gle = tt * dn; vec3 wn = al * (uNieb * 0.075 + uSlK * 0.012) * exp(-gle * 0.42) + al * bar * pali * 1.35 * (0.55 + 0.45 * exp(-abs(gle - 1.8) * 0.5)); swieci = mix(swieci, wn * sz * (1.0 - dr), wb); }
           if (k != 2) a *= 1.0 - 0.10 * pas(fract(q.y), 0.0, 0.03, w.y + 0.01) * na;
           a *= mix(0.74, 1.0, smoothstep(0.0, 1.1, h));      // cokół
-        }
+${BRYLY.okna}        }
         a *= 1.0 - 0.22 * poz * smoothstep(0.52, 0.75, s.b) * smoothstep(6.0, 0.0, h);
         float sl = cien(vM, n); vec3 L = swiatlo(n, ao, sl, LAMPA * lam * uNoc * 1.5 * exp(-max(h - 1.0, 0.0) * 0.16)); vec3 c = a * L + swieci;
         if (blysk > 0.0) { float fr = 0.05 + 0.95 * pow(1.0 - max(dot(n, oko), 0.0), 5.0); vec3 r = reflect(-oko, normalize(n + odch)); c += (mix((uNieb * 0.30 + uSlK * 0.07) * vec3(0.75, 0.80, 0.55), niebo(r), smoothstep(-0.04, 0.12, r.y - 0.10 - odch.x * 2.0)) * ao * (k == 14 ? 0.5 : fr) + uSlK * pow(max(dot(r, uSl), 0.0), k == 8 ? 24.0 : 160.0) * sl * (k == 8 ? 0.10 : 0.9)) * blysk; }
@@ -176,10 +178,10 @@ const autoD = () => klocki([{ s: [4.3, 0.75, 1.8], o: [0, 0.66, 0], c: [1, 1, 1]
 const LAKIER = [[.86, .87, .88], [.62, .64, .67], [.13, .14, .16], [.10, .20, .42], [.55, .07, .07], [.30, .32, .34], [.90, .90, .88], [.16, .27, .20], [.70, .55, .30]];
 
 export class Miasto {
-  static async wczytaj(i, renderer) { const kat = KAT[i], ark = arkuszU(i), [a, d, b, p] = await Promise.all([bin(kat + 'podloze.bin'), bin(kat + 'podloze_d.bin'), bin(kat + 'bryly.bin'), fetch(kat + 'plan.json').then((r) => r.json()), wczytajMapy(kat, renderer, i ? ark : U)]); return new Miasto(a, d, b, p, i, ark); }
+  static async wczytaj(i, renderer) { const kat = KAT[i], ark = arkuszU(i), [a, d, b, p] = await Promise.all([bin(kat + 'podloze.bin'), bin(kat + 'podloze_d.bin'), bin(kat + 'bryly.bin'), (MI.gz ? bin(kat + 'plan.json').then((b) => JSON.parse(new TextDecoder().decode(b))) : fetch(kat + 'plan.json').then((r) => r.json())), wczytajMapy(kat, renderer, i ? ark : U)]); return new Miasto(a, d, b, p, i, ark); }
   constructor(a, d, b, plan, nr, ark) {
     const sr = SRODKI[nr]; if (nr) przesun(plan, sr); this.nr = nr; this.ark = ark; this.wys = wysokosc(plan.H, sr);
-    this.plan = plan; this.g = new THREE.Group(); this.grunt = podloze(a, ark, sr, this.wys); this.gruntD = podloze(d, ark, sr, this.wys, this.grunt.children[0].material); this.kG = this.grunt.children.map((m) => [m, this.gruntD.children.find((q) => q.userData.k === m.userData.k)]); this.dom = bryly(b, 40, ark, sr); this.drz = new Drzewa(plan.drzewa, nr ? 160 : 340, false, ark); this.domC = calosc(this.dom, 0); this.gruntC = calosc(this.gruntD); for (const g of [this.grunt, this.gruntD, this.gruntC]) g.traverse((o) => { o.renderOrder = 1; }); this.drz.g.traverse((o) => { o.renderOrder = 3; }); this.g.add(this.grunt, this.gruntD, this.gruntC, this.dom, this.domC, this.drz.g);      // grunt po budynkach: zasłonięte miejsca nic nie kosztują; korony na końcu, bo mają miękkie brzegi
+    this.plan = plan; this.g = new THREE.Group(); this.grunt = podloze(a, ark, sr, this.wys); this.gruntD = podloze(d, ark, sr, this.wys, this.grunt.children[0].material); this.kG = this.grunt.children.map((m) => [m, this.gruntD.children.find((q) => q.userData.k === m.userData.k)]); this.dom = bryly(b, 40, ark, sr); this.drz = new Drzewa(plan.drzewa, nr ? MI.bliskie : 340, false, ark); this.domC = calosc(this.dom, 0); this.gruntC = calosc(this.gruntD); for (const g of [this.grunt, this.gruntD, this.gruntC]) g.traverse((o) => { o.renderOrder = 1; }); this.drz.g.traverse((o) => { o.renderOrder = 3; }); this.g.add(this.grunt, this.gruntD, this.gruntC, this.dom, this.domC, this.drz.g);      // grunt po budynkach: zasłonięte miejsca nic nie kosztują; korony na końcu, bo mają miękkie brzegi
     const r = los(4711), kol = () => LAKIER[Math.floor(r() * LAKIER.length)];
     const A = plan.auta, P = new Float32Array(A.length * 4), Q = new Float32Array(A.length * 4); A.forEach((x, i) => { P.set([x[0], x[1], x[2], x[3]], i * 4); Q.set([...kol(), 0.94 + r() * 0.14], i * 4); }); this.auta = drobneKafle(autoG(), P, Q, ark, sr, 2, 4, 8, autoD()); this.autaC = drobne(autoD(), P, Q, ark);
     const L = plan.latarnie, LP = new Float32Array(L.length * 4), LQ = new Float32Array(L.length * 4); L.forEach((x, i) => { LP.set([x[0], x[1], x[2], x[3]], i * 4); LQ.set([1, 1, 1, x[4] / 7.5], i * 4); }); this.lat = drobneKafle(klocki([{ s: [0.16, 7.5, 0.16], o: [0, 3.75, 0], c: [0.30, 0.32, 0.33], z: [0.7, 0.7] }, { s: [1.6, 0.12, 0.14], o: [0.75, 7.5, 0], c: [0.30, 0.32, 0.33] }, { s: [0.75, 0.16, 0.34], o: [1.45, 7.42, 0], c: [0.92, 0.88, 0.78], t: 5 }]), LP, LQ, ark, sr, 2, 4, 8, 0);
@@ -193,7 +195,7 @@ export class Miasto {
     if (!nr) this.ptaki(); this.krok(0, 0);
   }
   ptaki() { const n = 26, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.45, 0, 0, -0.5, 1.15, 0, -0.1, 0, 0, -0.5, 0, 0, 0.45, -1.15, 0, -0.1], 3)); const s = new Float32Array(n * 4), r = los(31); for (let i = 0; i < n; i++) s.set([r() * 6.28, 24 + r() * 26, 58 + r() * 22, 0.8 + r() * 0.5], i * 4); g.setAttribute('iS', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
-    this.pt = new THREE.Mesh(g, mat({ side: THREE.DoubleSide, v: 'attribute vec4 iS; void main(){ float a = iS.x + uC * 0.16 * iS.w, f = sin(uC * 9.0 * iS.w + iS.x * 7.0) * step(0.0, sin(uC * 0.7 + iS.x * 3.0)); vec3 p = position * 1.5; p.y += abs(p.x) * f * 0.7; float c = cos(-a), s = sin(-a); p.xz = mat2(c, s, -s, c) * p.xz; rzut(p + vec3(cos(a) * iS.y + 10.0 + 30.0 * sin(uC * 0.05), iS.z + 26.0 + 5.0 * sin(uC * 0.3 + iS.x), sin(a) * iS.y - 135.0 + 24.0 * cos(uC * 0.043))); }'.replace('attribute vec4 iS;', 'attribute vec4 iS; uniform float uC;'), uni: { uC: U.uCzas }, f: `void main(){ gl_FragColor = wyjscie(vec3(0.05, 0.05, 0.06) * (uNieb + uSlK * 0.4)); ${KONIEC} }` })); this.pt.frustumCulled = false; this.g.add(this.pt); }
+    this.pt = new THREE.Mesh(g, mat({ side: THREE.DoubleSide, v: `attribute vec4 iS; void main(){ float a = iS.x + uC * 0.16 * iS.w, f = sin(uC * 9.0 * iS.w + iS.x * 7.0) * step(0.0, sin(uC * 0.7 + iS.x * 3.0)); vec3 p = position * 1.5; p.y += abs(p.x) * f * 0.7; float c = cos(-a), s = sin(-a); p.xz = mat2(c, s, -s, c) * p.xz; rzut(p + vec3(cos(a) * iS.y + ${MI.ptaki[0].toFixed(1)} + 30.0 * sin(uC * 0.05), iS.z + 26.0 + 5.0 * sin(uC * 0.3 + iS.x), sin(a) * iS.y + (${MI.ptaki[1].toFixed(1)}) + 24.0 * cos(uC * 0.043))); }`.replace('attribute vec4 iS;', 'attribute vec4 iS; uniform float uC;'), uni: { uC: U.uCzas }, f: `void main(){ gl_FragColor = wyjscie(vec3(0.05, 0.05, 0.06) * (uNieb + uSlK * 0.4)); ${KONIEC} }` })); this.pt.frustumCulled = false; this.g.add(this.pt); }
   krok(dt, t) { if (!this.zag.length) return; this.zag.forEach((z, i) => { const a = z.k + t * z.v; this.zP.set([z.x + Math.cos(a) * z.r, 14.0 + Math.sin(t * 0.9 + i) * 0.06, z.z + Math.sin(a) * z.r, a + 1.5708], i * 4); }); this.zagle.geometry.attributes.iP.needsUpdate = true; }
   // ile szczegółów rysować: im dalej kafel, tym mniej (budynki, grunt, auta, latarnie). d2: do tylu metrów rynny i okna dachowe, d1: kominy, lukarny, balkony
   szczegol(oko, d1, d2) {
@@ -218,7 +220,7 @@ class Ruch {
   }
 }
 // Całe miasto: arkusze doczytywane po kolei, wspólny ruch, wspólna wysokość terenu.
-export class Prenzlau {
+export class Prenzlau {      // także Kołobrzeg: dane bierze z miasta.js
   constructor() { this.g = new THREE.Group(); this.L = []; this.ruch = new Ruch(); this.g.add(this.ruch.g); this._j = 1; this.oko = new THREE.Vector3(1e9, 0, 0); }
   async wczytaj(i, renderer) { const m = await Miasto.wczytaj(i, renderer); m.drz.jakosc = this._j; this.L[i] = m; this.g.add(m.g); this.ruch.dodaj(i, m.ark); this.oko.set(1e9, 0, 0); return m; }
   wys(x, z) { const i = ktory(x, z), m = this.L[i] || this.L[0]; return m.wys(x, z); }

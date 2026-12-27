@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { szumTex } from '../szum.js';
 import { SX, SZ, SRODKI, O } from './arkusze.js';
+import { MI } from './miasta.js';
 
 // Światło makiety. Wszystko liczone w metrach miasta (1 m = 1 mm na stole), więc makietę można przesuwać i skalować bez ruszania cieni.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = (r, g, b) => new THREE.Color(r, g, b);
@@ -37,7 +38,7 @@ export const GLSL_F = `uniform vec2 uArk; precision highp sampler2DShadow; preci
   // cień śmigłowca liczony wprost: kadłub z belką i przejrzysty krąg wirnika
   float cien(vec3 p, vec3 n){ float c = cienM(p, n); if (uHel.w > 0.0 && c > 0.0) { vec3 k = p - uHel.xyz; float t = -dot(k, uSl); if (t > 0.0 && t < 260.0 && uSl.y > 0.05) { vec3 q = k + uSl * t; float a = dot(q, uHelK), m = 0.12 + t * 0.012, l = length(q - uHelK * a), g = a > -1.6 ? 1.0 : mix(1.0, 0.24, smoothstep(-1.6, -3.0, a)); float b = smoothstep(g + m, g - m, l) * smoothstep(-6.4 - m, -6.4 + m, a) * smoothstep(2.6 + m, 2.6 - m, a); vec2 w = k.xz + uSl.xz * ((2.0 - k.y) / uSl.y); b = max(b, 0.20 * smoothstep(5.1 + m, 5.1 - m, length(w))); c *= 1.0 - b * smoothstep(260.0, 120.0, t); } } return c; }
   // widoczność nieba z objętości: h = metry nad gruntem, n = normalna
-  float obj(vec3 p, vec3 n, float h){ float l = clamp((h - 1.25) / 2.5, 0.0, 11.0), l0 = floor(l); vec3 q = vec3((p.x - uArk.x) / 1000.0 + 0.5, (p.z - uArk.y) / 1580.0 + 0.5, (l + 0.5) / 12.0); vec4 o = texture(uObj, q), w = vec4(max(n.x, 0.0), max(-n.x, 0.0), max(n.z, 0.0), max(-n.z, 0.0)) + 0.12 + 0.5 * abs(n.y); return pow(dot(o, w) / dot(w, vec4(1.0)), 1.43); }
+  float obj(vec3 p, vec3 n, float h){ float l = clamp((h - 1.25) / 2.5, 0.0, 11.0), l0 = floor(l); vec3 q = vec3((p.x - uArk.x) / ${SX.toFixed(1)} + 0.5, (p.z - uArk.y) / ${SZ.toFixed(1)} + 0.5, (l + 0.5) / 12.0); vec4 o = texture(uObj, q), w = vec4(max(n.x, 0.0), max(-n.x, 0.0), max(n.z, 0.0), max(-n.z, 0.0)) + 0.12 + 0.5 * abs(n.y); return pow(dot(o, w) / dot(w, vec4(1.0)), 1.43); }
   vec3 mglaK(vec3 k){ float s = max(dot(k, uSl), 0.0); return uHor * 0.93 + uSlK * (pow(s, 6.0) * 0.07 + pow(s, 48.0) * 0.10) * smoothstep(-0.05, 0.10, uSl.y); }
   vec3 mgla(vec3 c){ if (uMgla <= 0.0) return c; vec3 k = vM - vOko; float d = length(k); return mix(c, mglaK(k / d), 1.0 - exp(-pow(d * uMgla, 1.35))); }
   vec3 niebo(vec3 r){ float h = clamp(r.y, 0.0, 1.0); return mix(uHor, uNieb * 0.95, pow(h, 0.45)); }
@@ -68,7 +69,7 @@ export class Cien {
   krok() {      // true, gdy cień był liczony
     const s = U.uSl.value; if (!this.brudny && s.distanceToSquared(this.ost) < 1e-7) return false; this.brudny = false; this.ost.copy(s); const k = this.kam, [ax, az] = SRODKI[this.i], c = V(ax, 18, az); k.position.copy(c).addScaledVector(s, 1400); k.up.set(0, 1, 0); k.lookAt(c); k.updateMatrixWorld(true);
     // ciasne objęcie makiety w układzie światła
-    const inv = k.matrixWorldInverse.copy(k.matrixWorld).invert(), b = new THREE.Box3(); for (const [x, z] of O.kadry[this.i]) for (const y of [10, 45]) b.expandByPoint(V(x, y, z).applyMatrix4(inv)); if (this.i === 0) b.expandByPoint(V(19, 98, -135).applyMatrix4(inv)); const zp = this.i ? 14 : 4; k.left = b.min.x - zp; k.right = b.max.x + zp; k.bottom = b.min.y - zp; k.top = b.max.y + zp; k.near = -b.max.z - 90; k.far = -b.min.z + 60; k.updateProjectionMatrix();
+    const inv = k.matrixWorldInverse.copy(k.matrixWorld).invert(), b = new THREE.Box3(); for (const [x, z] of O.kadry[this.i]) for (const y of MI.cienY) b.expandByPoint(V(x, y, z).applyMatrix4(inv)); if (this.i === 0) b.expandByPoint(V(...MI.wieza).applyMatrix4(inv)); const zp = this.i ? 14 : 4; k.left = b.min.x - zp; k.right = b.max.x + zp; k.bottom = b.min.y - zp; k.top = b.max.y + zp; k.near = -b.max.z - 90; k.far = -b.min.z + 60; k.updateProjectionMatrix();
     this.ark.uCienM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(inv);
     const r = this.r, xr = r.xr.enabled, rt = r.getRenderTarget(), ac = r.autoClear; r.xr.enabled = false; r.setRenderTarget(this.rt); r.autoClear = true; r.render(this.scena, k); r.setRenderTarget(rt); r.xr.enabled = xr; r.autoClear = ac; return true;
   }

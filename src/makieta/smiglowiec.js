@@ -1,3 +1,4 @@
+import { MI } from './miasta.js';
 import * as THREE from 'three';
 import { mat, KONIEC, U } from './swiatlo.js';
 import { O } from './arkusze.js';
@@ -59,7 +60,7 @@ const HF = `varying vec3 vN, vP; varying vec4 vK; uniform float uKab, uBlysk; un
     if (pol > 0.0 || wn > 0.0) { vec3 r = reflect(-oko, n); float fr = 0.045 + 0.955 * pow(1.0 - max(dot(n, oko), 0.0), 5.0); vec3 ot = mix((uNieb * 0.30 + uSlK * 0.09) * vec3(0.72, 0.80, 0.50), niebo(r), smoothstep(-0.10, 0.08, r.y)); float s = max(dot(r, uSl), 0.0); c += (ot * fr * (t == 2 ? 4.0 : 1.0) + uSlK * (pow(s, 300.0) * 3.0 + pow(s, 30.0) * 0.10) * sl) * mix(pol, 1.6, wn); }
     gl_FragColor = wyjscie(c); ${KONIEC} }`;
 
-function napis() { const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 80); x.fillStyle = '#fff'; x.font = 'italic 800 66px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PRENZLAU', 256, 43); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+function napis() { const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 80); x.fillStyle = '#fff'; x.font = 'italic 800 66px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(MI.nazwa.toUpperCase(), 256, 43, 500); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 
 function kadlub() {
   const W = new Worek(), zf = (v) => { const q = v * 2 - 0; return v < 0.5 ? -2.86 + 2.86 * (1 - Math.cos(q * 1.5708)) * 1.0 : (v - 0.5) * 13; };
