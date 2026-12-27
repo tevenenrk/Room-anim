@@ -151,6 +151,29 @@ Ta trasa jest dopracowana do oglądania z wysokości oczu:
 Rozmieszczenie drobiazgów jest zmyślone; budynki, ulice, murki, ławki, latarnie i nazwy lokali pochodzą z mapy. Dom na środku placu Ratuszowego, którego nie ma,
 został usunięty (`USUN` w `podloze.py`), a tam, gdzie ulica przechodzi pod budynkiem, powstaje brama ze sklepieniem (`brama` w `budynki.mjs`).
 
+### Trasa: molo → latarnia
+
+Drugi przycisk, **Trasa: molo → latarnia** (w goglach „Do latarni” na tablicy), prowadzi bulwarem Jana Szymańskiego wzdłuż plaży pod latarnię morską: około 550 m,
+z końcem na placu przed murem fortu. Działa tak samo jak trasa do ratusza, a z tablicy można w każdej chwili przejść z jednej trasy na drugą.
+
+Bulwar i okolica latarni są dopracowane według zdjęć z Wikimedia Commons (kategorie „Jan Szymański boulevard in Kołobrzeg”, „Kołobrzeg Lighthouse”,
+„Poland's Wedding to the Sea monument in Kołobrzeg”):
+
+- szara kostka z ciemnymi falistymi pasami i obrzeżem, od plaży betonowy murek ze stalową barierką, zejścia z desek z poręczami i niebieską tablicą,
+- od lądu niski kamienny murek pod drzewami, ławki przodem do morza, kosze, stoiska malarzy (obrazy oparte o murek, sztalugi, wieszak z chustami), wózki pod parasolami,
+  głaz „Bulwar im. J. Szymańskiego” z kotwicą przy molo, budka z goframi,
+- restauracje koło latarni: cegła i drewno, przeszklony parter, taras piętra z pergolą; naprzeciw nich tarasy nad plażą z białymi parasolami, stolikami i krzesłami;
+  szyldy z prawdziwymi nazwami lokali z mapy,
+- latarnia: ceglany pierścień muru z fryzem arkadek i czarną balustradą (obrys z mapy), taras do fortu, wieżyczka z daszkiem nad drzwiami, tablica „Zginęli na morzu”
+  z tablicami pamiątkowymi, pomnik rybaka na cokole, plac z czerwonego klinkieru; wieża bez lizen, z fryzem pod galerią, białą nadbudówką i laterną pod ciemnym stożkiem.
+
+Z mapy pochodzą: przebieg bulwaru, obrysy budynków i muru fortu, ścieżki, ławki, latarnie, nazwy lokali. Zmyślone albo dobrane na oko: rozstaw ławek, stoisk, parasoli i zejść,
+wzór pasów na kostce, wygląd restauracji i budek, postać rybaka, miejsce tablicy i wieżyczki na murze (na mapie mur ma od wschodu przerwę; tu jest zamknięty ścianą z tablicą).
+Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam dwumetrowy garb, którego na zdjęciach nie ma.
+
+- `narzedzia/kolobrzeg/bulwar.mjs`: murek, barierki, zejścia, ławki, stoiska, tarasy, restauracje i budka przy bulwarze; latarnia z murem jest w `morskie.mjs`
+- `narzedzia/kolobrzeg/trasa.mjs` zapisuje też `assets/kolobrzeg/trasa2.json`; trasy są wypisane w `src/makieta/miasta.js` (`trasy`)
+
 - `narzedzia/kolobrzeg/trasa.mjs`: przebieg trasy po sieci chodników → `assets/kolobrzeg/trasa.json`
 - `narzedzia/kolobrzeg/szyldy.py`: szyldy, tabliczki i znaki przy trasie → `szyldy.json.gz`, rysuje je `src/makieta/szyldy.js`
 
