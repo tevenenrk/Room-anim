@@ -55,8 +55,8 @@ export class CienLampy {
   ustaw(p) { U.uLampP.value.copy(p); this.kam.position.set(p.x, p.y, p.z); this.kam.up.set(0, 0, 1); this.kam.lookAt(p.x, 0, p.z); this.kam.updateMatrixWorld(true); this.kam.updateProjectionMatrix(); U.uLampM.value.multiplyMatrices(this.kam.projectionMatrix, this.kam.matrixWorldInverse); }
   // obiekt rzuca cień: jego bliźniak z materiałem głębi rysuje się oczami lampy
   dodaj(o, mat) { const m = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mat, o.count) : new THREE.Mesh(o.geometry, mat); if (o.isInstancedMesh) m.instanceMatrix = o.instanceMatrix; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; this.sc.add(m); this.pary.push([o, m]); return m; }
-  krok(renderer) {
-    let n = 0; for (const [o, m] of this.pary) { let w = o.visible; for (let p = o.parent; w && p; p = p.parent) w = p.visible; m.visible = w; if (w) { n++; m.matrixWorld.copy(o.matrixWorld); if (o.isInstancedMesh) m.count = o.count; } }
+  krok(renderer) {      // stale: w scenie cieni jest coś, co rysuje się bez bliźniaka (ludzie)
+    let n = this.stale ? 1 : 0; for (const [o, m] of this.pary) { let w = o.visible; for (let p = o.parent; w && p; p = p.parent) w = p.visible; m.visible = w; if (w) { n++; m.matrixWorld.copy(o.matrixWorld); if (o.isInstancedMesh) m.count = o.count; } }
     if (!n && !this.byl) return; this.byl = n; const x = renderer.xr.enabled, t = renderer.getRenderTarget(), a = renderer.autoClear; renderer.xr.enabled = false; renderer.setRenderTarget(this.rt); renderer.autoClear = false; renderer.clear(true, true, false); if (n) renderer.render(this.sc, this.kam); renderer.setRenderTarget(t); renderer.xr.enabled = x; renderer.autoClear = a;
   }
 }

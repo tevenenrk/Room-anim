@@ -4,6 +4,7 @@ const L = [
   ['dino', J('Dinozaury', 'Dinosaurs'), './index.html', J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.')],
   ['rakieta', J('Rakieta', 'Rocket'), './rakieta.html', J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.')],
   ['magia', J('Magiczny pokój', 'Magic room'), './magia.html', J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.')],
+  ['gosc', J('Gość', 'Visitor'), './gosc.html', J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.')],
   ['makieta', 'Prenzlau', './makieta.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
   ['kolobrzeg', 'Kołobrzeg', './kolobrzeg.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
   ['skaner', J('Skaner pokoju', 'Room scanner'), './skaner.html', J('Obejdź pokój w goglach i zrób jego model.', 'Walk around a room in the headset and make its model.')],

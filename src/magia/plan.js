@@ -18,7 +18,10 @@ export class Plan {
   // odległość każdej kratki od najbliższej przeszkody między wysokościami y0 i y1
   mapa(y0, y1, bez = /^$/) {
     const { nx, nz } = this, { x0, z0 } = this.pk, m = new Uint8Array(nx * nz); for (const [n, a, b, c, d, e, f] of this.B) { if (bez.test(n) || d < y0 || c > y1) continue; for (let i = Math.max(0, Math.floor((a - x0) / KR)); i <= Math.min(nx - 1, Math.floor((b - x0) / KR)); i++) for (let j = Math.max(0, Math.floor((e - z0) / KR)); j <= Math.min(nz - 1, Math.floor((f - z0) / KR)); j++) m[j * nx + i] = 1; }
-    const D = new Float32Array(nx * nz).fill(9); for (let k = 0; k < D.length; k++) if (m[k]) D[k] = 0; const p = (k, q, w) => { if (D[q] + w < D[k]) D[k] = D[q] + w; }, r = KR, s = KR * 1.414;
+    return this.odleglosci(m);
+  }
+  odleglosci(m) {      // m: 1 = zajęta kratka
+    const { nx, nz } = this, D = new Float32Array(nx * nz).fill(9); for (let k = 0; k < D.length; k++) if (m[k]) D[k] = 0; const p = (k, q, w) => { if (D[q] + w < D[k]) D[k] = D[q] + w; }, r = KR, s = KR * 1.414;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (i) p(k, k - 1, r); if (j) { p(k, k - nx, r); if (i) p(k, k - nx - 1, s); if (i < nx - 1) p(k, k - nx + 1, s); } }
     for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (i < nx - 1) p(k, k + 1, r); if (j < nz - 1) { p(k, k + nx, r); if (i < nx - 1) p(k, k + nx + 1, s); if (i) p(k, k + nx - 1, s); } } return D;
   }

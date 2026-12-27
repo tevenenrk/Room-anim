@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mat, KONIEC, U, CienRuchu } from './swiatlo.js';
 import { ktory } from './arkusze.js';
 import { klocki, drobneMat } from './miasto.js';
-import { Tlum, OBSADA, WIERZ_L, PIX_L, barwy } from '../ludzie/tlum.js';
+import { Tlum, OBSADA, WIERZ_L, PIX_L, barwy, matCienO } from '../ludzie/tlum.js';
 import { Cialo, kat, dojdz } from '../ludzie/cialo.js';
 import { Auta } from './auta.js';
 
@@ -15,7 +15,6 @@ export const matOsoba = (ark) => ({ uni, dal }) => mat({ ark, uni, side: THREE.D
     vec3 c = a * swiatlo(N, ao, sl, lam); c += a * uSlK * sk * vec3(0.42, 0.13, 0.07) * smoothstep(-0.45, 0.10, nl) * smoothstep(0.55, 0.0, nl) * mix(sl, 1.0, 0.25);      // światło prześwieca przez skórę na granicy cienia
     ${'' /* połysk skóry, włosów i materiału */}vec3 h = normalize(oko + uSl); float nh = max(dot(N, h), 0.0), al2 = sz * sz * sz * sz, dd = nh * nh * (al2 - 1.0) + 1.0, fr = 0.035 + 0.965 * pow(1.0 - max(dot(oko, h), 0.0), 5.0); c += uSlK * max(nl, 0.0) * sl * fr * min(al2 / (3.1416 * dd * dd) * 0.25, 6.0); vec3 r = reflect(-oko, N); c += niebo(r) * ao * (0.03 + 0.55 * (1.0 - sz) * pow(1.0 - max(dot(N, oko), 0.0), 4.0)) * (1.0 - sz * 0.7); c += a * uNieb * 0.22 * ao * pow(1.0 - max(dot(N, oko), 0.0), 3.0);
     gl_FragColor = vec4(max(mgla(c), 0.0), al); ${KONIEC} }` });
-const matCienO = ({ uni }) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: uni, vertexShader: `${WIERZ_L.replace(/varying vec2 vU;.*?varying float vMy;/s, 'vec2 vU; vec3 vN; int vKl; vec4 vK1, vK2, vK3; float vMy;')} void main(){ vec3 n; gl_Position = projectionMatrix * viewMatrix * vec4(osoba(n), 1.0); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }' });
 
 export class Przechodnie {
   constructor({ renderer, miasto, ulice }) {

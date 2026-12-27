@@ -20,6 +20,9 @@ export const PIX_L = `uniform sampler2D uSkora, uNorma; uniform float uZnorm; va
     if (vKl == 0) { a = mix(vK3.rgb * 0.75, a, t.a); skora = t.a; szor = 0.50; } else if (vKl == 1) a = mix(a, vK1.rgb * l * 1.9, vK1.a); else if (vKl == 2) a = mix(a, vK2.rgb * l * 1.9, vK2.a); else if (vKl == 3) { a *= vK3.rgb * 4.0; al = clamp((t.a - 0.38) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0); szor = 0.42; } else if (vKl == 6) { al = clamp((t.a - 0.35) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0); a *= 0.5; } else if (vKl == 7) szor = 0.06; else if (vKl == 8) { szor = 0.25; a *= 0.55; } else szor = 0.55;
     if (uZnorm > 0.0 && vKl < 6) { vec3 dx = dFdx(P), dy = dFdy(P); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 q1 = cross(dy, N), q0 = cross(N, dx), T = q1 * ux.x + q0 * uy.x, B = q1 * ux.y + q0 * uy.y; float de = max(dot(T, T), dot(B, B)), sk = de == 0.0 ? 0.0 : inversesqrt(de); vec3 n = texture2D(uNorma, vU).xyz * 2.0 - 1.0; N = normalize(T * n.x * sk * uZnorm + B * n.y * sk * uZnorm + N * n.z); } return a; }`;
 
+// głębia do mapy cieni
+export const matCienO = ({ uni }) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: uni, vertexShader: `${WIERZ_L.replace(/varying vec2 vU;.*?varying float vMy;/s, 'vec2 vU; vec3 vN; int vKl; vec4 vK1, vK2, vK3; float vMy;')} void main(){ vec3 n; gl_Position = projectionMatrix * viewMatrix * vec4(osoba(n), 1.0); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }' });
+
 class Postac {
   static async wczytaj(n, duze = false) { const [b, m, no] = await Promise.all([rozpakuj(BAZA + n + '.bin.gz'), obraz(BAZA + n + (duze ? '' : '_1k') + '.webp', true, 8), obraz(BAZA + n + '_n.webp', false)]); return new Postac(n, b, m, no); }
   constructor(n, b, mapa, norma) {

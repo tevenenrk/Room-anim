@@ -107,6 +107,16 @@ Skąd co pochodzi: obrysy budynków, ulice i woda są z mapy, teren z pomiaru wy
 z atlasu budynków albo z liczby pięter. **Wymyślone, żeby pasowały do miejsca:** elewacje zwykłych domów, kolory, okna, statki, kutry, pociągi, kosze i parawany na plaży,
 parasole na rynku, ludzie, auta, ławki i latarnie. Zabytki mają wymiary z opisów, a detale uproszczone; stron, których nie ma na zdjęciach, trzeba było się domyślić.
 
+### Na ziemi: ludzie, auta i rozmowy
+
+Nisko nad miastem i na ziemi pojawiają się przechodnie i jadące auta. Po wylądowaniu przycisk **Wysiądź** (klawisz F) stawia Cię na ulicy i możesz chodzić.
+Podejdź do kogoś albo naciśnij **Zagadaj** (T, w goglach A lub X), a ta osoba się odwróci i przywita. Z kluczem Gemini odpowiada głosem na pytania o miasto i drogę,
+prowadzi do wybranego miejsca, oprowadza, idzie z Tobą, wsiada do śmigłowca i mówi, dokąd lecieć. Bez klucza to samo robią przyciski, ale postać zna tylko gotowe zdania.
+Wszystkie osoby są zmyślone. Sklepy i lokale pochodzą z mapy (Overture, OpenStreetMap) i mogły się zmienić.
+
+- `src/makieta/ulice.js`: sieć chodników i wyznaczanie tras, `ludzie.js`: przechodnie, `auta.js`: ruch uliczny, `pieszo.js`: chodzenie, `rozmowca.js`: co rozmówca wie i umie
+- `narzedzia/kolobrzeg/piesi.py`, `chod.py`, `krawezniki.py`: chodniki, miejsca i krawężniki z mapy
+
 - `src/makieta/miasta.js`: dane obu miast, `src/makieta/kolobrzeg.js`: morze, plaża, bruk i tabliczki. Reszta silnika jest wspólna z Prenzlau.
 - `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `drobne.mjs` to mosty, port, plaża, latarnie i ławki,
   `budynki.mjs` pozostałe domy. Wynik trafia do `assets/kolobrzeg` (pliki binarne są spakowane).
@@ -137,9 +147,34 @@ i z miejsca, w którym siedzisz, więc tryb działa też z pokojem ze skanera. B
 - `krasnale.js`, `los.js`, `czolg.js`, `wrozki.js`, `woda.js`, `las.js`, `rzeczy.js`, `dzwiek.js`: postacie, woda, zimowy las za ścianą, drobiazgi i dźwięk
 - `narzedzia/magia/`: skrypty Pythona (Blender jako biblioteka `bpy`), którymi powstały modele, oraz muzyka i głosy. Krasnoludki mówią zmyślonym językiem.
 
+## Gość
+
+`gosc.html`: jesteś w swoim pokoju, a model pokoju jest niewidoczny (albo ledwo widoczny, do wyboru w menu). Ktoś puka, wchodzi drzwiami, zamyka je za sobą, wita się,
+siada na kanapie i rozmawia z Tobą głosem. Model dalej działa w tle: meble zasłaniają gościa, jego cień pada na prawdziwą podłogę i ściany, a gość chodzi tylko tam, gdzie jest wolne miejsce.
+
+- Gość siada tak, żeby Cię widzieć i nie zająć Twojego miejsca. Możesz też wskazać podłogę albo siedzisko i nacisnąć spust (na komputerze: kliknąć).
+- Umie usiąść, wstać, podejść do Ciebie albo do rzeczy w pokoju, rozejrzeć się, pokazać coś ręką, pomachać i wyjść. Wystarczy o to poprosić albo użyć przycisków.
+- Przed zaproszeniem wybierasz osobę i drzwi. Wybrane drzwi na chwilę się otwierają, żeby było widać, które to.
+- W goglach B lub Y otwiera menu, A lub X wycisza mikrofon. Gdy choinki już nie ma w pokoju, wyłącz ją w menu **Obraz**, bo inaczej niewidoczna choinka będzie zasłaniać gościa.
+- Tryb działa też z pokojem ze skanera.
+
+Kod: `src/gosc/gosc.js` (wizyta, chodzenie, polecenia), `miejsca.js` (gdzie da się usiąść i dojść), `drzwi.js` (skrzydło i korytarz), `dzwieki.js` (pukanie, klamka, kroki).
+
+## Rozmowy głosem (Gemini)
+
+Rozmowy w „Gościu” i w Kołobrzegu idą prosto z przeglądarki do Gemini Live API Google, z Twoim własnym kluczem.
+
+1. Utwórz klucz na stronie [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+2. Na stronie trybu naciśnij **Rozmowy głosem** i wklej klucz. Zrób to w tej przeglądarce, w której będziesz rozmawiać, czyli do rozmów w goglach w przeglądarce gogli.
+3. Zgódź się na mikrofon, gdy przeglądarka zapyta.
+
+Klucz zostaje w pamięci tej przeglądarki i jest wysyłany tylko do Google. Nie ma go w kodzie strony i nie wpisuj go tam, bo repozytorium jest publiczne.
+Google dostaje Twój głos, to, co napiszesz, i opis miejsca: w Kołobrzegu okolicę, w „Gościu” listę mebli z modelu pokoju. Obraz z kamer nie jest wysyłany.
+Kod: `src/rozmowa/` (`gemini.js` połączenie, `dzwiek.js` mikrofon i głos, `rozmowa.js` napisy, usta i gesty, `klucz.js` okno klucza, `osoby.js` imiona i głosy).
+
 ## Skaner pokoju
 
-`skaner.html`: robi z pokoju model do „Magicznego pokoju”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
+`skaner.html`: robi z pokoju model do „Magicznego pokoju” i „Gościa”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
 
 1. **Skan**: gogle podają ściany, drzwi, okna i bryły mebli. Można poprawić stary skan albo zrobić nowy.
 2. **Zdjęcia**: chodzisz powoli po pokoju, a kamera gogli robi zdjęcia sama, gdy widzi coś nowego i głowa jest spokojna. Spust robi zdjęcie ręcznie.
@@ -188,4 +223,5 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
   NASA; Solar System Scope (CC BY 4.0).
 - Rakieta i stanowisko startowe pochodzą z `vr-cosmos` (tryb Rakieta). Głos odliczania: model Kokoro-82M (Apache 2.0),
   zmieniony na brzmienie radiowe. Muzyka i pozostałe dźwięki rakiety powstały w tym repozytorium.
+- Ludzie w Kołobrzegu i „Gościu”: zbudowani skryptami `narzedzia/ludzie/` z zasobów MakeHuman (ciała, ubrania i włosy na licencji CC0); szkielet, chód, siadanie i gesty liczy `src/ludzie/cialo.js`.
 - Biblioteki: three.js (MIT) i Rapier (Apache 2.0), licencje w `vendor/`.

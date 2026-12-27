@@ -1,0 +1,13 @@
+import { audio } from '../rozmowa/dzwiek.js';
+// Pukanie, klamka, kroki i kanapa: krótkie dźwięki liczone na miejscu, ustawione w przestrzeni względem głowy słuchacza.
+let szumB = null; const szum = (c) => { if (szumB) return szumB; szumB = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = szumB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return szumB; };
+function uderz(c, wy, t, { f = 300, q = 0.8, typ = 'lowpass', a = 0.002, d = 0.06, v = 1, ton = 0, tv = 0 }) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = szum(c); s.loop = true; b.type = typ; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + a + d); s.connect(b).connect(g).connect(wy); s.start(t, Math.random() * 0.8); s.stop(t + a + d + 0.02); if (ton) { const o = c.createOscillator(), h = c.createGain(); o.frequency.setValueAtTime(ton * 1.25, t); o.frequency.exponentialRampToValueAtTime(ton * 0.8, t + d); h.gain.setValueAtTime(tv, t); h.gain.exponentialRampToValueAtTime(0.0008, t + d * 1.2); o.connect(h).connect(wy); o.start(t); o.stop(t + d * 1.3); } }
+const D = {
+  pukanie: (c, w, t) => { for (const [o, v] of [[0, 0.8], [0.17, 0.95], [0.35, 1]]) uderz(c, w, t + o, { f: 1100, d: 0.045, v: 0.55 * v, ton: 165, tv: 0.55 * v }); },
+  klamka: (c, w, t) => { uderz(c, w, t, { f: 2600, typ: 'bandpass', q: 3, d: 0.03, v: 0.5 }); uderz(c, w, t + 0.11, { f: 1700, typ: 'bandpass', q: 4, d: 0.04, v: 0.45, ton: 320, tv: 0.08 }); uderz(c, w, t + 0.2, { f: 420, a: 0.25, d: 0.7, v: 0.05 }); },
+  zamkniete: (c, w, t) => { uderz(c, w, t, { f: 420, d: 0.12, v: 0.6, ton: 95, tv: 0.5 }); uderz(c, w, t + 0.05, { f: 2300, typ: 'bandpass', q: 3, d: 0.03, v: 0.35 }); },
+  krok: (c, w, t) => uderz(c, w, t, { f: 380 + Math.random() * 160, d: 0.07, v: 0.17, ton: 82 + Math.random() * 12, tv: 0.13 }),
+  kanapa: (c, w, t) => { uderz(c, w, t, { f: 520, a: 0.09, d: 0.5, v: 0.13 }); uderz(c, w, t + 0.05, { f: 150, a: 0.03, d: 0.25, v: 0.3 }); },
+};
+// p: miejsce względem głowy (x w prawo, y w górę, z w tył)
+export function graj(n, p, glosno = 1) { const c = audio(); if (!c || c.state !== 'running') return; const g = c.createGain(), k = c.createPanner(); g.gain.value = glosno; k.panningModel = 'HRTF'; k.refDistance = 1.5; k.rolloffFactor = 0.8; k.positionX ? (k.positionX.value = p.x, k.positionY.value = p.y, k.positionZ.value = p.z) : k.setPosition(p.x, p.y, p.z); g.connect(k).connect(c.destination); D[n](c, g, c.currentTime + 0.01); setTimeout(() => k.disconnect(), 1800); }
