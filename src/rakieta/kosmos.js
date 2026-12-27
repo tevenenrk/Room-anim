@@ -16,25 +16,38 @@ const KROPKA = 'varying vec3 c; void main(){ float d = length(gl_PointCoord - 0.
 // Promień idzie przez dysk krótkimi krokami; z góry wychodzi dokładnie obraz z tekstury, z boku widać jego grubość.
 const GALAKTYKA = /* glsl */`
 float ziarno(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec3 ramiona(vec2 p) { vec2 u = p + 0.5; if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) return vec3(0.0); return ATLAS(u); }
+// rozmycie tekstury liczone z rozstawu promieni, a nie zostawione karcie: na brzegu dysku karta zgadywała i rysowała wokół galaktyk cienki krąg
+vec3 ramiona(vec2 p, vec2 gx, vec2 gy) { vec2 u = p + 0.5; if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) return vec3(0.0); return ATLAS(u); }
 // o – oko, d – kierunek (układ galaktyki, średnica = 1), h – skala grubości dysku, zg – (promień zgrubienia, spłaszczenie, siła)
 vec3 galaktyka(vec3 o, vec3 d, float h, vec3 zg, float pyl) {
-  float dy = abs(d.y) < 1e-4 ? 1e-4 : d.y, g = 2.6 * h, a = (g - o.y) / dy, b = (-g - o.y) / dy, t0 = max(min(a, b), 0.0), t1 = max(a, b);
+  vec2 ddx = dFdx(d).xz, ddy = dFdy(d).xz; float dy = abs(d.y) < 1e-4 ? 1e-4 : d.y, g = 2.6 * h, a = (g - o.y) / dy, b = (-g - o.y) / dy, t0 = max(min(a, b), 0.0), t1 = max(a, b);
   vec2 oz = o.xz, dz = d.xz; float A = max(dot(dz, dz), 1e-6), B = dot(oz, dz), D = B * B - A * (dot(oz, oz) - 0.235); vec3 s = vec3(0.0);
-  float tm = -o.y / dy, tau = 0.0; if (tm > 0.0 && pyl > 0.0) { vec2 q = oz + dz * tm; float r = length(q); tau = pyl * smoothstep(0.46, 0.30, r) * smoothstep(0.02, 0.10, r) * min(1.0 / abs(dy), 9.0); } float cien = exp(-tau);
+  float tm = -o.y / dy, tau = 0.0; vec2 pt = oz + dz * tm, gpx = dFdx(pt), gpy = dFdy(pt); if (tm > 0.0 && pyl > 0.0) { vec2 q = oz + dz * tm; float r = length(q); tau = pyl * smoothstep(0.46, 0.30, r) * smoothstep(0.02, 0.10, r) * min(1.0 / abs(dy), 9.0); } float cien = exp(-tau);
   if (D > 0.0) { D = sqrt(D); t0 = max(t0, (-B - D) / A); t1 = min(t1, (-B + D) / A);
-    if (t1 > t0) { float k = (t1 - t0) / float(KROKI), t = t0 + k * ziarno(gl_FragCoord.xy); for (int i = 0; i < KROKI; i++) { vec3 p = o + d * t; s += ramiona(p.xz) * exp(-abs(p.y) / h) * (t > tm ? cien : 1.0); t += k; } s *= k / (2.0 * h) * 1.08; s = s / (1.0 + 0.45 * s); } }
+    if (t1 > t0) {
+      // patrząc na dysk nie całkiem z boku, ramiona bierzemy z miejsca, w którym promień przebija jego płaszczyznę: są wtedy ostre, bez smug
+      float os = tm > 0.0 ? smoothstep(0.02, 0.16, abs(dy)) * smoothstep(0.8 * h, 3.0 * h, abs(o.y)) : 0.0;
+      if (os < 0.995) { float k = (t1 - t0) / float(KROKI), t = t0 + k * ziarno(gl_FragCoord.xy); for (int i = 0; i < KROKI; i++) { vec3 p = o + d * t; s += ramiona(p.xz, ddx * t, ddy * t) * exp(-abs(p.y) / h) * (t > tm ? cien : 1.0); t += k; } s *= k / (2.0 * h) * 1.08; }
+      if (os > 0.0 && dot(pt, pt) < 0.235) s = mix(s, OSTRE(pt, gpx, gpy) * 0.54 * (1.0 + cien) / max(abs(dy), 0.05), os); else s *= 1.0 - os; s = s / (1.0 + 0.45 * s); } }
   // zgrubienie: kula gwiazd spłaszczona wzdłuż osi; całka gęstości wzdłuż promienia ma prosty wzór
   vec3 e = vec3(1.0, 1.0 / zg.y, 1.0) / zg.x, O = o * e, V = d * e; float v2 = dot(V, V), tc = -dot(O, V) / v2; if (tc > 0.0) { float q = dot(O, O) - tc * tc * v2; s += vec3(1.0, 0.80, 0.52) * zg.z * (exp(-q) * 0.55 + exp(-q * 9.0) * 0.9) * (tc > tm ? cien : 1.0); }
   return s;
 }`;
+
+// powtarzalny szum 512 × 512: R – obłoki, G – włókna; mapa pomniejszeń sama wygładza go z daleka
+function szumKosmosu() {
+  const N = 512, r = los(90210), T = new Float32Array(N * N), W = new Float32Array(N * N), d = new Uint8Array(N * N * 4), okt = (m) => { const G = new Float32Array(m * m).map(() => r()); return (x, y) => { const u = (x * m) / N, v = (y * m) / N, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), I = (i + 1) % m, J2 = (j + 1) % m; return (G[j * m + i] * (1 - p) + G[j * m + I] * p) * (1 - q) + (G[J2 * m + i] * (1 - p) + G[J2 * m + I] * p) * q; }; };
+  let a = 1; for (const m of [4, 8, 16, 32, 64, 128]) { const f = okt(m), g = okt(m); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { T[y * N + x] += (f(x, y) - 0.5) * a; W[y * N + x] += (1 - Math.abs(g(x, y) * 2 - 1)) ** 2 * a; } a *= 0.62; }
+  for (let i = 0; i < N * N; i++) { d[i * 4] = clamp(0.5 + T[i] * 0.75, 0, 1) * 255; d[i * 4 + 1] = clamp(W[i] / 1.55, 0, 1) * 255; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+}
 
 export class Kosmos {
   // U, prawo, gora: kierunki przy mijaniu Księżyca i planet; lot – tor lotu (kierunek na końcu jest już inny)
   constructor(scene, lot, slon) {
     this.pkt = { value: 1 }; this.slon = slon; this.g = new THREE.Group(); scene.add(this.g); const L = new THREE.TextureLoader(), tx = (f, kol = true) => { const t = L.load(K + f); if (kol) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }; const r = los(4711); this.tx = tx;
     const osie = (t) => { lot.krok(t); return { U: lot.U.clone(), prawo: v3(0, 0, 1).applyQuaternion(lot.Q), gora: v3(0, 1, 0).applyQuaternion(lot.Q) }; }, bl = osie(T.ksiezyc), dal = osie(T.koniec); this.dal = dal;
-    this.niebo(r, dal); this.uklad(bl); this.gwiazdy(r, dal); this.galaktyki(r, dal); this.siec(r, dal); this.brzegi(dal);
+    this.szum = szumKosmosu(); this.niebo(r, dal); this.uklad(bl); this.gwiazdy(r, dal); this.galaktyki(r, dal); this.siec(r, dal); this.brzegi(dal);
     this.gr = { ksiezyc: this.podpis(J('Księżyc', 'Moon')), droga: this.podpis(J('Droga Mleczna', 'Milky Way')), tu: this.podpis(J('Tu jesteśmy: Słońce i Ziemia', 'We are here: the Sun and Earth')), andromeda: this.podpis(J('Galaktyka Andromedy', 'Andromeda Galaxy')), skala: this.podpis(J('Planety w prawdziwej skali są z daleka tylko kropkami', 'At true scale the planets are only dots from here')), miejsce: this.podpis('Kołobrzeg', 700), miejsce2: this.podpis(J('Polska, wybrzeże Bałtyku', 'Poland, Baltic Sea coast')), granica: this.podpis(J('Granica obserwowalnego Wszechświata', 'Edge of the observable Universe')), granica2: this.podpis(J('Dalej światło nie zdążyło jeszcze do nas dotrzeć', 'Light from beyond has not reached us yet')) };
   }
   dod(o, rodz = this.g) { o.frustumCulled = false; rodz.add(o); return o; }
@@ -45,7 +58,25 @@ export class Kosmos {
     for (let i = 0; i < n; i++) { const w = i % 3 === 0, z = w ? (r() + r() + r() - 1.5) * 0.24 : r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - z * z), p = v3().addScaledVector(doC, q * Math.cos(a)).addScaledVector(ng, z).addScaledVector(v3().crossVectors(doC, ng), q * Math.sin(a)); P.push(p.x, p.y, p.z); c.setHSL(r() < 0.6 ? 0.6 : 0.09, 0.5 * r(), 0.8); const j = (w ? 0.2 : 0.25) + 1.1 * r() ** 7; C.push(c.r * j, c.g * j, c.b * j); }
     const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const u = { al: { value: 1 }, ps: this.pkt };
     this.mGw = this.dod(new THREE.Points(ge, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LOGV + 'attribute vec3 color; varying vec3 c; uniform float ps, al; void main(){ c = color * al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 2.0 * ps * (0.75 + 0.6 * dot(color, vec3(0.33)));\n#include <logdepthbuf_vertex>\n}', fragmentShader: LOGF + KROPKA.replace('float d =', '\n#include <logdepthbuf_fragment>\n float d =') })), sk);
-    this.mPas = new THREE.MeshBasicMaterial({ map: this.tx('cosmos/pas_drogi_mlecznej.webp'), side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }); const pas = this.dod(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 24, 0, Math.PI * 2, 1.0123, 1.117), this.mPas), sk), x = doC.clone(), z = v3().crossVectors(x, ng); this.qMg = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, ng, z)); pas.quaternion.copy(this.qMg);
+    const mapa = { value: this.tx('cosmos/pas_drogi_mlecznej.webp') }, uP = this.uPas = { m: mapa, sz: { value: this.szum }, al: { value: 1 }, ps: this.pkt };
+    // pas: zdjęcie nieba daje kształt i kolor, a drobne obłoki, włókna pyłu i ziarno dochodzą z szumu, więc nic nie jest rozmyte
+    this.mPas = new THREE.ShaderMaterial({ uniforms: uP, side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, vertexShader: LOGV + 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader: LOGF + `varying vec2 v; uniform sampler2D m, sz; uniform float al;
+      void main(){
+        #include <logdepthbuf_fragment>
+        vec2 q = vec2(v.x, v.y * 0.1778); float sr = (v.y - 0.49) * 1.117, bl = exp(-sr * sr * 22.0), bw = exp(-sr * sr * 160.0); vec2 zn = vec2(texture2D(sz, q * 7.0).r, texture2D(sz, q * 7.0 + 0.37).r) - 0.5;
+        vec3 c = texture2D(m, v + zn * vec2(0.006, 0.030)).rgb; float a = texture2D(sz, q * 11.0 + zn * 0.05).r, b = texture2D(sz, q * 34.0 + 0.2).r, e = texture2D(sz, q * 103.0 + 0.6).r, w = texture2D(sz, q * 19.0 + zn * 0.09).g, w2 = texture2D(sz, q * 53.0 + 0.4).g;
+        float o = 0.40 * a + 0.34 * b + 0.26 * e; c *= mix(1.0, max(0.0, 1.0 + (o - 0.5) * 4.6), 0.35 + 0.65 * bl);
+        float pyl = (smoothstep(0.50, 0.86, w) * 1.5 + smoothstep(0.55, 0.9, w2) * 0.8) * (0.25 * bl + bw); c *= exp(-pyl * vec3(0.75, 1.0, 1.35)); c *= 1.0 + 0.9 * bw;
+        c = pow(max(c, 0.0), vec3(1.12)) * al; c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 300.0 * step(0.002, c.g); gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }` });
+    // słabe gwiazdy pasa: tam gęściej, gdzie pas jest jaśniejszy
+    { const n2 = 52000, A = new Float32Array(n2 * 4); for (let i = 0; i < n2; i++) { const l = i % 4 ? clamp(0.49 + (r() + r() + r() + r() - 2) * 0.24, 0, 1) : r(); A.set([r(), l, r(), r()], i * 4); } const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n2 * 3), 3)); gp.setAttribute('a', new THREE.BufferAttribute(A, 4));
+      this.pyl = this.dod(new THREE.Points(gp, new THREE.ShaderMaterial({ uniforms: uP, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LOGV + `attribute vec4 a; varying vec3 c; uniform sampler2D m, sz; uniform float al, ps;
+        void main(){ float f = a.x * 6.2831853, h = 1.0123 + (1.0 - a.y) * 1.117; vec3 p = vec3(-cos(f) * sin(h), cos(h), sin(f) * sin(h)), k = textureLod(m, a.xy, 1.0).rgb; float j = dot(k, vec3(0.35, 0.4, 0.25)), g = textureLod(sz, vec2(a.x, a.y * 0.1778) * 11.0, 1.0).r, jest = step(a.z, clamp(j * 5.0 * smoothstep(0.30, 0.70, g), 0.03, 1.0)), s = (0.16 + 0.34 * a.w * a.w + 0.9 * pow(a.w, 24.0)) * al * 2.0; c = mix(vec3(0.75, 0.82, 1.0), vec3(1.0, 0.84, 0.66), fract(a.w * 37.0)) * s;
+          gl_PointSize = jest < 0.5 || s < 0.01 ? 0.0 : ps * (1.25 + 0.9 * pow(a.w, 12.0)); gl_Position = jest < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(p, 1.0);\n#include <logdepthbuf_vertex>\n}`, fragmentShader: LOGF + KROPKA.replace('float d =', '\n#include <logdepthbuf_fragment>\n float d =') })), sk); }
+    const pas = this.dod(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 24, 0, Math.PI * 2, 1.0123, 1.117), this.mPas), sk), x = doC.clone(), z = v3().crossVectors(x, ng); this.qMg = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, ng, z)); pas.quaternion.copy(this.qMg); this.pyl.quaternion.copy(this.qMg);
   }
 
   // ---------- Słońce, Księżyc, planety: prawdziwe rozmiary i odległości ----------
@@ -85,7 +116,9 @@ export class Kosmos {
       return { L, o, u };
     });
     // cała galaktyka: dysk z grubością i 40 tysięcy gwiazd ułożonych według jej ramion
-    const uG = this.uMg = { m: this.gal, al: { value: 0 }, oko: { value: v3() } }; this.dysk = this.dod(new THREE.Mesh(new THREE.BoxGeometry(1, 0.17, 1), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { KROKI: 14 }, uniforms: uG, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D m; uniform float al; uniform vec3 oko; varying vec3 p;' + GALAKTYKA.replace('ATLAS(u)', 'pow(textureLod(m, u, 0.0).rgb, vec3(1.06))') + 'void main(){ vec3 c = galaktyka(oko, normalize(p - oko), 0.0046, vec3(0.050, 0.62, 0.85), 0.16); c *= al; gl_FragColor = vec4(c / (1.0 + 0.35 * max(c.r, max(c.g, c.b))), 1.0);\n#include <colorspace_fragment>\n}' })));
+    const uG = this.uMg = { m: this.gal, sz: { value: this.szum }, al: { value: 0 }, oko: { value: v3() } }; this.dysk = this.dod(new THREE.Mesh(new THREE.BoxGeometry(1, 0.17, 1), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { KROKI: 10 }, uniforms: uG, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform sampler2D m, sz; uniform float al; uniform vec3 oko; varying vec3 p;
+      // z bliska obraz galaktyki dostaje drobniejsze obłoki i włókna pyłu; z daleka same się uśredniają
+      vec3 drobne(vec2 u, vec2 gx, vec2 gy) { vec2 z = textureGrad(sz, u * 13.0, gx * 13.0, gy * 13.0).rg - vec2(0.5, 0.35); u += z * 0.006; vec3 c = pow(textureGrad(m, u, gx, gy).rgb, vec3(1.06)); float a = textureGrad(sz, u * 9.0, gx * 9.0, gy * 9.0).r, b = textureGrad(sz, u * 37.0 + 0.3, gx * 37.0, gy * 37.0).r, e = textureGrad(sz, u * 143.0 + 0.7, gx * 143.0, gy * 143.0).r, w = textureGrad(sz, u * 21.0 + 0.1, gx * 21.0, gy * 21.0).g; float o = 0.24 * a + 0.38 * b + 0.38 * e - 0.5; return c * max(0.15, 1.0 + 3.1 * o) * mix(vec3(1.0), vec3(0.50, 0.36, 0.26), smoothstep(0.52, 0.90, w)) * 1.12; }` + GALAKTYKA.replace('ATLAS(u)', 'pow(textureGrad(m, u, gx, gy).rgb, vec3(1.06))').replace('OSTRE(pt', 'drobne(pt + 0.5') + 'void main(){ vec3 c = galaktyka(oko, normalize(p - oko), 0.0046, vec3(0.050, 0.62, 0.85), 0.16); c *= al; gl_FragColor = vec4(c / (1.0 + 0.35 * max(c.r, max(c.g, c.b))), 1.0);\n#include <colorspace_fragment>\n}' })));
   }
 
   // ---------- galaktyki: każda ma prawdziwą grubość ----------
@@ -100,10 +133,10 @@ export class Kosmos {
       P.set([p.x, p.y, p.z], i * 3); Q.set([q.x, q.y, q.z, q.w], i * 4); const el = id === 10 || id === 11 || id === 12; S.set([s, el ? 1 : id > 12 ? 0.5 : 0, 0.7 + 0.6 * r(), id], i * 4);
     }
     const ge = new THREE.InstancedBufferGeometry(), b = new THREE.BoxGeometry(1, 1, 1); ge.index = b.index; ge.setAttribute('position', b.attributes.position); ge.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 3)); ge.setAttribute('aQ', new THREE.InstancedBufferAttribute(Q, 4)); ge.setAttribute('aS', new THREE.InstancedBufferAttribute(S, 4)); ge.instanceCount = n;
-    this.galU = { m: { value: this.tx('cosmos/galaktyki.webp') }, al: { value: 0 }, cam: { value: v3() } }; this.gala = this.dod(new THREE.Mesh(ge, new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { KROKI: 7 }, uniforms: this.galU,
+    this.galU = { m: { value: this.tx('cosmos/galaktyki.webp') }, al: { value: 0 }, cam: { value: v3() } }; this.gala = this.dod(new THREE.Mesh(ge, new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { KROKI: 6 }, uniforms: this.galU,
       vertexShader: `attribute vec3 aP; attribute vec4 aQ, aS; uniform vec3 cam; varying vec3 p, oko; varying vec4 s; vec3 ob(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         void main(){ s = aS; p = position * vec3(1.0, aS.y > 0.75 ? 0.62 : 0.26, 1.0); vec3 D = cam - aP; oko = ob(vec4(-aQ.xyz, aQ.w), D) / aS.x; vec3 w = ob(aQ, p * aS.x) - D; float d = length(D); s.z *= smoothstep(${(this.PS[0] * 0.5).toFixed(1)}, ${(this.PS[0] * 0.3).toFixed(1)}, length(aP) * 0.6 + d * 0.25); gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0); }`,
-      fragmentShader: `uniform sampler2D m; uniform float al; varying vec3 p, oko; varying vec4 s; vec3 at(vec2 u) { float i = floor(s.w + 0.5); return pow(texture2D(m, (clamp(u, 0.012, 0.988) + vec2(mod(i, 4.0), 3.0 - floor(i / 4.0))) * 0.25).rgb, vec3(1.08)); }` + GALAKTYKA.replace('ATLAS(u)', 'at(u)') + `
+      fragmentShader: `uniform sampler2D m; uniform float al; varying vec3 p, oko; varying vec4 s; vec3 at(vec2 u, vec2 gx, vec2 gy) { float i = floor(s.w + 0.5); return pow(textureGrad(m, (clamp(u, 0.012, 0.988) + vec2(mod(i, 4.0), 3.0 - floor(i / 4.0))) * 0.25, gx * 0.25, gy * 0.25).rgb, vec3(1.08)); }` + GALAKTYKA.replace('ATLAS(u)', 'at(u, gx, gy)').replace('OSTRE(', 'ramiona(') + `
         void main(){ vec3 d = normalize(p - oko), c; if (s.y > 0.75) { vec3 e = vec3(1.0, 1.0 / (0.55 + 0.1 * mod(s.w, 3.0)), 1.0), O = oko * e, V = d * e; float t = -dot(O, V) / dot(V, V), q = (dot(O, O) - t * t * dot(V, V)) * 4.0; c = vec3(1.0, 0.82, 0.58) * (0.75 * exp(-q * 22.0) + 0.30 * exp(-q * 5.0)) * smoothstep(1.0, 0.7, q); } else c = galaktyka(oko, d, s.y > 0.25 ? 0.022 : 0.008, s.y > 0.25 ? vec3(0.05, 0.8, 0.2) : vec3(0.05, 0.7, 0.85), s.y > 0.25 ? 0.05 : 0.2);
           c *= al * s.z; gl_FragColor = vec4(c / (1.0 + 0.55 * max(c.r, max(c.g, c.b))), 1.0);\n#include <colorspace_fragment>\n}` })));
   }
@@ -145,7 +178,7 @@ export class Kosmos {
     const km = ss(t, T.sciana + 2.2, T.sciana + 3.4) * (1 - ss(t, T.start + 9, T.start + 11)), pm = v3(1, 0.50, 0.02).multiplyScalar(60); this.pokazPodpis(this.gr.miejsce, pm, km, 0, 0.13); this.pokazPodpis(this.gr.miejsce2, pm, km, -0.085, 0.05);      // podpis miejsca startu
     const { Qi, k, d, P, C } = lot, rel = P.clone().sub(C), po = (p, o = v3()) => o.copy(p).sub(rel).applyQuaternion(Qi).multiplyScalar(k), ly = d / LY, mly = ly / 1e6, noc = 1 - dzien;
     // niebo z okolic Słońca przechodzi w pojedyncze gwiazdy, a pas – w dysk galaktyki
-    this.tlo.quaternion.copy(Qi); this.tlo.scale.setScalar(8e8); this.mGw.material.uniforms.al.value = noc * (1 - wLog(1.5, 60, ly)); this.mPas.opacity = 0.5 * noc * (1 - wLog(150, 2500, ly)); this.tlo.visible = noc > 0.01 && ly < 2500; this.mGw.visible = ly < 60;
+    this.tlo.quaternion.copy(Qi); this.tlo.scale.setScalar(8e8); this.mGw.material.uniforms.al.value = noc * (1 - wLog(1.5, 60, ly)); this.uPas.al.value = 0.5 * noc * (1 - wLog(150, 2500, ly)); this.tlo.visible = noc > 0.01 && ly < 2500; this.mGw.visible = ly < 60;
     this.slonceIPlanety(po, d, ly, noc, Qi, k, t);
     // --- gwiazdy ---
     const cam = v3().copy(rel).divideScalar(LY).addScaledVector(this.doC, -26000).applyQuaternion(this.qMg.clone().invert()); cam.y += 60; const qG = _obr.copy(Qi).multiply(this.qMg).clone();
