@@ -26,16 +26,19 @@ const DOD_DEKL = 'uniform vec3 uBok[2], uBokK[2], uTv, uTvP, uOdbG, uOdbD, uSlKi
       if (uTv.g > 0.0) { vec3 dT = uTvP - vSwiat; tv = alb * uTv * max(dot(nS, normalize(dT)), 0.0) * smoothstep(0.05, 0.4, dT.x) / (1.0 + 0.9 * dot(dT, dT)); } }`;
 // cień Słońca liczymy tylko tam, gdzie Słońce może padać; wynik jest ten sam, a w pokoju większość powierzchni to pomija
 const SLONCE_TANIO = THREE.ShaderChunk.lights_fragment_begin.replaceAll('( directLight.visible && receiveShadow )', '( directLight.visible && receiveShadow && uDzien > 0.0 && dot( geometryNormal, directLight.direction ) > 0.0 )');
-function zCialem(m, swiatlo, polysk) {
+// R: dodatki innego trybu do tego samego shadera (woda, otwory w ścianach, cień lampy)
+function zCialem(m, swiatlo, polysk, R) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoza = poza; s.vertexShader = WIERZ + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = obrocQ(pozaQ, position) * (pozaP.w > 1.5 ? (fract(cialo + 0.1) > 0.2 ? 0.0 : 1.0) : pozaP.w) + pozaP.xyz; vSwiat = transformed;').replace('void main() {', 'void main() { wczytajPoze();');
     if (!swiatlo) return; Object.assign(s.uniforms, SW); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = obrocQ(pozaQ, normal);');
     const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <lights_fragment_begin>', SLONCE_TANIO).replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
       if (uDzien > 0.0) for (int i = 0; i < 4; i++) { if (uDziury[i].w < 0.01) continue; vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
       vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce, tv = vec3(0.0); ${ma ? DOD : ''} outgoingLight = alb * uLampa + tv + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
-      #include <opaque_fragment>`).replace('#include <dithering_fragment>', 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
+      ${R ? R.swiatlo : ''}
+      #include <opaque_fragment>`).replace('#include <dithering_fragment>', R ? R.koniec : 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
+    if (R) { Object.assign(s.uniforms, R.uni); s.vertexShader = s.vertexShader.replace('void main() {', R.wDekl + 'void main() {' + R.wKod); s.fragmentShader = s.fragmentShader.replace('void main() {', R.dekl + 'void main() {' + R.poczatek + R.przed); }
   };
-  m.customProgramCacheKey = () => 'pokoj' + !!swiatlo + (polysk !== undefined); return m;
+  m.customProgramCacheKey = () => 'pokoj' + !!swiatlo + (polysk !== undefined) + !!R; return m;
 }
 
 // ---------- cięcie wielokątów ----------
@@ -69,7 +72,7 @@ const PEKA = { Telewizor: 0.3, Kallax: 0.42, Stolik_kawowy: 0.36, Stol: 0.42, Ka
 const GEST = { Kanapa: 90, Choinka: 60, Pufa: 60, Wozek: 90, Dywan: 40 };
 
 export class Pokoj {
-  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null, gruz = null } = {}) { this.polysk = polysk; this.gruz = gruz;      // gruz: { mur, meble, dwor } – ile kawałków może zostać na ziemi
+  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null, gruz = null, dodatki = null } = {}) { this.polysk = polysk; this.dodatki = dodatki; this.gruz = gruz;      // gruz: { mur, meble, dwor } – ile kawałków może zostać na ziemi
           // polysk: { materiał: 0–1 }, liczba ujemna = tylko podłoga
      this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
@@ -127,7 +130,7 @@ export class Pokoj {
   zbudujSiatki() {
     this.poz = new Float32Array(SZER * Math.ceil((MAX * 2) / SZER) * 4); this.tex = new THREE.DataTexture(this.poz, SZER, Math.ceil((MAX * 2) / SZER), THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; poza.value = this.tex; this.siatki = [];
     for (const [n, s] of this.sklad) {
-      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true, this.polysk ? this.polysk[n] ?? 0 : undefined); if (z.map) z.map.anisotropy = 4; m.shadowSide = THREE.DoubleSide;
+      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true, this.polysk ? this.polysk[n] ?? 0 : undefined, this.dodatki); if (z.map) z.map.anisotropy = 4; m.shadowSide = THREE.DoubleSide;
       const o = new THREE.Mesh(s.geo(), m); o.name = n; o.frustumCulled = false; o.receiveShadow = !prz; o.castShadow = !prz && n !== 'wycinanki'; o.renderOrder = prz ? 5 : -2; if (o.castShadow) o.customDepthMaterial = zCialem(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: z.alphaTest ? z.map : null, alphaTest: z.alphaTest || 0, side: THREE.DoubleSide }), false); this.g.add(o); this.siatki.push(o);
     }
     this.sklad = null;
@@ -193,7 +196,7 @@ export class Pokoj {
   // porządek w pokoju: na podłodze leży najwyżej parę brył muru i trochę szczątków mebli. Co ponad to, rozsypuje się w pył –
   // najpierw to, co leży najbliżej środka, więc zostaje rumosz pod ścianami, a pokój dalej widać.
   sprzataj(dt) {
-    const G = this.gruz; if (!G) return; for (const k of this.ciala) if (k.sk !== undefined && !k.ukryte) { k.sk -= dt * 2.6; k.zm = true; if (k.sk <= 0) { k.sk = 0; k.ukryte = true; } }
+    const G = this.gruz; if (!G) return; for (const k of this.ciala) if (k.sk !== undefined && !k.ukryte && !k.leci) { k.sk -= dt * 2.6; k.zm = true; if (k.sk <= 0) { k.sk = 0; k.ukryte = true; } }
     if ((this.doSprz = (this.doSprz ?? 0) - dt) > 0) return; this.doSprz = 0.12; const L = [[], [], []], sx = (this.x0 + this.x1) / 2, sz = (this.z0 + this.z1) / 2;
     for (const k of this.ciala) { if (!k.wolne || k.trzymany || k.ukryte || k.sk !== undefined || !(k.pole || k.rodzaj === 'kawalek')) continue; const u = k.a.distanceToSquared(k.b) < 1e-4 || k.spi > 0; k.spok = u ? (k.spok || 0) + 1 : 0; if (k.spok < 3 && !k.trafil) continue; const w = k.p.x < this.x1 + 0.15 && k.p.x > this.x0 - 0.1 && k.p.z > this.z0 - 0.1 && k.p.z < this.z1 + 0.1; L[!w ? 2 : k.pole ? 0 : 1].push([Math.hypot((k.p.x - sx) / 1.9, (k.p.z - sz) / 2.8) - k.r * 0.8, k]); }
     [G.mur, G.meble, G.dwor].forEach((ile, i) => { const l = L[i]; if (l.length > ile) for (const [, k] of l.sort((a, b) => a[0] - b[0]).slice(0, Math.min(5, l.length - ile))) { k.sk = 1; for (const c of k.kol) c.setEnabled(false); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, false); this.naKruszenie?.(k); } });
@@ -207,6 +210,12 @@ export class Pokoj {
   }
   // dziury wpuszczające światło: środek ciężkości rozbitych pól na ścianie E, suficie i pozostałych ścianach
   swiatlo() { this.dziuryA ||= [0, 0, 0, 0]; let nS = 0, wS = 0; for (const k of this.murK) if (k.rodzaj === 'sufit') { nS++; if (k.wolne) wS++; } this.dziuraDachu = Math.min(1, (wS / Math.max(1, nS)) * 1.25); const G = [[], [], [], []]; for (const k of this.murK) if (k.wolne) G[k.nazwa === 'Sciana_E' ? 0 : k.rodzaj === 'sufit' ? 1 : k.nazwa === 'Sciana_N' || k.nazwa === 'Sciana_W' ? 2 : 3].push(k); G.forEach((L, i) => { const v = SW.uDziury.value[i]; let a = 0, x = 0, y = 0, z = 0; for (const k of L) { a += k.pole; x += k.p0.x * k.pole; y += k.p0.y * k.pole; z += k.p0.z * k.pole; } this.dziuryA[i] = a; if (a > 0) v.set(x / a, y / a, z / a, a); else v.set(0, -50, 0, 0.001); }); }
+  // ---------- odbudowa i latające meble ----------
+  // kawałek przestaje słuchać fizyki i lata tak, jak każe scenariusz (k.p, k.q, k.sk = wielkość)
+  unies(k) { if (k.leci) return k; k.leci = k.trzymany = k.wolne = true; k.spada = false; if (k.ukryte) { k.ukryte = false; k.sk = 0; } else k.sk ??= 1; k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, false); for (const c of k.kol) c.setEnabled(false); return k; }
+  // …i wraca dokładnie na swoje miejsce; przełomy sąsiadów znów się chowają
+  odloz(k) { k.leci = k.trzymany = k.wolne = k.ukryte = k.spada = k.trafil = false; k.sk = undefined; k.spok = k.spi = 0; k.p.copy(k.p0); k.q.identity(); k.rb.setTranslation(k.p0, false); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, false); for (const c of k.kol) c.setEnabled(true); for (const s of [k, ...(k.sas || [])]) { if (s.sas) s.odsl = s.sas.some((x) => x.wolne); this.wpisz(s); } }
+  wpisz(k) { const i = k.id * 8, P = this.poz; P[i] = k.p.x; P[i + 1] = k.p.y; P[i + 2] = k.p.z; P[i + 3] = k.ukryte ? 0 : k.sas && !k.wolne && !k.odsl ? 2 : k.sk ?? 1; P[i + 4] = k.q.x; P[i + 5] = k.q.y; P[i + 6] = k.q.z; P[i + 7] = k.q.w; this.tex.needsUpdate = true; }
   // cały pokój od nowa
-  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = false; k.sk = undefined; k.spok = 0; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
+  odNowa() { this.pusc(); this.opoznione.length = 0; for (const k of this.ciala) { if (!k.rb) continue; k.ukryte = k.wolne = k.odsl = k.spada = k.trafil = k.spi = k.trzymany = k.leci = false; k.sk = undefined; k.spok = 0; k.p.copy(k.p0); k.q.identity(); k.rb.setBodyType(RAPIER.RigidBodyType.Fixed, true); k.rb.setTranslation(k.p0, true); k.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); k.rb.setLinvel({ x: 0, y: 0, z: 0 }, false); k.rb.setAngvel({ x: 0, y: 0, z: 0 }, false); for (const c of k.kol) c.setEnabled(true); } for (const o of this.kin) o.rb.setTranslation({ x: 0, y: -30, z: 0 }, false); this.rozbiteM2 = 0; this.pylKolejka.length = 0; this.brudne = false; this.reszta = 0; this.swiat.step(); this.zapiszPozy(true); this.swiatlo(); }
 }

@@ -6,6 +6,7 @@ from scipy.ndimage import map_coordinates
 from scipy import sparse
 from scipy.sparse.linalg import splu
 
+RDZ = [-1]      # ile rdzeni na jedno zapytanie (1 w procesach pomocniczych)
 A = lambda *v: np.array(v, dtype=np.float64)
 def norm(v): return v / np.maximum(1e-12, np.linalg.norm(v, axis=-1, keepdims=True))
 def gl(a, b, x): u = np.clip((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
@@ -25,7 +26,7 @@ class Tuba:
         s.T, s.S, s.U = T, S, np.cross(T, S); s.kr = np.linalg.norm(np.gradient(s.C, axis=0), axis=1) + 1e-9; s.drz = cKDTree(s.C); m = s.R.max() + 0.02
         s.lo, s.hi = s.C.min(0) - m, s.C.max(0) + m; s.par = None
     def rzut(s, P):
-        i = s.drz.query(P, workers=-1)[1]; q = P - s.C[i]; ax = (q * s.T[i]).sum(1)
+        i = s.drz.query(P, workers=RDZ[0])[1]; q = P - s.C[i]; ax = (q * s.T[i]).sum(1)
         kr = s.kr[i]; j = np.clip(i + ax / kr, 0, len(s.C) - 1.001)
         k = j.astype(int); f = (j - k)[:, None]; mx = lambda X: X[k] * (1 - f) + X[k + 1] * f
         return j, mx

@@ -1,0 +1,39 @@
+import { V, Q, X, Y, clamp, lerp, gl, wrap, rnd, Sprezyna, staw, obrotMiedzy } from '../matma.js';
+import { Gromada } from './postac.js';
+
+// Łoś idzie po drodze jak prawdziwy: kolejność nóg stępa (tył–przód tej samej strony, potem druga strona), kopyta stoją w miejscu, aż ciało nad nimi przejdzie.
+const NOGI = [['H', 'L', 0], ['F', 'L', 0.25], ['H', 'P', 0.5], ['F', 'P', 0.75]], KR = 1.42, DUTY = 0.66;
+const _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _r = Q();
+const ob = (x, y, z, q = Q()) => { q.setFromAxisAngle(Y, y); if (x) q.multiply(_r.setFromAxisAngle(X, x)); if (z) q.multiply(_r.setFromAxisAngle(Zo, z)); return q; }, Zo = V(0, 0, 1);
+export class Los {
+  constructor(gltf, skala = 0.9) {
+    this.gr = new Gromada(gltf, 1, { gran: 9, meszek: 0.9 }); const o = this.o = this.gr.o[0]; this.K = o.K; this.sk = skala; o.skala = 1; o.widac = false; this.s = 0; this.v = 0; this.t = 0; this.gY = new Sprezyna(0, 0.9, 0.85); this.gP = new Sprezyna(0, 0.9, 0.9); this.gR = new Sprezyna(0, 1.1, 0.7); this.szY = new Sprezyna(0, 0.8, 0.9); this.nisko = new Sprezyna(0, 0.7, 1); this.dz = [new Sprezyna(0, 1.4, 0.18), new Sprezyna(0, 1.5, 0.2)]; this.uszy = { L: new Sprezyna(0, 4, 0.5), P: new Sprezyna(0, 4, 0.5) }; this.zuj = 0; this.doUcha = 1; this.doMrug = 2; this.oy = 0;
+    const K = this.K, d = (a, b) => K[a].p0.distanceTo(K[b].p0) * skala; this.L = { F: [d('lopatkaL', 'lokiecL'), d('lokiecL', 'nadgarstekL'), d('nadgarstekL', 'pecinaL')], H: [d('udoL', 'kolanoL'), d('kolanoL', 'skokL'), d('skokL', 'pecinaTL')] }; this.st = NOGI.map(() => ({ p: V(), yaw: 0, u: 0 })); this.sila = 0;
+  }
+  ustaw(droga, s = 0) { this.droga = droga; this.s = s; this.v = 0; this.sila = 0; this.o.widac = true; this.gY.ustaw(0); this.gP.ustaw(0); this.nr = NOGI.map(() => null); }
+  // miejsce, w którym noga ma stanąć, gdy ciało jest w odległości s
+  slad(i, s, out) { const [typ, l] = NOGI[i], k = this.K[typ === 'F' ? 'pecinaL' : 'pecinaTL'].p0, z = k.z * this.sk + 0.03, y = this.droga.yaw(s + z, 0.35), b = (l === 'L' ? 1 : -1) * k.x * this.sk * 0.8; this.droga.w(s + z, out); out.x += Math.cos(y) * b; out.z -= Math.sin(y) * b; out.y = 0; return y; }
+  // na: ile iść (m/s), patrz: na co patrzeć, nisko: 0–1 jak nisko opuścić łeb, zuje
+  krok(dt, { v = 0, patrz = null, nisko = 0, zuje = false } = {}) {
+    const { K, o, sk } = this; this.t += dt; const t = this.t; this.v += (v - this.v) * (1 - Math.exp(-dt * 2.2)); if (v === 0 && this.v < 0.03) this.v = 0; this.s += this.v * dt; const s = this.s, D = this.droga, ruch = clamp(this.v / 0.5); this.sila += (ruch - this.sila) * Math.min(1, dt * 3); const si = this.sila, f = (s / KR) * 2 * Math.PI;
+    // nogi
+    this.krokNa = null; NOGI.forEach(([typ, l, fz], i) => { const c = s / KR + fz, n = Math.floor(c), u = c - n, st = this.st[i], sn = (n - fz + DUTY / 2) * KR; if (u < DUTY) { st.yaw = this.slad(i, sn, st.p); st.y = 0; st.kat = 0; if (this.nr[i] !== n) { if (this.nr[i] !== null) this.krokNa = st.p; this.nr[i] = n; } } else { const w = (u - DUTY) / (1 - DUTY), g = gl(w), y0 = this.slad(i, sn, st.p), y1 = this.slad(i, sn + KR, _a); st.p.lerp(_a, g); st.yaw = y0 + wrap(y1 - y0) * g; const h = Math.sin(Math.PI * Math.min(1, w * 1.05)) * Math.min(1, this.v / 0.18 + 0.12 * si); st.y = h * (typ === 'F' ? 0.20 : 0.17) * sk; st.kat = h * (w < 0.6 ? 1.15 : 0.35); } });
+    // tułów: zad i łopatki niosą się na nogach, więc na zakrętach grzbiet się wygina
+    const zm = K.miednica.p0.z * sk, zk = K.klatka.p0.z * sk, yT = D.yaw(s + zm, 0.5), yP = D.yaw(s + zk + 0.1, 0.5), oddech = Math.sin(t * 1.5) * 0.006, buj = Math.sin(f * 2 + 0.6) * 0.016 * si; D.w(s + zm, _a); D.w(s + zk, _b); const m = K.miednica, kl = K.klatka, le = K.ledzwie; m.P.set(_a.x + Math.cos(yT) * Math.sin(f) * 0.02 * si, m.p0.y * sk + buj, _a.z - Math.sin(yT) * Math.sin(f) * 0.02 * si); kl.P.set(_b.x + Math.cos(yP) * Math.sin(f + 1.6) * 0.018 * si, kl.p0.y * sk + Math.sin(f * 2 + 2.2) * 0.018 * si + oddech, _b.z - Math.sin(yP) * Math.sin(f + 1.6) * 0.018 * si);
+    ob(-0.02 * Math.sin(f * 2) * si, yT, Math.sin(f) * 0.045 * si, m.R); ob(0.02 * Math.sin(f * 2 + 1) * si, yP, Math.sin(f + 1.6) * 0.035 * si, kl.R); le.R.slerpQuaternions(m.R, kl.R, 0.5); le.P.copy(m.P).lerp(kl.P, 0.462); le.P.y = le.p0.y * sk + buj * 0.8; for (const k of o.k) k.s = sk; kl.s = sk * (1 + oddech * 1.2);
+    // szyja i łeb: patrzy na cel, kiwa się w rytm kroku
+    const ni = this.nisko.krok(dt, nisko); let gy = Math.sin(t * 0.31) * 0.25, gp = 0.05; const gl0 = _c.set(0, 0.25, 0.85).multiplyScalar(sk).applyQuaternion(kl.R).add(kl.P); if (patrz) { _d.copy(patrz).sub(gl0); gy = clamp(wrap(Math.atan2(_d.x, _d.z) - yP), -1.75, 1.75); gp = clamp(Math.atan2(gl0.y - patrz.y, Math.hypot(_d.x, _d.z)), -0.3, 1.0); } gy = this.gY.krok(dt, gy); gp = this.gP.krok(dt, gp + ni * 0.35); const ky = Math.sin(f * 2 + 2.6) * 0.055 * si, ro = this.gR.krok(dt, (this.przechyl || 0) + Math.sin(t * 0.8) * 0.02);
+    const dz = (n, r, q) => { const k = K[n], p = K[r]; k.P.copy(k.p0).sub(p.p0).multiplyScalar(sk).applyQuaternion(p.R).add(p.P); k.R.copy(p.R).multiply(q); return k; }; dz('szyja1', 'klatka', ob(0.05 + ni * 0.42 + ky + gp * 0.10, gy * 0.34, 0, _q)); dz('szyja2', 'szyja1', ob(ni * 0.40 + ky * 0.6 + gp * 0.15, gy * 0.33, ro * 0.3, _q)); dz('glowa', 'szyja2', ob(0.12 - ni * 0.25 - ky * 1.2 + gp * 0.62, gy * 0.33, ro * 0.7, _q)); this.zuj += ((zuje ? 1 : 0) - this.zuj) * Math.min(1, dt * 4); dz('zuchwa', 'glowa', ob(-0.05 + (this.pysk || 0) * 0.32 + this.zuj * (0.07 + 0.07 * Math.sin(t * 9)), this.zuj * 0.09 * Math.sin(t * 9 + 1.4), 0, _q));
+    const bx = this.dz[0].krok(dt, Math.sin(f) * 0.25 * si - gy * 0.1), bz = this.dz[1].krok(dt, Math.sin(f * 2) * 0.2 * si + gp * 0.8); dz('dzwon', 'glowa', ob(-clamp(bz, -0.7, 0.9), 0, bx, _q)); dz('ogon', 'miednica', ob(0, Math.sin(t * 7) * 0.35 * Math.max(0, Math.sin(t * 0.7)), 0, _q)); if ((this.doUcha -= dt) < 0) { this.doUcha = rnd(0.7, 2.6); this.uszy[Math.random() < 0.5 ? 'L' : 'P'].v += rnd(-9, 9); } for (const [l, z] of [['L', 1], ['P', -1]]) dz('ucho' + l, 'glowa', ob(0, z * (-0.1 + this.uszy[l].krok(dt, 0.12 * Math.sin(t * 0.5 + z))), z * 0.1, _q));
+    NOGI.forEach(([typ, l], i) => this.noga(typ, l, this.st[i])); this.gr.zapisz();
+  }
+  noga(typ, l, st) {
+    const { K, sk } = this, F = typ === 'F', N = F ? ['lopatka', 'lokiec', 'nadgarstek', 'pecina'] : ['udo', 'kolano', 'skok', 'pecinaT'], [a, b, c, d] = N.map((n) => K[n + l]), rod = K[F ? 'klatka' : 'miednica'], [L1, L2, L3] = this.L[typ], prz = _d.set(Math.sin(st.yaw), 0, Math.cos(st.yaw)).clone(), bok = V(Math.cos(st.yaw), 0, -Math.sin(st.yaw));
+    a.P.copy(a.p0).sub(rod.p0).multiplyScalar(sk).applyQuaternion(rod.R).add(rod.P); const pe = V(st.p.x, st.p.y + d.p0.y * sk + st.y, st.p.z).addScaledVector(prz, -0.05 * st.kat * sk);
+    // śródstopie: pionowe, gdy noga stoi, zgięte do tyłu, gdy się unosi; w tylnej nodze pochylone jak u jelenia
+    const dl = c.p0.clone().sub(d.p0).normalize(), k0 = Math.atan2(dl.z, dl.y), wych = clamp(((a.P.x - pe.x) * prz.x + (a.P.z - pe.z) * prz.z) / (0.9 * sk), -0.6, 0.6), kat = k0 + (F ? wych * 0.62 - st.kat * 0.95 : wych * 0.40 - st.kat * 0.45), kc = V(prz.x * Math.sin(kat), Math.cos(kat), prz.z * Math.sin(kat)); const skP = pe.clone().addScaledVector(kc, L3);
+    const kol = staw(V(), a.P, skP, L1, L2, F ? prz.clone().negate() : prz); pe.copy(skP).addScaledVector(kc, -L3); const od = (k, A, B, n) => { k.P.copy(A); obrotMiedzy(k.R, n.p0.clone().sub(k.p0), X, B.clone().sub(A), bok); }; od(a, a.P.clone(), kol, b); od(b, kol, skP, c); od(c, skP, pe, d); d.P.copy(pe); d.R.setFromAxisAngle(Y, st.yaw); if (st.kat) d.R.multiply(_r.setFromAxisAngle(X, st.kat * (F ? 1.25 : 1.0)));
+  }
+  pkt(n, x, y, z, out = V()) { const k = this.K[n]; return out.set(x, y, z).sub(k.p0).multiplyScalar(this.sk).applyQuaternion(k.R).add(k.P); }
+  schowaj() { this.o.widac = false; this.gr.zapisz(); }
+}
