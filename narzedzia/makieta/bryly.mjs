@@ -3,7 +3,7 @@ export const M = { TYNK: 0, SLEPA: 1, PLYTA: 2, CEGLA: 3, CEGLA0: 4, KAMIEN: 5, 
 export class Siatka {
   // det: 0 bryła widoczna zawsze, 1 detal średni (kominy, lukarny, balkony), 2 drobiazg widoczny tylko z bliska (rynny, okna dachowe, gzymsy)
   constructor() { this.v = []; this.g0 = 0; this.seed = 0; this.det = 0; this.dt = []; }
-  w(p, n, c, m, u, v) { this.v.push(p[0], p[1], p[2], p[1] - this.g0, n[0], n[1], n[2], m, c[0], c[1], c[2], this.seed, u, v); }
+  w(p, n, c, m = M.GLADKIE, u, v) { this.v.push(p[0], p[1], p[2], p[1] - this.g0, n[0], n[1], n[2], m, c[0], c[1], c[2], this.seed, u, v); }
   // wielokąt wypukły; hint = kierunek na zewnątrz
   pol(P, hint, c, m, uv) {
     let nx = 0, ny = 0, nz = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }

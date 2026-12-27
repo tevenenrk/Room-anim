@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import { U } from './swiatlo.js';
+
+// Spacer po mieście w skali 1:1. Stopy stoją w punkcie p (metry miasta), świat przesuwa się względem patrzącego. W goglach liczy się też prawdziwe chodzenie po pokoju.
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a, b) => Math.max(a, Math.min(b, x)), OY = V(0, 1, 0), martwa = (x) => Math.abs(x) < 0.15 ? 0 : (x - Math.sign(x) * 0.15) / 0.85;
+export class Pieszo {
+  constructor({ korzen, ulice, scene }) {
+    Object.assign(this, { korzen, ul: ulice }); this.jest = false; this.p = V(); this.k = 0; this.po = 0; this.y = 0; this.v = 0; this.H = V(); this.oko = V(); this.wys = 1.68; this.vx = this.vz = 0; this.krokow = 0;
+    // przyciemnienie brzegów obrazu podczas chodzenia gałką w goglach, żeby nie mdliło
+    this.win = new THREE.Mesh(new THREE.SphereGeometry(0.35, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 } }, vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uA; varying vec3 v; void main(){ float c = -normalize(v).z; gl_FragColor = vec4(0.0, 0.0, 0.0, uA * smoothstep(0.86, 0.66, c)); }' })); this.win.renderOrder = 95; this.win.frustumCulled = false; this.win.visible = false; scene.add(this.win);
+  }
+  // k: kierunek patrzenia jak w śmigłowcu, przód to (−sin k, −cos k); glowa/przod: w goglach położenie głowy w pokoju
+  start(x, z, k, xr, glowa, przod) { this.jest = true; this.p.set(x, 0, z); this.y = this.ul.podl(x, z); this.k = k; this.po = 0; this.vx = this.vz = this.v = 0; if (xr) { this.k = k - Math.atan2(-przod.x, -przod.z); this.H.set(glowa.x, 0, glowa.z); } this.ustaw(xr); }
+  stop() { this.jest = false; this.win.visible = false; }
+  obrocO(a) { this.k += a; }
+  // wej: przod, bok (−1…1), obrot (−1…1, na ekranie), bieg
+  krok(dt, wej, xr, glowa, przod, Q) {
+    let dx = 0, dz = 0; const m = Math.min(1, Math.hypot(wej.przod, wej.bok)), v = (wej.bieg ? 4.2 : 1.9) * m, l = Math.hypot(wej.przod, wej.bok) || 1; if (!xr) this.k -= wej.obrot * dt * 1.9; const kp = xr ? this.k + Math.atan2(-przod.x, -przod.z) : this.k, s = Math.sin(kp), c = Math.cos(kp), f = wej.przod / l * v, b = wej.bok / l * v, g = 1 - Math.exp(-dt / 0.12); this.vx += (-s * f + c * b - this.vx) * g; this.vz += (-c * f - s * b - this.vz) * g; if (Math.hypot(this.vx, this.vz) < 0.02) this.vx = this.vz = 0; dx = this.vx * dt; dz = this.vz * dt;
+    if (xr) { const hx = glowa.x - this.H.x, hz = glowa.z - this.H.z, C = Math.cos(this.k), S = Math.sin(this.k); if (Math.hypot(hx, hz) < 0.6) { dx += C * hx + S * hz; dz += -S * hx + C * hz; } this.H.set(glowa.x, 0, glowa.z); }      // krok w pokoju to krok na ulicy; ściana miasta zatrzymuje świat
+    const r = dx || dz ? this.ul.idz(this.p, dx, dz, 0.30) : 0; this.v += ((dt ? r / dt : 0) - this.v) * g; this.krokow += r; const y = this.ul.podl(this.p.x, this.p.z); this.y += (y - this.y) * (1 - Math.exp(-dt / 0.09)); this.p.y = this.y; this.sztuczny = Math.hypot(this.vx, this.vz);
+    const w = this.win; w.visible = xr && (w.material.uniforms.uA.value = zak(w.material.uniforms.uA.value + (this.sztuczny > 0.3 ? dt * 3 : -dt * 3), 0, 0.92)) > 0.01; if (w.visible) { w.position.copy(glowa); w.quaternion.copy(Q); } this.ustaw(xr);
+  }
+  ustaw(xr) { const K = this.korzen; K.scale.setScalar(1); K.quaternion.setFromAxisAngle(OY, -this.k); K.position.set(-this.p.x, -this.y, -this.p.z).applyQuaternion(K.quaternion); if (xr) K.position.add(this.H); K.updateMatrixWorld(true); U.uInv.value.copy(K.matrixWorld).invert(); this.oko.set(this.p.x, this.y + this.wys, this.p.z); }
+  // miejsce na chodniku najbliżej punktu (tam wychodzi się ze śmigłowca)
+  wolne(x, z, r = 0.4) { for (let q = 0; q < 14; q += 0.4) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, u = x + Math.cos(a) * q, w = z + Math.sin(a) * q; if (this.ul.odl(u, w) > r) return [u, w]; } return null; }
+}
+export const steryPieszo = (st, xr) => {      // te same klawisze i krążki co w locie, inny sens: lewa ręka chodzi, prawa obraca
+  const K = st.k, k = (...L) => L.some((q) => K.has(q)) ? 1 : 0; let przod = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), bok = k('KeyD') - k('KeyA'), obrot = k('ArrowRight', 'KeyE') - k('ArrowLeft', 'KeyQ'); przod -= st.d.l[1]; bok += st.d.l[0]; obrot += st.d.p[0]; let o = 0; if (xr) for (const z of xr) { const g = z?.gamepad; if (!g) continue; const x = martwa(g.axes[2] || 0), y = martwa(g.axes[3] || 0); if (z.handedness === 'left') { bok += x; przod -= y; } else { o = g.axes[2] || 0; if (Math.abs(y) > 0.3) przod -= y; } } else for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.axes.length >= 4) { bok += martwa(p.axes[0]); przod -= martwa(p.axes[1]); obrot += martwa(p.axes[2]); break; }
+  return { przod: zak(przod, -1, 1), bok: zak(bok, -1, 1), obrot: zak(obrot, -1, 1), skok: o, bieg: K.has('ShiftLeft') || K.has('ShiftRight') || !!xr?.some((z) => z?.handedness === 'left' && (z.gamepad?.buttons[1]?.pressed || z.gamepad?.buttons[3]?.pressed)) };
+};

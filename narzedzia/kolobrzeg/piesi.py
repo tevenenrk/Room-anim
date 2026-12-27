@@ -1,6 +1,6 @@
 # Makieta Kołobrzegu, krok 8b: mapa chodzenia i sieć chodników. python piesi.py <katalog z danymi> <katalog assets/kolobrzeg> (po chod.py dla arkuszy 0–3)
 # chod.bin.gz: siatka 1 m: odległość od najbliższej przeszkody (int8, 0,05 m, ujemna w środku) i wysokość podłogi nad terenem (uint8, 0,05 m), np. na molo i mostach
-# piesi.json.gz: węzły i odcinki chodników z nazwami ulic oraz miejsca (nazwa, rodzaj, położenie)
+# piesi.json.gz: węzły i odcinki chodników z nazwami ulic, miejsca (nazwa, rodzaj, położenie), osoby stojące i ławki
 import sys, json, gzip, pickle, collections, numpy as np, shapely, shapely.affinity
 from scipy import ndimage as ND; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from rasterio.features import rasterize; from rasterio.transform import Affine
 import zrodla as Z; from zrodla import AR, D
@@ -16,7 +16,7 @@ def mniej(A): return (A[::2, ::2] + A[1::2, ::2] + A[::2, 1::2] + A[1::2, 1::2])
 sd = np.clip(np.round(mniej(np.clip(SD, -1.2, 4.0)) / .05), -24, 80).astype(np.int8); fl = np.where(wolne, F - G, np.nan); w = np.stack([fl[::2, ::2], fl[1::2, ::2], fl[::2, 1::2], fl[1::2, 1::2]]); podl = np.nanmean(np.where(np.isnan(w).all(0), 0, w), 0)
 # podłoga w zajętych komórkach: z najbliższej wolnej, żeby krawędź pomostu nie opadała
 wl = ~np.isnan(w).all(0); _, (iy, ix) = ND.distance_transform_edt(~wl, return_indices=True); podl = podl[iy, ix] * (ND.distance_transform_edt(~wl) < 3); fo = np.clip(np.round(podl / .05), 0, 255).astype(np.uint8)
-kl = np.where(mniej((C == 1).astype(np.float32)) > .5, 1, 0).astype(np.uint8)      # jezdnia
+kl = np.where(mniej((C == 1).astype(np.float32)) > .5, 1, C[1::2, 1::2]).astype(np.uint8); kl[kl == 1] = np.where(mniej((C == 1).astype(np.float32))[kl == 1] > .5, 1, 2)      # 1 jezdnia, 2 bruk i chodnik, 3 zieleń, 4 piasek
 open(f'{WY}/chod.bin.gz', 'wb').write(gzip.compress(np.array([X0, Z0, W // 2, H // 2], np.int32).tobytes() + sd.tobytes() + fo.tobytes() + kl.tobytes(), 9))
 def sdf(p): x, z = (p[:, 0] - X0) * 2 - .5, (p[:, 1] - Z0) * 2 - .5; return ND.map_coordinates(SD, [z, x], order=1, mode='nearest')
 def popraw(p):      # odsuwa punkty od ścian
@@ -69,7 +69,14 @@ for r in Z.warstwa('place', AR.CALOSC):
     a = ((r.get('addresses') or [{}])[0].get('freeform') or '')[:40]; k = n.lower().strip()
     if k in M and M[k][5] >= r['confidence']: continue
     M[k] = [n[:60], t['primary'], round(r['g'].x), round(r['g'].y), a, r['confidence']]
-json.dump(dict(kl=KL, n=[[round(float(v), 1) for v in N[i]] for i in uz], naz=nN, e=[[nn[a], nn[b], klasa(k, s), n, [round(float(v) * 10) for v in q[1:-1].ravel()]] for a, b, k, s, n, q, l in E], m=[v[:5] for v in M.values()]), gzip.open(f'{WY}/piesi.json.gz', 'wt', compresslevel=9), ensure_ascii=False, separators=(',', ':')); print('węzły', len(uz), 'miejsca', len(M))
+# ludzie stojący na placach i plaży oraz ławki (z budynki.mjs): [x, y, z, obrót, …]; ławka tylko z wolnym miejscem przed nią
+OS, LA = [], []
+for i in range(4):
+    q = json.load(open(f'{D}/a{i}/ludziki.json')); OS += q['osoby']; LA += q['lawki']
+if OS: p = np.array([[o[0], o[2]] for o in OS]); OS = [o for o, d in zip(OS, sdf(p)) if d > .2]
+if LA: p = np.array([[l[0] - np.sin(l[3]) * .75, l[2] + np.cos(l[3]) * .75] for l in LA]); LA = [l for l, d in zip(LA, sdf(p)) if d > .05]
+print('stojący', len(OS), 'ławki', len(LA))
+json.dump(dict(o=OS, l=LA, kl=KL, n=[[round(float(v), 1) for v in N[i]] for i in uz], naz=nN, e=[[nn[a], nn[b], klasa(k, s), n, [round(float(v) * 10) for v in q[1:-1].ravel()]] for a, b, k, s, n, q, l in E], m=[v[:5] for v in M.values()]), gzip.open(f'{WY}/piesi.json.gz', 'wt', compresslevel=9), ensure_ascii=False, separators=(',', ':')); print('węzły', len(uz), 'miejsca', len(M))
 np.save(f'{D}/sdf.npy', SD.astype(np.float32))
 from PIL import Image; Im = np.zeros((H, W, 3), np.uint8); Im[wolne] = (210, 210, 205); Im[wolne & (C == 1)] = (150, 150, 160); Im[wolne & ~(L == gl)] = (230, 200, 120); Im[(F - G > .3) & wolne] = (120, 200, 230); Im = Image.fromarray(Im)
 from PIL import ImageDraw; dr = ImageDraw.Draw(Im); KOL = [(200, 40, 40), (220, 90, 30), (250, 0, 200), (160, 0, 160), (120, 80, 0), (0, 0, 0), (0, 90, 200), (0, 140, 90), (90, 160, 0), (120, 120, 0), (80, 80, 80)]

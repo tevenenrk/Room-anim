@@ -1,4 +1,5 @@
 import { bin, MI } from './miasta.js';
+import { ktory } from './arkusze.js';
 
 // Ulice dla pieszych: gdzie można stanąć (mapa odległości od przeszkód), jak wysoko jest chodnik, sieć chodników z nazwami i szukanie drogi.
 const zak = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -10,6 +11,8 @@ export class Ulice {
   constructor(b, S, wys) {
     [this.X, this.Z, this.w, this.h] = new Int32Array(b, 0, 4); const n = this.w * this.h; this.od = new Int8Array(b, 16, n); this.fl = new Uint8Array(b, 16 + n, n); this.kl = new Uint8Array(b, 16 + 2 * n, n); this.wys = wys; this.N = S.n; this.naz = S.naz; this.miejsca = S.m.map(([n, r, x, z, a]) => ({ n, r, x, z, a })); this.S = S.n.map(() => []);
     this.E = S.e.map(([a, c, k, u, p], i) => { const P = [S.n[a]]; for (let j = 0; j < p.length; j += 2) P.push([p[j] / 10, p[j + 1] / 10]); P.push(S.n[c]); const D = [0]; for (let j = 1; j < P.length; j++) D.push(D[j - 1] + Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1])); const e = { i, a, b: c, k, u, P, D, l: Math.max(0.1, D[D.length - 1]) }; this.S[a].push(e); this.S[c].push(e); return e; });
+    // osoby stojące na placach i plaży (kolor z listy) oraz ławki; k: kierunek twarzy jak w cialo.js, r: ziarno miejsca
+    const B = [[.76, .25, .23], [.18, .37, .66], [.89, .69, .23], [.18, .48, .33], [.91, .90, .87], [.48, .29, .54], [.85, .47, .23], [.23, .54, .60], [.30, .32, .36]]; this.stoja = S.o.map(([x, y, z, k, c, , h]) => ({ x, y, z, k: 1.5708 - k, kol: B[c % B.length], h, nr: Math.max(0, ktory(x, z)), wolny: true })); this.lawki = S.l.map(([x, y, z, k]) => ({ x, y, z, k, r: Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5) % 1 }));
     // siatka 50 m do szybkiego szukania odcinków w pobliżu
     this.kr = new Map(); for (const e of this.E) { const K = new Set(); for (let s = 0; s <= e.l; s += 12) { const [x, z] = this.na(e, s); K.add(Math.floor(x / 50) * 1000 + Math.floor(z / 50)); } for (const k of K) { if (!this.kr.has(k)) this.kr.set(k, []); this.kr.get(k).push(e); } }
   }

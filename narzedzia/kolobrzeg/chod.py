@@ -8,7 +8,7 @@ def wys(x, z):
     u, v = np.clip((x - X0) / kr, 0, T.shape[1] - 1.001), np.clip((z - Z0) / kr, 0, T.shape[0] - 1.001); a, b = u.astype(int), v.astype(int); u, v = u - a, v - b
     return np.where(u >= v, T[b, a] + u * (T[b, a+1] - T[b, a]) + v * (T[b+1, a+1] - T[b, a+1]), T[b, a] + v * (T[b+1, a] - T[b, a]) + u * (T[b+1, a+1] - T[b+1, a]))
 # klasa gruntu
-kl = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb'))['kl']; A = Affine(1 / k, 0, X0, 0, 1 / k, Z0); KOD = dict(morze=0, woda=0, glazy=5, asfalt=1, bruk=1, plyty=2, kraweznik=2, chodnik=2, sciezka=2, nabrzeze=2, tory=5, plaza=4, wydma=4); ks = [(g, KOD.get(n, 3)) for n, g in kl.items() if g is not None and not g.is_empty]; C = rasterize(ks, out_shape=(H, W), transform=A, fill=3, dtype='uint8')
+kl = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb'))['kl']; A = Affine(1 / k, 0, X0, 0, 1 / k, Z0); KOD = dict(opaska=2, podworze=2, przemysl=2, boisko=5, tartan=5, plac_zabaw=5, morze=0, woda=0, glazy=6, asfalt=1, bruk=1, plyty=2, kraweznik=2, chodnik=2, sciezka=2, nabrzeze=2, tory=6, plaza=4, wydma=4); ks = [(g, KOD.get(n, 3)) for n, g in kl.items() if g is not None and not g.is_empty]; C = rasterize(ks, out_shape=(H, W), transform=A, fill=3, dtype='uint8')
 cx, cz = np.meshgrid(X0 + (np.arange(W) + .5) / k, Z0 + (np.arange(H) + .5) / k); G = wys(cx, cz) - .1 * (C == 1); woda = C == 0; G = np.where(woda, 14.0, G).astype(np.float32)
 # trójkąty brył w pasie od −1 do +9 m względem gruntu
 b = gzip.open(K + 'bryly.bin.gz').read(); nv, ni = np.frombuffer(b, np.uint32, 2); V = np.frombuffer(b, np.int16, nv * 4, 16).reshape(-1, 4)[:, :3] / 40.; I = np.frombuffer(b, np.uint32, ni, 16 + nv * 20).reshape(-1, 3); t = V[I]; c = t.mean(1); g = np.minimum(wys(c[:, 0], c[:, 2]), 99); gg = np.where(g < 14, 14, g); f = (t[:, :, 1].min(1) < gg + 9) & (t[:, :, 1].max(1) > gg - 1.5); t = t[f]; gg = gg[f]
@@ -42,7 +42,7 @@ for w in range(24):
 # czy coś stoi od 0,45 do 1,75 m nad podłogą; do tego pnie, latarnie i zaparkowane auta
 wz = np.nan_to_num(F - g0, nan=0); lo = np.clip(np.ceil((wz + .45) / .4), 0, 23).astype(int); Z1 = np.zeros(W * H, bool)
 for q in range(4): Z1 |= ((M >> np.minimum(lo + q, 23).astype(np.uint32)) & 1).astype(bool) & (lo + q < 24)
-Z1 |= np.isnan(F) | (C.ravel() == 5); okr = [shapely.Point(d[0], d[2]).buffer(max(.28, min(.6, .03 * d[3]))) for d in P['drzewa'] if d[5] != 4] + [shapely.Point(d[0], d[2]).buffer(max(.4, d[4] * .7)) for d in P['drzewa'] if d[5] == 4] + [shapely.Point(d[0], d[2]).buffer(.25) for d in P['latarnie']]
+Z1 |= np.isnan(F) | (C.ravel() == 6); okr = [shapely.Point(d[0], d[2]).buffer(max(.28, min(.6, .03 * d[3]))) for d in P['drzewa'] if d[5] != 4] + [shapely.Point(d[0], d[2]).buffer(max(.4, d[4] * .7)) for d in P['drzewa'] if d[5] == 4] + [shapely.Point(d[0], d[2]).buffer(.25) for d in P['latarnie']]
 okr += [shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-2.15, -.92, 2.15, .92), a[3], origin=(0, 0), use_radians=True), a[0], a[2]) for a in P['auta']]
 Z1 = Z1.reshape(H, W) | rasterize([(g, 1) for g in okr], out_shape=(H, W), transform=A, fill=0, dtype='uint8', all_touched=False).astype(bool)
 np.savez(f'{D}/chod{i}.npz', F=F.reshape(H, W).astype(np.float32), Z=Z1, C=C, G=G); print('arkusz', i, 'zajęte', round(Z1.mean(), 3), 'podniesione', int((np.nan_to_num(F, nan=0) - g0 > .3).sum()))
