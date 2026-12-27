@@ -124,12 +124,12 @@ class Mimika:
             if n in WD: v, w = WD[n]; Q[v] += (P[v] @ A.T + t) * w[:, None]; np.add.at(sw, v, w)
         o = sw > 0; Q[o] /= sw[o, None]; Q[~o] = P[~o]; return Q
 MIM = Mimika()
-SPOKOJ = dict(LeftInnerBrowUp=.42, RightInnerBrowUp=.42, LeftOuterBrowUp=.12, RightOuterBrowUp=.12, MouthLeftPullUp=.34, MouthRightPullUp=.34, LeftCheekUp=.10, RightCheekUp=.10, lowerLipUp=.22)      # rozluźniona twarz zamiast surowej
-MORFY = [dict(JawDrop=.85, lowerLipDown=.35), dict(LipsKiss=.95, JawDrop=.18), dict(MouthLeftPullSide=.75, MouthRightPullSide=.75, UpperLipUp=.25, lowerLipDown=.3), dict(MouthLeftPullUp=.75, MouthRightPullUp=.75, LeftCheekUp=.45, RightCheekUp=.45, MouthLeftPullSide=.25, MouthRightPullSide=.25), dict(LeftUpperLidClosed=1, RightUpperLidClosed=1, LeftLowerLidUp=.35, RightLowerLidUp=.35), dict(LeftInnerBrowUp=.8, RightInnerBrowUp=.8, LeftOuterBrowUp=.7, RightOuterBrowUp=.7)]
+SPOKOJ = dict(LeftInnerBrowUp=.42, RightInnerBrowUp=.42, LeftOuterBrowUp=.12, RightOuterBrowUp=.12, MouthLeftPullUp=.50, MouthRightPullUp=.50, LeftCheekUp=.12, RightCheekUp=.12, lowerLipUp=.55)      # rozluźniona twarz zamiast surowej
+MORFY = [dict(JawDrop=.85, lowerLipDown=.35), dict(LipsKiss=.95, JawDrop=.18), dict(MouthLeftPullSide=.75, MouthRightPullSide=.75, UpperLipUp=.25, lowerLipDown=.3), dict(MouthLeftPullUp=.75, MouthRightPullUp=.75, LeftCheekUp=.45, RightCheekUp=.45, MouthLeftPullSide=.25, MouthRightPullSide=.25, lowerLipUp=.35), dict(LeftUpperLidClosed=1, RightUpperLidClosed=1, LeftLowerLidUp=.35, RightLowerLidUp=.35), dict(LeftInnerBrowUp=.8, RightInnerBrowUp=.8, LeftOuterBrowUp=.7, RightOuterBrowUp=.7)]
 
 # --- atlas 2048 × 2048: (nazwa, wycinek źródła 0–1, miejsce w atlasie w pikselach)
 AT = 2048; GLOWA = (.635, .165, 1., .87); DLONIE = (.37, .795, .77, .995)
-MIEJ = dict(glowa=(GLOWA, (0, 0, 768, 1440)), ubranie=((0, 0, 1, 1), (768, 0, 1280, 1280)), cialo=((0, 0, .77, 1), (768, 1280, 592, 768)), wlosy=((0, 0, 1, 1), (1360, 1280, 688, 768)), buty=((0, 0, 1, 1), (0, 1440, 384, 384)), dlonie=(DLONIE, (0, 1824, 448, 224)), oczy=((0, 0, 1, 1), (384, 1440, 192, 192)), zeby=((0, 0, 1, 1), (576, 1440, 192, 192)), rzesy=((0, 0, 1, 1), (448, 1840, 320, 208)))
+MIEJ = dict(glowa=(GLOWA, (0, 0, 768, 1440)), ubranie=((0, 0, 1, 1), (768, 0, 1280, 1280)), cialo=((0, 0, .77, 1), (768, 1280, 592, 768)), wlosy=((0, 0, 1, 1), (1360, 1280, 688, 768)), buty=((0, 0, 1, 1), (0, 1440, 384, 384)), dlonie=(DLONIE, (0, 1824, 448, 224)), oczy=((0, 0, 1, 1), (384, 1440, 192, 192)), zeby=((0, 0, 1, 1), (576, 1440, 192, 192)), usta=((0, 0, 1, 1), (384, 1632, 384, 192)), rzesy=((0, 0, 1, 1), (448, 1840, 320, 208)))
 def naAtlas(uv, m): (a, b, c, d), (x, y, w, h) = MIEJ[m]; u, v = uv[:, 0], 1 - uv[:, 1]; return np.column_stack([(x + (u - a) / (c - a) * w) / AT, (y + (v - b) / (d - b) * h) / AT])
 def rozlej(A):      # kolor pod przezroczystością i obok wysp: bez ciemnych obwódek na brzegach
     A = np.asarray(A.convert('RGBA')).astype(np.float32); al = A[..., 3:] / 255; c, w = A[..., :3] * al, al.copy(); W, q = c.copy(), w.copy()
@@ -146,15 +146,49 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'postacie.py'
 
 def grzywka(X, P, bok, kat):      # rozsuwa pasmo opadające na oko: obrót wokół osi głowy, tym większy, im niżej i bliżej twarzy
     J = stawy(P); g, oko = J[RIG['bones']['head']['head']], J[RIG['bones']['eye.L']['head']]; cx, cz = 0, g[2] + .05; y0, y1 = oko[1] + .62, oko[1] + .05; a = np.degrees(np.arctan2((X[:, 0] - cx) * bok, X[:, 2] - cz)); w = np.clip((y0 - X[:, 1]) / (y0 - y1), 0, 1); w = w * w * (3 - 2 * w) * kat; t = np.where(a > 0, 1 - a / 110, 1 + a / 34); d = np.radians(w * np.clip(t, 0, 1)) * bok; r = np.hypot(X[:, 0] - cx, X[:, 2] - cz); b = np.arctan2(X[:, 0] - cx, X[:, 2] - cz) + d; ok = (a > -34) & (a < 110); Y = X.copy(); el = 1 / np.sqrt((np.sin(b) / .80) ** 2 + (np.cos(b) / 1.0) ** 2) + .16; q = r + (np.minimum(r, np.maximum(el, r * .86)) - r) * np.clip(w / kat * 1.6, 0, 1); Y[ok, 0] = (cx + np.sin(b) * q)[ok]; Y[ok, 2] = (cz + np.cos(b) * q)[ok]; return Y
-def zeby(u, X):      # same korony zębów: bez dziąseł i korzeni, które przebijały przez skórę
-    F = u.S['F']; A = np.asarray(Image.open(f'{MH}/teeth/materials/teeth.png').convert('RGBA').resize((512, 512))).astype(float); c = u.S['T'][u.S['FT']].mean(1); q = A[np.clip(((1 - c[:, 1]) * 512).astype(int), 0, 511), np.clip((c[:, 0] * 512).astype(int), 0, 511)]
+# usta: wyspa tekstury z wnętrzem ust i gardłem dostaje osobną barwę, a zęby to dwa gładkie łuki poprowadzone po zębach MakeHuman
+def _wyspa():
     import scipy.sparse as SP; from scipy.sparse.csgraph import connected_components as CC
-    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 3]]]); _, l = CC(SP.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(X),) * 2)); ok = np.zeros(len(F), bool); sr = np.median(X[:, 1])
-    for k in np.unique(l[F[:, 0]]):
-        f = l[F[:, 0]] == k; v = X[l == k]
-        if np.ptp(v[:, 0]) > .35 or np.ptp(v[:, 2]) > .4: continue      # dziąsła i podniebienie
-        y = X[F].mean(1)[:, 1]; ok |= f & ((y < v[:, 1].min() + .10) if v[:, 1].mean() > sr else (y > v[:, 1].max() - .09))
-    return ok
+    T = B['FT']; e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 3]]]); _, l = CC(SP.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(B['T']),) * 2)); c = B['T']; w = np.unique(l[T[(GN == 'body')][:, 0]])
+    for k in w:
+        v = c[np.unique(T[l[T[:, 0]] == k])]
+        if v[:, 0].min() > .70 and (1 - v[:, 1]).min() > .85 and (1 - v[:, 1]).max() < 1: return (l[T[:, 0]] == k) & (GN == 'body')
+    raise SystemExit('nie ma wnętrza ust')
+USTA = _wyspa()
+def zaslona(P):      # jak daleko z przodu leży skóra twarzy wokół ust (siatka co 1 mm); w szparze ust nic nie zasłania
+    f = B['F'][(GN == 'body') & ~USTA]; c = P[f].mean(1); y0 = P[np.unique(B['F'][USTA])][:, 1]; m = (np.abs(c[:, 0]) < .7) & (c[:, 1] > y0.min() - .3) & (c[:, 1] < y0.max() + .2) & (c[:, 2] > .8); f = f[m]; Z = np.full((160, 160), np.nan); o = np.array([-.8, y0.min() - .4])
+    for t in ([0, 1, 2], [0, 2, 3]):
+        a = P[f[:, t]]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); a = a[n[:, 2] > .1 * np.linalg.norm(n, axis=1)]
+        for q in np.linspace(0, 1, 14):
+            for w in np.linspace(0, 1 - q, 14): v = a[:, 0] * (1 - q - w) + a[:, 1] * q + a[:, 2] * w; k = np.clip(((v[:, :2] - o) / .01).astype(int), 0, 159); np.fmax.at(Z, (k[:, 0], k[:, 1]), v[:, 2])
+    return Z, o
+def schowaj(X, zas, luz):      # nic z wnętrza ust nie może wystawać przez wargi ani brodę
+    Z, o = zas; k = np.clip(((X[:, :2] - o) / .01).astype(int), 1, 158); g = np.full(len(X), np.inf)
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1): g = np.fmin(g, Z[k[:, 0] + a, k[:, 1] + b])
+    Y = X.copy(); Y[:, 2] = np.minimum(X[:, 2], g - luz); return Y
+def zeby(u, X, W):      # → położenia we wszystkich minach, ściany, uv, wagi
+    import scipy.sparse as SP; from scipy.sparse.csgraph import connected_components as CC; from scipy.spatial import cKDTree
+    F = u.S['F']; e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 3]]]); _, l = CC(SP.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(X[0]),) * 2)); x = X[0]; Z = [np.where(l == k)[0] for k in np.unique(l)]; Z = [k for k in Z if np.ptp(x[k][:, 0]) < .3]; assert len(Z) == 32; PV, PF, PU, PW = [[] for _ in X], [], [], []; nb = 0
+    for gora in (True, False):
+        G = Z[16:] if gora else Z[:16]; zc = 1.02; os_ = np.array([0, zc]); kt = lambda k: np.arctan2(*(x[k][:, [0, 2]].mean(0) - os_)); G.sort(key=kt); pk = []
+        for k in G: q = x[k][:, [0, 2]] - os_; d = q.mean(0) / np.linalg.norm(q.mean(0)); r = (q @ d).max(); pk.append([*(os_ + d * r), x[k][:, 1].min() if gora else x[k][:, 1].max()])
+        pk = np.array(pk); pk = (pk + pk[::-1] * [-1, 1, 1]) / 2; n = len(pk); t0 = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pk[:, :2], axis=0), axis=1))]); gr = np.concatenate([[1.5 * t0[0] - .5 * t0[1]], (t0[1:] + t0[:-1]) / 2, [1.5 * t0[-1] - .5 * t0[-2]]]); from scipy.interpolate import PchipInterpolator as PI; C = [PI(t0, pk[:, a], extrapolate=True) for a in range(3)]
+        KOL = [(z, w) for z in range(1, n - 1) for w in (0, .3, .7)] + [(n - 2, 1.0)]; t = np.array([gr[z] + (gr[z + 1] - gr[z]) * w for z, w in KOL]); u0 = np.array([z + w for z, w in KOL]); sz = np.abs(u0 - n / 2) / (n / 2 - 1); c = np.column_stack([f(t) for f in C]); ty = np.column_stack([f(t, 1) for f in C[:2]]); ty /= np.linalg.norm(ty, axis=1)[:, None]; no = np.column_stack([-ty[:, 1], ty[:, 0]]); no *= np.sign((no * (c[:, :2] - os_)).sum(1))[:, None]; styk = np.array([w in (0, 1.0) for _, w in KOL]); zn = 1 if gora else -1; wys = .098 if gora else .082
+        R = [(.010, -.045, .02), (0, -.012, .03), (.018, 0, .16), (.6 * wys, .002, .55), (wys + .05, -.006, .98)]; m = len(KOL); V = []; U = []      # rzędy: (wysokość od brzegu, wysunięcie, v)
+        for h, d, v in R: b = c[:, :2] + no * (d - .010 * styk - .055 * np.clip((sz - .30) / .4, 0, 1))[:, None]; V.append(np.column_stack([b[:, 0], c[:, 2] + zn * (h + .006 * styk * (h < .02)), b[:, 1]])); U.append(np.column_stack([.02 + .96 * sz, (.51 if gora else .01) + .48 * np.full(m, v)]))
+        V = np.concatenate(V); U = np.concatenate(U); a = np.arange(m - 1); f = np.concatenate([np.column_stack([a + i * m, a + 1 + i * m, a + 1 + (i + 1) * m, a + (i + 1) * m]) for i in range(len(R) - 1)]); f = f if gora else f[:, ::-1]; j = np.concatenate(G); _, I = cKDTree(x[j]).query(V, k=4)
+        for i, q in enumerate(X): PV[i].append(V + (q[j] - x[j])[I].mean(1))
+        PF.append(f + nb); nb += len(V); PU.append(U); PW.append(W[j][I].mean(1))
+    return [np.concatenate(v) for v in PV], np.concatenate(PF), np.concatenate(PU), np.concatenate(PW)
+def teksturaZebow(w=384, h=384):      # u: od środka szczęki w bok (osiem zębów), v: od brzegu korony do dziąsła; dolna połowa obrazu to żuchwa
+    x, y = np.meshgrid((np.arange(w) + .5) / w, 1 - (np.arange(h) + .5) / h); s = np.clip((x - .02) / .96, 0, 1) * 7; v = np.clip(((y % .5) - .01) / .48, 0, 1); k = np.abs((s % 1) * 2 - 1); S = lambda a, b, q: (lambda t: t * t * (3 - 2 * t))(np.clip((q - a) / (b - a), 0, 1)); g = lambda *c: np.array(c, float)
+    A = g(236, 227, 210) * (1 - .10 * S(.35, .85, v)[..., None]) * (1 - .05 * s / 7)[..., None]; A = A * (1 - .05 * k ** 2)[..., None]; A = A + (g(205, 205, 204) - A) * (.35 * (1 - S(.05, .22, v)))[..., None]; st = S(.80, 1.0, k); A = A + (g(140, 104, 88) - A) * (.75 * st)[..., None]; gr = .70 - .07 * (1 - k ** 2) + .07 * k ** 6; dz = S(-.02, .02, v - gr); A = A + (g(172, 92, 88) - A) * dz[..., None]; A = A * (1 - g(.66, .74, .76) * S(.22, .62, s / 7)[..., None]) * np.where(y > .5, 1, .80)[..., None];      # w głębi ust i na dole ciemniej
+    return Image.fromarray(np.clip(A, 0, 255).astype(np.uint8))
+def teksturaUst(w=64, h=256):      # v: 1 przy wargach, 0 w gardle
+    t = 1 - (np.arange(h) + .5) / h; K = np.array([(58, 16, 16), (88, 28, 27), (124, 50, 48), (156, 82, 78)], float); A = np.stack([np.interp(t, [0, .45, .85, 1], K[:, i]) for i in range(3)], 1); return Image.fromarray(np.repeat(A[:, None], w, 1).astype(np.uint8))
+def brazowe(I):      # tęczówka z biblioteki jest niemal czerwona: zwykły brąz o tej samej jasności
+    A = np.asarray(I).astype(np.float32); L = A @ np.array([.30, .59, .11]); m = np.clip((A[..., 0] - 1.5 * A[..., 2]) / 25, 0, 1)[..., None]; return Image.fromarray(np.clip(A * (1 - m) + (L[..., None] * np.array([1.28, .92, .64]) * 1.12) * m, 0, 255).astype(np.uint8))
 def probki(P, F, T, FT, al, gest):      # gęste punkty na siatce z przezroczystością z tekstury
     W = []; 
     for t in ([0, 1, 2], [0, 2, 3]): a, u = P[F[:, t]], T[FT[:, t]]; W.append((a, u))
@@ -192,11 +226,17 @@ def rob(naz, o):
             for i, p in enumerate(Ps): czV[i].append(p[v])
             czU.append(naAtlas(uv[j], x)); czW.append(W[v]); czK.append(kl(v, uv[j], g) if callable(kl) else np.full(len(j), kl)); t = np.concatenate([g[:, [0, 1, 2]], g[:, [0, 2, 3]]]); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; czF.append(t + nb); nb += len(j)
     # ciało bez części schowanych pod ubraniem
-    f = (GN == 'body') & ~usun[B['F']].all(1); tr = []
+    f = (GN == 'body') & ~USTA & ~usun[B['F']].all(1); tr = []
     for n, u in U[:2]: x = u.ustaw(WAR[0]); g = u.S['F']; tr += [x[g[:, [0, 1, 2]]], x[g[:, [0, 2, 3]]]]
     zk, cof = zakryte(WAR[0], B['F'][GN == 'body'], np.concatenate(tr)); f &= ~zk[B['F']].all(1)
+    # skóra głowy pod włosami trochę niżej, żeby nie wychodziła przez prostszą siatkę włosów
+    u = U[2][1]; xw = u.ustaw(WAR[0]); xw = grzywka(xw, WAR[0], *o['grzywka']) if o.get('grzywka') else xw; al = np.asarray(Image.open(f'{u.kat}/{u.n}_diffuse.png').convert('RGBA').resize((512, 512)))[..., 3] / 255.; pw, pa = probki(xw, u.S['F'], u.S['T'], u.S['FT'], al, 2500); from scipy.spatial import cKDTree; P_ = WAR[0][:NB]; sg = stawy(P0)[RIG['bones']['head']['head']]; gl = np.where((WM[:, KN.index('glowa')] > .9) & (P_[:, 1] > stawy(P0)[RIG['bones']['eye.L']['head']][1] + .35))[0]; d = cKDTree(pw[pa > .5]).query(P_[gl])[0]; k = P_[gl] - (sg + [0, .75, .05]); k /= np.linalg.norm(k, axis=1)[:, None]; cof = np.zeros_like(WAR[0]) + np.pad(cof, ((0, len(WAR[0]) - len(cof)), (0, 0))); cof[gl] += k * (np.clip((.22 - d) / .10, 0, 1) * np.clip((P_[gl, 1] - P_[gl, 1].min()) / .3, 0, 1) * .085)[:, None]
     def czesc(uv, inv, wi): c = uv[inv].mean(1); v = 1 - c[:, 1]; g = (c[:, 0] > GLOWA[0]) & (v > GLOWA[1]) & (v < GLOWA[3]); d = (c[:, 0] > DLONIE[0]) & (c[:, 0] < DLONIE[2]) & (v > DLONIE[1]) & ~g & (WAR[0][wi[inv]][:, :, 1].mean(1) > WAR[0][:NB, 1].min() + 6); return np.where(g, 'glowa', np.where(d, 'dlonie', 'cialo'))
     dolacz([w - cof for w in WAR], B['F'][f], B['FT'][f], B['T'], WM, czesc, 0)
+    # wnętrze ust
+    from scipy.spatial import cKDTree; ZAS = [zaslona(w) for w in WAR]; fu = B['F'][USTA]; vu = np.unique(fu); brzeg = np.intersect1d(vu, np.unique(B['F'][(GN == 'body') & ~USTA])); lz = np.zeros(NB); lz[vu] = np.minimum(.03, .5 * cKDTree(WAR[0][brzeg]).query(WAR[0][vu])[0]); XU = []
+    for w, z in zip(WAR, ZAS): y = w.copy(); y[vu] = np.where((lz[vu] > 1e-6)[:, None], schowaj(w[vu], z, lz[vu]), w[vu]); XU.append(y)
+    Tu = np.zeros((len(WAR[0]), 2)); Tu[:, 0] = .5; Tu[vu, 1] = np.clip(1 - cKDTree(WAR[0][brzeg]).query(WAR[0][vu])[0] / .42, .02, .98); dolacz(XU, fu, fu, Tu, WM, 'usta', 9)
     pas = stawy(P0)[RIG['bones']['spine05']['head']][1] if False else P0[RIG['joints'][RIG['bones']['root']['head']]].mean(0)[1]
     for n, u in U:
         X = [u.ustaw(p) for p in WAR]; FF, FT = u.S['F'], u.S['FT']
@@ -204,7 +244,7 @@ def rob(naz, o):
         if n == 'wlosy': XW = X[0]
         if n == 'brwi': XB = X[0]; continue      # brwi są malowane na skórze
         if n == 'rzesy': ob = X[0][FF].mean(1); sy = np.array([ob[(ob[:, 0] > 0) == q][:, 1].mean() for q in (False, True)]); g = ob[:, 1] > sy[(ob[:, 0] > 0).astype(int)] - .02; FF, FT = FF[g], FT[g]      # tylko górne
-        if n == 'zeby': g = zeby(u, X[0]); FF, FT = FF[g], FT[g]
+        if n == 'zeby': X, FF, Tz, W = zeby(u, X, u.wagi(WM)); X = [schowaj(x, z, .012) for x, z in zip(X, ZAS)]; W = np.clip(W, 0, None); dolacz(X, FF, FF, Tz, W / W.sum(1)[:, None], 'zeby', 8); continue
         if n == 'buty' and not o.get('gole'): g = X[0][FF].mean(1)[:, 1] < X[0][:, 1].min() + 1.12; FF, FT = FF[g], FT[g]      # skarpety schowane w nogawkach
         W = u.wagi(WM); W = np.clip(W, 0, None); W /= W.sum(1)[:, None]
         if n == 'ubranie':
@@ -212,7 +252,7 @@ def rob(naz, o):
             import scipy.sparse as SP; from scipy.sparse.csgraph import connected_components as CC
             def kl(v, uv, g): e = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 3]]]); _, l = CC(SP.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v),) * 2)); y = X[0][v, 1]; my = np.array([y[l == i].mean() for i in range(l.max() + 1)]); mn = np.array([y[l == i].min() for i in range(l.max() + 1)]); d = (my < pas) | (mn < pas - 3) & (my < pas + .6); return np.where(d[l], 2, 1) if not o.get('jeden') else np.full(len(v), 1)
             dolacz(X, FF, FT, u.S['T'], W, n, kl)
-        else: dolacz(X, FF, FT, u.S['T'] if n != 'zeby' else np.full_like(u.S['T'], .5), W, n, dict(buty=4, wlosy=3, brwi=5, rzesy=6, oczy=7, zeby=8)[n])
+        else: dolacz(X, FF, FT, u.S['T'], W, n, dict(buty=4, wlosy=3, rzesy=6, oczy=7)[n])
     V = [np.concatenate(x) * .1 for x in czV]; F = np.concatenate(czF); Uv = np.concatenate(czU); W = np.concatenate(czW); K = np.concatenate(czK); dol = V[0][:, 1].min(); J = stawy(P0)
     for v in V: v[:, 1] -= dol
     # gładkie normalne po położeniu (szwy tekstury nie robią kantów), osobno dla każdej warstwy
@@ -245,7 +285,7 @@ def rob(naz, o):
     wy = im.resize(ub.size); ub = rozlej(Image.merge('RGBA', (*ub.split(), wy))); wklej('ubranie', ub.convert('RGB'))
     wklej('buty', otw(f'{U[1][1].kat}/{o["buty"]}_diffuse.png')); h = otw(f'{U[2][1].kat}/{o["wlosy"]}_diffuse.png').convert('RGBA'); h = h.resize((1024, 1024), Image.LANCZOS); h = rozlej(h); a = np.asarray(h).astype(np.float32); L = a[..., :3].mean(2, keepdims=True); sr = (L * a[..., 3:]).sum() / a[..., 3:].sum(); L = L / sr; g = ND.gaussian_filter(L, (28, 28, 0)); ko = L / np.maximum(g, .12); L = np.clip(ko, .3, 2.2) ** .8 * np.clip(g, .25, 2) ** .35; L /= (L * a[..., 3:]).sum() / a[..., 3:].sum(); a[..., :3] = np.clip(L * 118, 0, 255); wklej('wlosy', Image.fromarray(a.astype(np.uint8)), alfa=True)      # włosy szare: barwę nadaje shader
     r = np.asarray(otw(f'{U[4][1].kat}/eyelashes01.png').convert('RGBA')).copy(); r[..., :3] = 22; wklej('rzesy', Image.fromarray(r), alfa=True)
-    wklej('oczy', otw(f'{MH}/eyes/materials/{o["oczy"]}_eye.png').convert('RGB')); wklej('zeby', Image.new('RGB', (64, 64), (226, 218, 200)))
+    ok = otw(f'{MH}/eyes/materials/{o["oczy"]}_eye.png').convert('RGB'); wklej('oczy', brazowe(ok) if 'brown' in o['oczy'] else ok); wklej('zeby', teksturaZebow()); wklej('usta', teksturaUst())
     for m, u in (('ubranie', U[0][1]), ('buty', U[1][1])):
         p = f'{u.kat}/{u.n}_normal.png'
         if os.path.exists(p): wklej(m, otw(p).convert('RGB'), NM)

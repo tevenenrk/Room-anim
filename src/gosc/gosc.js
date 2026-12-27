@@ -22,7 +22,7 @@ const NARZ = [
 ];
 const matGosc = ({ uni }) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...U, uKryj: SW.uKryj, ...uni }, vertexShader: `${WIERZ_L} varying vec3 vP; varying float vWys; void main(){ vec3 n, p = osoba(n); vU = uv; vN = n; vP = p; vWys = vMy; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
   fragmentShader: `uniform float uKryj; varying vec3 vP; varying float vWys; ${PIX_L}${DEKL_DZ}${DEKL}
-    void main(){ vec3 N, oko = normalize(cameraPosition - vP); float sz, sk, al; vec3 a = osobaPix(vP, N, sz, sk, al); if (al < 0.02) discard; float ao = mix(0.62, 1.0, clamp(vWys * 0.9 + 0.1, 0.0, 1.0)); if (sz > 0.3) sz = mix(sz, 1.0, 0.45); vec3 k = oswietl(vP, N, oko, a, sz, ao, 0.7), L = uLampP - vP; float d2 = dot(L, L), nl = dot(N, L / sqrt(d2));
+    void main(){ vec3 N, oko = normalize(cameraPosition - vP); float sz, sk, al; vec3 a = osobaPix(vP, N, sz, sk, al); if (al < 0.02) discard; float ao = mix(0.62, 1.0, clamp(vWys * 0.9 + 0.1, 0.0, 1.0)); if (sz > 0.3) sz = mix(sz, 1.0, 0.45); vec3 k = oswietl(vP, N, oko, a, sz, ao, 0.7), L = uLampP - vP; k = wUstach(k, a); float d2 = dot(L, L), nl = dot(N, L / sqrt(d2));
       k += a * uLampK * uLampS * uLampa * wPokoju(vP) * sk * vec3(0.42, 0.13, 0.07) * smoothstep(-0.45, 0.10, nl) * smoothstep(0.55, 0.0, nl) * 1.5 / (1.0 + 0.55 * d2);      // światło prześwieca przez skórę na granicy cienia
       gl_FragColor = vec4(pokaz(k), al);
       #include <colorspace_fragment>

@@ -14,7 +14,7 @@ export const matOsoba = (ark) => ({ uni, dal }) => mat({ ark, uni, side: THREE.D
   f: `${PIX_L} varying float vWys; void main(){ vec3 N, oko = normalize(vOko - vM); float sz, sk, al; vec3 a = osobaPix(vM, N, sz, sk, al); if (al < 0.02) discard; vec2 uv = naMape(vM.xz); float ao = mix(0.30, 1.0, texture2D(uNiebo, uv).r) * mix(0.62, 1.0, clamp(vWys * 0.9 + 0.1, 0.0, 1.0)), sl = cien(vM, N), nl = dot(N, uSl); vec3 lam = LAMPA * texture2D(uMapa, uv).g * uNoc * 1.5;
     vec3 c = a * swiatlo(N, ao, sl, lam); c += a * uSlK * sk * vec3(0.42, 0.13, 0.07) * smoothstep(-0.45, 0.10, nl) * smoothstep(0.55, 0.0, nl) * mix(sl, 1.0, 0.25);      // światło prześwieca przez skórę na granicy cienia
     ${'' /* połysk skóry, włosów i materiału */}vec3 h = normalize(oko + uSl); float nh = max(dot(N, h), 0.0), al2 = sz * sz * sz * sz, dd = nh * nh * (al2 - 1.0) + 1.0, fr = 0.035 + 0.965 * pow(1.0 - max(dot(oko, h), 0.0), 5.0); c += uSlK * max(nl, 0.0) * sl * fr * min(al2 / (3.1416 * dd * dd) * 0.25, 6.0); vec3 r = reflect(-oko, N); c += niebo(r) * ao * (0.03 + 0.55 * (1.0 - sz) * pow(1.0 - max(dot(N, oko), 0.0), 4.0)) * (1.0 - sz * 0.7); c += a * uNieb * 0.22 * ao * pow(1.0 - max(dot(N, oko), 0.0), 3.0);
-    gl_FragColor = vec4(max(mgla(c), 0.0), al); ${KONIEC} }` });
+    c = wUstach(c, a); gl_FragColor = vec4(max(mgla(c), 0.0), al); ${KONIEC} }` });
 
 export class Przechodnie {
   constructor({ renderer, miasto, ulice }) {
