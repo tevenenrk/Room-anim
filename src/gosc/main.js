@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sesja, poWczytaniu, tlo, rzedy, ruchMenu, kartaMenu } from '../przejscia.js';
+import { sesja, poWczytaniu, tlo, rzedy, ruchMenu, kartaMenu, zgubiona } from '../przejscia.js';
 import { V, clamp } from '../matma.js';
 import { Pokoj, SW } from '../pokoj.js';
 import { Ustawienie } from '../skan.js';
@@ -122,7 +122,7 @@ function jakosc(ms1) { if (!renderer.xr.isPresenting || G.faza !== 'gra' || ms1 
 let ost = 0;
 function klatka(czas, fr) {
   jakosc(czas - ost); const dt = Math.min(0.05, Math.max(0.001, (czas - ost) / 1000)); ost = czas; if (!G.gotowe) return; U.uCzas.value += dt;
-  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.matrixWorld.copy(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (panel.mesh.visible && ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (!G.reczne && G.faza === 'menu') pokazPanel(); } rece(dt); if (panel.mesh.visible) menu(); } else biurko(dt);
+  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.matrixWorld.copy(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (panel.mesh.visible && !G.reczne && G.faza === 'menu') { panel.mesh.visible = false; G.klatki = 17; } } else if (panel.mesh.visible && G.faza === 'menu' && zgubiona(panel.mesh, glowa, kamera.quaternion, dt, G.zgub ??= {})) pokazPanel(); rece(dt); if (panel.mesh.visible) menu(); } else biurko(dt);
   gosc.krok(dt, glowa, kamera.matrixWorld, G.xr);
   // w menu model prześwituje, żeby sprawdzić dopasowanie; podczas wizyty znika, ale dalej zasłania i łapie cienie
   const cel = !G.ar ? 1 : G.faza === 'gra' ? (OPC.widac ? 0.14 : 0) : 0.35; if (!G.ar) SW.uKryj.value = 1; else { const d = cel - SW.uKryj.value; SW.uKryj.value = Math.abs(d) < 0.004 ? cel : SW.uKryj.value + d * Math.min(1, dt * 2.2); }

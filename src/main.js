@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sesja, poWczytaniu, tlo, ruchMenu, kartaMenu } from './przejscia.js';
+import { sesja, poWczytaniu, tlo, ruchMenu, kartaMenu, zgubiona } from './przejscia.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { V, clamp } from './matma.js';
 import { Pokoj, SW } from './pokoj.js';
@@ -95,7 +95,7 @@ function jakosc(ms) {
 let ost = 0, nr = 0; const roz = new THREE.Vector2();
 function klatka(czas, fr) {
   jakosc(czas - ost); const dt = Math.min(0.05, Math.max(0.001, (czas - ost) / 1000)); ost = czas; if (!G.gotowe) return; nr++;
-  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (panel.mesh.visible && ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (!G.reczne) pokazPanel(); } rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
+  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (panel.mesh.visible && !G.reczne && G.faza === 'menu') { panel.mesh.visible = false; G.klatki = 17; } } else if (panel.mesh.visible && G.faza === 'menu' && zgubiona(panel.mesh, glowa, kamera.quaternion, dt, G.zgub ??= {})) pokazPanel(); rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
   // w menu przez model widać prawdziwy pokój, żeby sprawdzić dopasowanie
   const kr = !G.ar ? 1 : G.faza === 'menu' ? 0.28 : sc.wyrwa ? 1 : 0; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * (kr === 1 && G.faza === 'gra' ? 14 : 6)); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
   sc.krok(dt, glowa); straz.krok(G.ar && ust.naSkan && sc.wyrwa ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null))); renderer.toneMappingExposure = 1.02 * sc.eksp; czarne.visible = G.xr && (!G.ar || !!sc.wyrwa); const pel = !!sc.wyrwa || (G.xr && !G.ar); if (pel !== G.pelne) { G.pelne = pel; renderer.setClearColor(0, G.pelne ? 1 : 0); }      // dżungla zakrywa cały obraz, więc tło jest pełne

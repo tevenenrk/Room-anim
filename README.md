@@ -187,6 +187,7 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 ## Magiczny pokój
 
 `magia.html`: siedzisz w swoim pokoju i zaczynają się w nim dziać dziwne rzeczy. Przed startem przez półprzezroczysty model widać, czy pasuje do pokoju.
+Tabliczka ze **START** stoi przed oczami; gdy gogle dopasują model do skanu pokoju albo gdy przez chwilę jej nie widać (jest za plecami), sama wraca przed oczy. Tak samo w Dinozaurach, Rakiecie i Gościu.
 Po starcie przez 8 s jest zwykły obraz z kamer. Potem model nachodzi na niego powoli: połowa po 28 s, całość po 48 s. Pierwsze krasnoludki przychodzą, zanim model przestanie być przezroczysty.
 
 | Czas | Scena |

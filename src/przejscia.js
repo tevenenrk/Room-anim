@@ -31,5 +31,8 @@ export async function poWczytaniu(wejdz) {
   const b = document.createElement('button'); b.id = 'xr-dalej'; b.textContent = c.mojPokoj ? J('Naciśnij, żeby wrócić do swojego pokoju', 'Press to go back to your room') : J('Naciśnij, żeby wrócić do VR', 'Press to go back to VR'); b.style.cssText = 'position:fixed;inset:0;z-index:99;width:100%;height:100%;max-width:none;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.9);color:#fff;font:700 34px system-ui,sans-serif;cursor:pointer';
   b.onclick = () => { b.remove(); wejdz(c.mojPokoj); }; document.body.append(b);
 }
+// Tabliczka, której od dłuższej chwili nie widać (jest za plecami albo daleko), ma wrócić przed oczy: zwraca wtedy true.
+const _p = new THREE.Vector3(), _f = new THREE.Vector3();
+export function zgubiona(mesh, glowa, kwat, dt, st) { _p.copy(mesh.position).sub(glowa); const d = _p.length(); _f.set(0, 0, -1).applyQuaternion(kwat); st.t = d > 2.2 || _p.dot(_f) < d * 0.45 ? (st.t || 0) + dt : 0; if (st.t < 2.5) return false; st.t = 0; return true; }
 // Pełne czarne tło dla „samego VR” w sesji AR: three.js zawsze czyści tam obraz do przezroczystości i przez szpary byłoby widać prawdziwy pokój.
 export function tlo(scene) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false })); m.frustumCulled = false; m.renderOrder = -1000; m.visible = false; scene.add(m); return m; }

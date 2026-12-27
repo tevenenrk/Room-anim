@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { sesja, poWczytaniu, tlo, ruchMenu, kartaMenu } from '../przejscia.js';
+import { sesja, poWczytaniu, tlo, ruchMenu, kartaMenu, zgubiona } from '../przejscia.js';
 import { V, clamp } from '../matma.js';
 import { Pokoj, SW } from '../pokoj.js';
 import { Pyl } from '../pyl.js';
@@ -79,7 +79,7 @@ function jakosc(ms) { if (!renderer.xr.isPresenting || G.faza !== 'gra' || ms > 
 let ost = 0, nr = 0; const roz = new THREE.Vector2(), przod = V(), gora = V();
 function klatka(czas, fr) {
   jakosc(czas - ost); const dt = Math.min(0.05, Math.max(0.001, (czas - ost) / 1000)); ost = czas; if (!G.gotowe) return; nr++; renderer.info.reset();
-  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (panel.mesh.visible && ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (!G.reczne) pokazPanel(); } rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
+  if (renderer.xr.isPresenting) { ust.krok(fr, dt, G.faza === 'menu'); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20 || (G.faza === 'menu' && !panel.mesh.visible && G.klatki > 20)) pokazPanel(); if (ust.poza !== G.pozaP) { G.pozaP = ust.poza; if (panel.mesh.visible && !G.reczne && G.faza === 'menu') { panel.mesh.visible = false; G.klatki = 17; } } else if (panel.mesh.visible && G.faza === 'menu' && zgubiona(panel.mesh, glowa, kamera.quaternion, dt, G.zgub ??= {})) pokazPanel(); rece(dt); if (panel.mesh.visible) menu(); const c0 = k.cameras?.[0]; if (c0) sc.skala = c0.viewport.w * c0.projectionMatrix.elements[5] / 2; } else { biurko(dt); sc.skala = renderer.getDrawingBufferSize(roz).y * kamera.projectionMatrix.elements[5] / 2; }
   sc.krok(dt, glowa, pady.map((o) => (o.zr ? o.poz : null)));
   // w menu przez model widać prawdziwy pokój, żeby sprawdzić dopasowanie; po starcie pokój przechodzi w model niezauważalnie powoli
   const gra = G.faza === 'gra'; if (!G.ar) SW.uKryj.value = 1; else if (gra) { G.zM = Math.max(0, (G.zM ?? 0) - dt * 1.4); SW.uKryj.value = Math.max(sc.kryje, G.zM * 0.35); } else { const c = 0.35; SW.uKryj.value += (c - SW.uKryj.value) * Math.min(1, dt * 5); G.zM = 1; }

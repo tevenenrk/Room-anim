@@ -1,4 +1,4 @@
-import { sesja, poWczytaniu, ruchMenu, kartaMenu } from '../przejscia.js';
+import { sesja, poWczytaniu, ruchMenu, kartaMenu, zgubiona } from '../przejscia.js';
 import * as THREE from 'three';
 import { V, clamp } from '../matma.js';
 import { Pokoj, SW } from '../pokoj.js';
@@ -170,7 +170,7 @@ let ost = 0; const przod = V(), gora = V();
 function klatka(c, fr) {
   const ms = c - ost, dt = clamp(ms / 1000, 0.001, 0.05); ost = c; if (!G.gotowe) return; nr++; jakosc(ms);
   if (renderer.xr.isPresenting) {
-    ust.krok(fr, dt, !G.start); renderer.xr.updateCamera(kamera); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20) przedOczy(); if (!G.start && panel.visible && ust.poza !== G.poza) { G.poza = ust.poza; if (!G.reczne) przedOczy(); } rece(dt);
+    ust.krok(fr, dt, !G.start); renderer.xr.updateCamera(kamera); const k = renderer.xr.getCamera(); glowa.setFromMatrixPosition(k.matrixWorld); kamera.quaternion.setFromRotationMatrix(k.matrixWorld); if (++G.klatki === 20) przedOczy(); if (ust.poza !== G.poza) { G.poza = ust.poza; if (!G.start && panel.visible && !G.reczne) { panel.visible = false; G.klatki = 17; } } else if (!G.start && panel.visible && zgubiona(panel, glowa, kamera.quaternion, dt, G.zgub ??= {})) przedOczy(); rece(dt);
   } else { kamera.position.copy(MIEJSCE); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); kamera.updateMatrixWorld(); }
   const kr = !G.ar ? 1 : !G.start ? 0.28 : czas.t < T.zero - 0.4 ? 0 : 1; SW.uKryj.value += (kr - SW.uKryj.value) * Math.min(1, dt * 6); if (kr === 1 && SW.uKryj.value > 0.995) SW.uKryj.value = 1;
   krok(dt); if (renderer.xr.isPresenting) rysujPanel(dt); else if (G.start) pasek.rysuj(); przod.set(0, 0, -1).applyQuaternion(kamera.quaternion); gora.set(0, 1, 0).applyQuaternion(kamera.quaternion); dzw.krok(czas.t, czas.gra, czas.predkosc, czas.skok, glowa, przod, gora);
