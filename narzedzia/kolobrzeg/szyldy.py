@@ -89,5 +89,5 @@ for x, z in PRZ:
         if wolne(qx, qz, .5) and all(math.hypot(qx - o[1], qz - o[3]) > 3 for o in S if o[0] in (1, 2)): S.append([2, round(qx, 2), 2.5, round(qz, 2), round(math.atan2(-dz * st, -dx * st), 3), .6, .6, 'D-6', 0]); zn += 1
 GLAZ = 18.5      # poziom gruntu pod głazem z kotwicą przy molo (bulwar.mjs)
 # --- napis nad tablicami pamiątkowymi na murze fortu pod latarnią (ściana od wschodu, patrz morskie.mjs)
-S.insert(0, [0, -1113.6, 2.78, -1203.15, 0.103, 5.6, .66, 'ZGINĘLI NA MORZU', 5, 18.4]); S.insert(1, [0, -646.57, .86, -1217.35, -1.371, 1.24, .46, 'BULWAR IM. J. SZYMAŃSKIEGO', 5, GLAZ])      # na początku listy: gdyby zabrakło miejsca na płótnie z napisami, ten zostaje
+S.insert(0, [0, -1113.6, 2.78, -1203.15, 0.103, 5.6, .66, 'ZGINĘLI NA MORZU', 5, 18.4]); S.insert(1, [0, -646.54, .86, -1217.47, -1.371, 1.24, .46, 'BULWAR IM. J. SZYMAŃSKIEGO', 5, GLAZ])      # na początku listy: gdyby zabrakło miejsca na płótnie z napisami, ten zostaje
 json.dump(dict(s=S), gzip.open(f'{WY}/szyldy.json.gz', 'wt', compresslevel=9), ensure_ascii=False, separators=(',', ':')); print('szyldy', sum(q[0] == 0 for q in S), 'potykacze', sum(q[0] == 3 for q in S), 'tabliczki', ile, 'znaki', zn)

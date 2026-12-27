@@ -12,7 +12,7 @@ function napis(c, t, x, y, w, h, kroj, kol, wyr = 'center') { let px = Math.floo
 function rysuj(c, [rodz, , , , , sw, sh, t, styl], x, y, w, h) {
   const r = los(t + rodz); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   if (rodz === 0) {
-    if (styl === 5) { c.fillStyle = '#1b1c1e'; c.fillRect(x, y, w, h); napis(c, t.split('').join('\u200a'), x + h * 0.25, y + h / 2, w - h * 0.5, h * 0.7, KROJE[2], '#e9e6dc'); c.restore(); return; }      /* czarna tablica z jasnymi literami: napis na murze fortu */
+    if (styl === 5) { c.fillStyle = '#1b1c1e'; c.fillRect(x, y, w, h); napis(c, t.split('').join('\u200a'), x + h * 0.5, y + h / 2, w - h, h * 0.7, KROJE[2], '#e9e6dc'); c.restore(); return; }      /* czarna tablica z jasnymi literami: napis na murze fortu */
     const [tlo, lit] = (styl === 1 ? JEDZ : styl === 3 ? MODA : styl === 4 ? FIRMA : styl === 2 ? [['#f6f8f4', '#0f7a3c']] : ZWYKLE)[Math.floor(r() * 99) % (styl === 1 ? JEDZ.length : styl === 3 ? MODA.length : styl === 4 ? FIRMA.length : styl === 2 ? 1 : ZWYKLE.length)];
     c.fillStyle = tlo; c.fillRect(x, y, w, h); const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.14)'); c.fillStyle = g; c.fillRect(x, y, w, h);
     let lx = x + h * 0.3, lw = w - h * 0.6; if (styl === 2) { const k = h * 0.62, kx = x + h * 0.25, ky = y + (h - k) / 2; c.fillStyle = '#12a150'; c.fillRect(kx + k * 0.34, ky, k * 0.32, k); c.fillRect(kx, ky + k * 0.34, k, k * 0.32); lx += k + h * 0.1; lw -= k + h * 0.1; }
