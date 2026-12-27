@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { szumTex } from '../szum.js';
+import { szumTex, bliskoTex } from '../szum.js';
 import { SX, SZ, SRODKI, O } from './arkusze.js';
 import { MI } from './miasta.js';
 
@@ -9,7 +9,7 @@ export { SX, SZ };
 function pusty() { const t = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); t.compareFunction = THREE.LessEqualCompare; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }      // zanim powstanie prawdziwa mapa cieni
 export const U = {
   uInv: { value: new THREE.Matrix4() }, uSl: { value: V(0.4, 0.8, 0.3) }, uSlK: { value: K(2.6, 2.4, 2.1) }, uNieb: { value: K(0.6, 0.75, 1) }, uZiem: { value: K(0.3, 0.27, 0.22) }, uHor: { value: K(0.8, 0.85, 0.9) }, uNoc: { value: 0 }, uOkna: { value: 0 },
-  uCien: { value: null }, uCienM: { value: new THREE.Matrix4() }, uNiebo: { value: null }, uMapa: { value: null }, uSzum: { value: null }, uCzas: { value: 0 }, uPx: { value: 1 },
+  uCien: { value: null }, uCienM: { value: new THREE.Matrix4() }, uNiebo: { value: null }, uMapa: { value: null }, uSzum: { value: null }, uDet: { value: null }, uCzas: { value: 0 }, uPx: { value: 1 },
   uObj: { value: null }, uMgla: { value: 0 }, uHel: { value: new THREE.Vector4() }, uHelK: { value: V(0, 0, -1) }, uArk: { value: new THREE.Vector2() }, uGrunt: { value: null }, uRuch: { value: pusty() }, uRuchM: { value: new THREE.Matrix4() }, uRuchW: { value: 0 },      // światło w objętości, mgła dali, śmigłowiec (miejsce, włączony) i jego oś do cienia
 };
 // własne mapy arkusza: jasność nieba, światło w objętości, kolor gruntu, cień. Arkusz 0 używa wspólnych.
@@ -32,7 +32,7 @@ export function pora(h) {
 }
 export const GLSL_V = `uniform mat4 uInv; varying vec3 vM, vOko;
   void rzut(vec3 m){ vM = m; vOko = (uInv * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * (modelViewMatrix * vec4(m, 1.0)); }`;
-export const GLSL_F = `uniform vec2 uArk; precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D uObj; uniform float uMgla; uniform vec4 uHel; uniform vec3 uHelK; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien, uRuch; uniform mat4 uCienM, uRuchM; uniform float uRuchW; uniform sampler2D uNiebo, uMapa, uSzum; varying vec3 vM, vOko;
+export const GLSL_F = `uniform vec2 uArk; precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D uObj; uniform float uMgla; uniform vec4 uHel; uniform vec3 uHelK; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien, uRuch; uniform mat4 uCienM, uRuchM; uniform float uRuchW; uniform sampler2D uNiebo, uMapa, uSzum, uDet; varying vec3 vM, vOko;
   vec2 naMape(vec2 p){ p -= uArk; return vec2(p.x / ${SX.toFixed(1)} + 0.5, 0.5 - p.y / ${SZ.toFixed(1)}); }
   vec3 lin(vec3 c){ return c * c * (c * 0.305306 + 0.682171) + c * 0.012522878; }
   float cienM(vec3 p, vec3 n){ if (dot(n, uSl) <= 0.0) return 0.0; vec4 q = uCienM * vec4(p + n * 0.45, 1.0); vec3 s = q.xyz; if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.4995) return 1.0; float d = 0.00030; return (texture(uCien, s + vec3(-d, -d * 0.4, 0.0)) + texture(uCien, s + vec3(d * 0.4, -d, 0.0)) + texture(uCien, s + vec3(d, d * 0.4, 0.0)) + texture(uCien, s + vec3(-d * 0.4, d, 0.0))) * 0.25; }
@@ -91,5 +91,5 @@ function objetosc({ data: d, width: w, height: h }) { const nx = w / 8, nz = h /
 export async function obrazek(u, renderer) { const o = await createImageBitmap(await (await fetch(u)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = new THREE.Texture(o); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; }
 export async function wczytajMapy(kat, renderer, ark = U) {
   const obraz = async (n) => { const o = await createImageBitmap(await (await fetch(kat + n)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); return o; }, tex = (o, f) => { const t = new THREE.Texture(o); t.flipY = false; t.format = f; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
-  const [a, b, c, ob] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp'), obraz('grunt.webp'), piksele(kat + 'objetosc.webp')]); ark.uObj.value = objetosc(ob); ark.uGrunt.value = tex(c, THREE.RGBAFormat); ark.uNiebo.value = tex(a, THREE.RedFormat); ark.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value ||= szumTex();
+  const [a, b, c, ob] = await Promise.all([obraz('niebo.webp'), obraz('mapa.webp'), obraz('grunt.webp'), piksele(kat + 'objetosc.webp')]); ark.uObj.value = objetosc(ob); ark.uGrunt.value = tex(c, THREE.RGBAFormat); ark.uNiebo.value = tex(a, THREE.RedFormat); ark.uMapa.value = tex(b, THREE.RGBAFormat); U.uSzum.value ||= szumTex(); U.uDet.value ||= bliskoTex();
 }

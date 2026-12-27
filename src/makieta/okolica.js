@@ -10,13 +10,14 @@ export const OKO_C = MI.okoC;      // środek okolicy
 const P = 2000, [CX, CZ] = OKO_C, zak = (x, a, b) => Math.max(a, Math.min(b, x));
 export function niebo() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat({ side: THREE.BackSide, depthWrite: false, v: 'void main(){ vec3 d = (uInv * vec4(position, 0.0)).xyz; vM = d; vOko = vec3(0.0); vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-    f: `float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+    f: `uniform mat4 uInv; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
       void main(){ vec3 k = normalize(vM); float h = max(k.y, 0.0), s = max(dot(k, uSl), 0.0), dz = smoothstep(-0.05, 0.10, uSl.y); vec3 c = mix(mglaK(k), uNieb * vec3(0.62, 0.78, 1.0) * 1.05, smoothstep(0.0, 0.62, pow(h, 0.62)));
         c += uSlK * (pow(s, 900.0) * 26.0 + pow(s, 90.0) * 0.16) * (1.0 - uNoc * 0.6);
         if (uNoc > 0.02 && k.y > 0.0) { vec2 q = k.xz / (0.35 + k.y) * 90.0, i = floor(q); float r = hs(i); c += vec3(0.8, 0.88, 1.0) * step(0.985, r) * smoothstep(0.30, 0.0, length(fract(q) - 0.3 - 0.4 * vec2(hs(i + 3.0), hs(i + 7.0)))) * uNoc * h * 1.3 * r; }
         // dwie warstwy chmur: kłębiaste i pierzaste
         if (k.y > 0.015) { vec2 q = k.xz / (k.y + 0.10); float t = uCzas * 0.0011; vec4 a = texture2D(uSzum, q * 0.115 + t), b = texture2D(uSzum, q * 0.37 - t * 0.6), d = texture2D(uSzum, (q + uSl.xz * 0.16) * 0.115 + t); float g = a.r * 0.72 + b.r * 0.34, kr = smoothstep(0.60, 0.80, g) * smoothstep(0.015, 0.16, k.y), cie = clamp(0.62 + (a.r - d.r) * 2.2 - smoothstep(0.70, 0.98, g) * 0.35, 0.18, 1.1);
           vec3 kc = uNieb * 0.62 + uSlK * (0.26 * cie + pow(s, 10.0) * 0.35) * mix(0.3, 1.0, dz); c = mix(c, kc, kr * 0.88); float pi = smoothstep(0.45, 0.95, texture2D(uSzum, q * vec2(0.030, 0.10) + t * 2.0).b) * smoothstep(0.05, 0.4, k.y); c = mix(c, uNieb * 0.7 + uSlK * 0.22, pi * 0.26 * (1.0 - kr)); }
+        { float w = (uInv * vec4(cameraPosition, 1.0)).y, g = mix(0.012, 0.12, smoothstep(25.0, 90.0, w)); c = mix(c, uZiem * 0.35 + uSlK * 0.02, smoothstep(-g, -g * 1.5, k.y)); }      // pod widnokręgiem ciemno: włosowate szpary w gruncie nie świecą
         gl_FragColor = vec4(c, 1.0); ${KONIEC} }` })); m.frustumCulled = false; m.renderOrder = 6; return m;
 }
 export class Okolica {

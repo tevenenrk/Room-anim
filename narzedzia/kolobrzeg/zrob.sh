@@ -12,3 +12,5 @@ tail -qn 1 $D/log?.txt
 [[ $K == *okolica* ]] && $P $T/okolica.py $D $W; [[ $K == *ruch* ]] && $P $T/ruch.py $D $W
 # do repozytorium: pliki binarne spakowane (rozpakowuje je przeglądarka)
 if [ -n "$6" ]; then for k in . 1 2 3; do mkdir -p $6/$k; cp $W/$k/*.webp $6/$k/; for f in $W/$k/*.bin $W/$k/plan.json; do gzip -9nc $f > $6/$k/$(basename $f).gz; done; done; cp $W/obrys.json $6/; fi
+# spacer: ścianki krawężników, mapa chodzenia, sieć chodników (działają na plikach w repozytorium)
+if [ -n "$6" ]; then for i in 0 1 2 3; do $P $T/krawezniki.py $D $6 $i & done; wait; for i in 0 1 2 3; do $P $T/chod.py $D $6 $i & done; wait; $P $T/piesi.py $D $6; fi

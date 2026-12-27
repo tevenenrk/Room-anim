@@ -5,7 +5,7 @@ import zrodla as Z; from zrodla import AR, D
 WY = f'{D}/a{AR.ARK}'; SX, SZ, JEZ = float(AR.SX), float(AR.SZ), AR.JEZ; RAMKA = AR.KADR_A; tu = AR.tu; OBSZ = AF.translate(RAMKA, AR.AX, AR.AZ).buffer(60); KADR = RAMKA.buffer(60)
 def warstwa(t): L = Z.warstwa(t, OBSZ); [r.update(g=tu(r['g'])) for r in L]; return L
 U = lambda L: shapely.union_all([g for g in L if not g.is_empty]) if len(L) else Polygon()
-pol = lambda g: [p for p in shapely.get_parts(g) if p.geom_type == 'Polygon' and p.area > .3]
+pol = lambda g: [p for p in shapely.get_parts(shapely.get_parts(g)) if p.geom_type == 'Polygon' and p.area > .3]
 nazwa = Z.nazwa
 # --- teren: siatka co 10 m z wysokości wypełnionych nad wodą poziomem nabrzeża
 A = np.load(f'{D}/T1.npy'); X0, Z0 = np.load(f'{D}/T1o.npy'); A = gaussian_filter(A, 1.2); wys1 = lambda x, z: map_coordinates(A, [np.asarray(z, float) + AR.AZ - Z0 - .5, np.asarray(x, float) + AR.AX - X0 - .5], order=1, mode='nearest')
@@ -45,7 +45,7 @@ for n, g in KL:
 print('arkusz', AR.ARK, {n: round(g.area) for n, g in kl.items()})
 # --- cięcie na trójkąty terenu
 KOM = [t for j in range(NZ) for i in range(NX) for x0, z0 in [(-SX/2 + i * KROK, -SZ/2 + j * KROK)] for t in (Polygon([(x0, z0), (x0 + KROK, z0), (x0 + KROK, z0 + KROK)]), Polygon([(x0, z0), (x0 + KROK, z0 + KROK), (x0, z0 + KROK)]))]
-drz = STRtree(KOM); poz, kla = [], []; NR = AR.KLASY.index; okr = lambda g: [p for p in shapely.get_parts(g) if p.geom_type == 'Polygon' and p.area > .004]
+drz = STRtree(KOM); poz, kla = [], []; NR = AR.KLASY.index; okr = lambda g: [p for p in shapely.get_parts(shapely.get_parts(g)) if p.geom_type == 'Polygon' and p.area > .004]
 def dodaj(p, nr, hf):
     for t in shapely.constrained_delaunay_triangles(p).geoms:
         c = np.array(t.exterior.coords)[:3]; kr = (c[1,0]-c[0,0])*(c[2,1]-c[0,1]) - (c[1,1]-c[0,1])*(c[2,0]-c[0,0])
@@ -59,7 +59,7 @@ def wodaH(x, z):
     return h
 for n, g in kl.items():
     lustro = n in ('woda', 'morze'); hf = wodaH if lustro else (lambda x, z: wys(x, z) - .10) if n in ('asfalt', 'bruk') else wys
-    for p in pol(g) if lustro else [q for q in shapely.get_parts(g) if q.geom_type == 'Polygon' and q.area > .02]:
+    for p in pol(g) if lustro else [q for q in shapely.get_parts(shapely.get_parts(g)) if q.geom_type == 'Polygon' and q.area > .02]:
         if lustro and p.area > 4000: dodaj(p, NR(n), hf); continue
         for k in drz.query(p, 'intersects'):
             for w in okr(KOM[k].intersection(p)): dodaj(w, NR(n), hf)

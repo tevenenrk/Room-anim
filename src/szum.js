@@ -15,6 +15,16 @@ export function szumTex() {
   }
   tex = new THREE.DataTexture(d, n, n); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; return tex;
 }
+// Faktury widoczne tylko z bliska (kafelek): R — źdźbła trawy, G — kamyki w asfalcie i betonie, B — ziarno tynku i piasku, A — odcień źdźbeł.
+let blis = null;
+export function bliskoTex() {
+  if (blis) return blis; const n = 512, d = new Uint8Array(n * n * 4), w = (v) => ((v % n) + n) % n; let s = 77; const los = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n * n; i++) { d[i * 4] = 26 + los() * 22; d[i * 4 + 1] = 96 + los() * 26; d[i * 4 + 2] = 116 + los() * 28; d[i * 4 + 3] = 110; }
+  for (let q = 0; q < 15000; q++) { const x = los() * n, y = los() * n, k = los() * 6.283, l = 9 + los() * 20, g = los() < 0.35 ? 1 : 0, c = Math.cos(k), t = Math.sin(k), kr = (los() - 0.5) * 0.05, j = (0.35 + 0.65 * Math.sqrt(q / 15000)) * (0.55 + los() * 0.45), o = 70 + los() * 120; for (let u = 0; u < l; u += 0.7) { const f = u / l, px = x + c * u - t * u * u * kr, py = y + t * u + c * u * u * kr, v = Math.round(j * (70 + 185 * f)); for (let b = 0; b <= g; b++) { if (b && f > 0.6) break; const i = (w(Math.floor(py + b * c)) * n + w(Math.floor(px - b * t))) * 4; d[i] = b ? v * 0.72 : v; d[i + 3] = o; } } }
+  for (let q = 0; q < 6200; q++) { const x = los() * n, y = los() * n, r = 1.2 + los() * los() * 4.2, j = 60 + los() * 165, e = 0.7 + los() * 0.6, m = Math.ceil(r * 1.4); for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) { const h = Math.hypot(a * e, b / e) / r; if (h > 1) continue; const i = (w(Math.floor(y) + b) * n + w(Math.floor(x) + a)) * 4; d[i + 1] = j * (1 - 0.35 * h * h) * (a + b > r * 0.8 ? 0.75 : 1); } }
+  const T = new Float32Array(n * n); for (let i = 0; i < n * n; i++) T[i] = los(); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) a += T[w(y + j) * n + w(x + i)]; d[(y * n + x) * 4 + 2] = Math.max(0, Math.min(255, 128 + (a / 9 - 0.5) * 620)); }
+  blis = new THREE.DataTexture(d, n, n); blis.wrapS = blis.wrapT = THREE.RepeatWrapping; blis.magFilter = THREE.LinearFilter; blis.minFilter = THREE.LinearMipmapLinearFilter; blis.generateMipmaps = true; blis.anisotropy = 8; blis.needsUpdate = true; return blis;
+}
 export const U_SZUM = { szum: { value: null } };
 export const uszum = (u = {}) => { U_SZUM.szum.value ??= szumTex(); return Object.assign(u, U_SZUM); };
 // żar: od czerni przez czerwień i pomarańcz do bieli

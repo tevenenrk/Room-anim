@@ -5,7 +5,7 @@ from shapely.geometry import Polygon, box; from shapely.strtree import STRtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import arkusz as AR
 D, WY = sys.argv[1:3]; Q = pickle.load(open(f'{D}/klasy.pkl', 'rb')); kl = Q['kl']; H = np.array(json.load(open(f'{D}/plan.json'))['H'])[::2, ::2]; KR = 20.; NZ, NX = H.shape[0] - 1, H.shape[1] - 1; JEZ = 14.
 NR = AR.KLASY; SX2, SZ2 = AR.SX / 2, AR.SZ / 2; NA = {'mokradlo': 'laka', 'kraweznik': 'asfalt', 'opaska': 'podworze', 'sciezka': 'chodnik', 'trawa2': 'trawa', 'plyty': 'chodnik', 'kwiaty': 'trawa'} if AR.MIASTO == 'kolobrzeg' else {'mokradlo': 'laka', 'kraweznik': 'asfalt', 'opaska': 'podworze', 'sciezka': 'chodnik'}
-wsz = [(NR.index(NA.get(n, n)), p) for n, g in kl.items() for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > .01]
+wsz = [(NR.index(NA.get(n, n)), p) for n, g in kl.items() for p in shapely.get_parts(shapely.get_parts(g)) if p.geom_type == 'Polygon' and p.area > .01]
 # wspólne krawędzie: rozcięcie wszystkich granic i złożenie obszarów na nowo
 GR = [shapely.boundary(p) for _, p in wsz] + [AR.KADR_A.exterior]; KOL = AR.MIASTO == 'kolobrzeg'
 L = shapely.union_all(GR, grid_size=.01) if KOL else shapely.node(shapely.geometrycollections(GR)); P = [p for p in shapely.get_parts(shapely.polygonize([L])) if p.area > .005]; T = STRtree([p for _, p in wsz]); kto = np.full(len(P), 18)

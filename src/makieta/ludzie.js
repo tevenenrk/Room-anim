@@ -4,6 +4,7 @@ import { ktory } from './arkusze.js';
 import { klocki, drobneMat } from './miasto.js';
 import { Tlum, OBSADA, WIERZ_L, PIX_L, barwy } from '../ludzie/tlum.js';
 import { Cialo, kat, dojdz } from '../ludzie/cialo.js';
+import { Auta } from './auta.js';
 
 // Przechodnie Kołobrzegu. Pojawiają się tylko wokół patrzącego: chodzą po prawdziwych chodnikach, rozmawiają na placach, siedzą na ławkach. Postacie są zmyślone.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), los = Math.random, wybor = (L) => L[Math.floor(los() * L.length)];
@@ -18,7 +19,7 @@ const matCienO = ({ uni }) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
 
 export class Przechodnie {
   constructor({ renderer, miasto, ulice }) {
-    Object.assign(this, { miasto, ul: ulice }); this.g = new THREE.Group(); this.maks = 56; this.O = []; this.t = 0; this.cien = new CienRuchu(renderer); this.tl = new Tlum(({ uni, dal, gr }) => matOsoba(miasto.L[gr]?.ark || {})({ uni, dal }), { cien: matCienO }); this.g.add(this.tl.g); this.cien.scena.add(this.tl.gc); this.oko = V(1e9); this.rozm = null; this.gestosc = 1; this.zajete = new Set(); this.sr = V(1e9); this.figurki();
+    Object.assign(this, { miasto, ul: ulice }); this.g = new THREE.Group(); this.maks = 56; this.O = []; this.t = 0; this.cien = new CienRuchu(renderer); this.tl = new Tlum(({ uni, dal, gr }) => matOsoba(miasto.L[gr]?.ark || {})({ uni, dal }), { cien: matCienO }); this.g.add(this.tl.g); this.cien.scena.add(this.tl.gc); this.oko = V(1e9); this.rozm = null; this.gestosc = 1; this.zajete = new Set(); this.sr = V(1e9); this.figurki(); this.auta = new Auta({ miasto, cien: this.cien.scena }); this.g.add(this.auta.g);
   }
   async wczytaj() { if (this.ladowanie) return this.ladowanie; const L = [...OBSADA].sort(() => los() - 0.5); this.gotowe = []; return this.ladowanie = (async () => { for (let i = 0; i < L.length; i += 2) await Promise.all(L.slice(i, i + 2).map(async (n) => { try { this.gotowe.push(await this.tl.wczytaj(n)); } catch (e) { console.warn(n, e); } })); })(); }
   // z daleka stojący ludzie są prostymi figurkami; w pobliżu zastępują ich prawdziwe postacie
@@ -73,7 +74,7 @@ export class Przechodnie {
 
   // gracz: {p: Vector3 na ziemi, jest: idzie pieszo, oko}; auta(x, z) → czy blisko jedzie auto
   krok(dt, oko, kier, kt, gracz, auta) {
-    this.t += dt; const wys = oko.y - this.miasto.wys(oko.x, oko.z), jest = !!this.gotowe?.length && ktory(oko.x, oko.z) >= 0 && wys < 135; if (jest !== !!this.jest || this.zmiana || oko.distanceToSquared(this.oko) > 30) { this.zmiana = false; this.jest = jest; this.oko.copy(oko); this.ustawFigurki(oko); } this.tl.g.visible = jest; U.uRuchW.value = 0; if (!jest) { if (this.O.length && !this.rozm) for (const o of [...this.O]) this.usun(o); return; }
+    this.t += dt; const wys = oko.y - this.miasto.wys(oko.x, oko.z), jest = !!this.gotowe?.length && ktory(oko.x, oko.z) >= 0 && wys < 135; if (jest !== !!this.jest || this.zmiana || oko.distanceToSquared(this.oko) > 30) { this.zmiana = false; this.jest = jest; this.oko.copy(oko); this.ustawFigurki(oko); } this.tl.g.visible = jest; U.uRuchW.value = 0; const nisko = wys < 75 && ktory(oko.x, oko.z) >= 0; if (nisko || this.auta.jest) this.auta.krok(dt, oko, nisko, jest ? this.O.filter((o) => o.tryb !== 'pasazer' && !o.c.siad && o.od < 55).map((o) => o.c.poz) : []); if (!jest) { if (this.O.length && !this.rozm) for (const o of [...this.O]) this.usun(o); return; }
     // kogo ubyło, kogo trzeba dodać
     const cel = this.ile(oko); for (const o of [...this.O]) { if (o === this.rozm || o.tryb === 'pasazer') continue; const d = Math.hypot(o.c.poz.x - oko.x, o.c.poz.z - oko.z); if (o.znikaj && (o.od > 25 || !o.widac) || d > (o.msc ? 72 : 150)) this.usun(o); } const idzie = this.O.filter((o) => !o.msc).length; this.miejscowi(oko); const pierwszy = this.O.length < cel * 0.3; for (let i = 0; i < (pierwszy ? 30 : 1) && this.O.length < cel && (pierwszy || idzie < cel); i++) this.idacy(oko, kier, pierwszy); this.zacznij = false;
     const ck = Math.cos(Math.min(3, kt + 0.15)); this.nr = (this.nr || 0) + 1; for (const [i, o] of this.O.entries()) { const q = o.c.poz, dx = q.x - oko.x, dy = q.y + 0.9 - oko.y, dz = q.z - oko.z, d = o.od = Math.hypot(dx, dy, dz) || 0.01; if (o.tryb !== 'pasazer') this.krokO(o, dt, gracz, auta); o.widac = d < 9 || (dx * kier.x + dy * kier.y + dz * kier.z) / d > ck; if (!o.widac) continue; o.gr = Math.max(0, ktory(q.x, q.z)); o.dl += dt; const co = d < 16 || o === this.rozm ? 1 : d < 45 ? 2 : 3; if ((this.nr + i) % co === 0 || !o.raz) { o.raz = true; o.c.krok(Math.min(0.1, o.dl), d < 7 || o === this.rozm ? 0 : d < 30 ? 1 : 2); o.dl = 0; } }
