@@ -11,7 +11,16 @@ GR = [shapely.boundary(p) for _, p in wsz] + [AR.KADR_A.exterior]; KOL = AR.MIAS
 L = shapely.union_all(GR, grid_size=.01) if KOL else shapely.node(shapely.geometrycollections(GR)); P = [p for p in shapely.get_parts(shapely.polygonize([L])) if p.area > .005]; T = STRtree([p for _, p in wsz]); kto = np.full(len(P), 18)
 a, b = T.query([p.representative_point() for p in P], 'intersects'); 
 for i, j in zip(a, b): kto[i] = wsz[j][0]
-KL = sorted(set(kto.tolist())); G = [shapely.coverage_union_all([p for p, k in zip(P, kto) if k == n]) for n in KL]; S = shapely.coverage_simplify(np.array(G, object), 3.0 if KOL else 2.2)
+KL = sorted(set(kto.tolist())); G = [shapely.coverage_union_all([p for p, k in zip(P, kto) if k == n]) for n in KL]
+if KOL:      # skrawki mniejsze niż 20 m² i paski węższe niż 1,2 m dołączone do sąsiada: z tej odległości i tak ich nie widać, a kosztują połowę trójkątów
+    for _ in range(3):
+        cz = [(n, q) for n, g in zip(KL, G) for q in getattr(g, 'geoms', [g]) if not q.is_empty]; dr = STRtree([q for _, q in cz]); kn = [n for n, _ in cz]; zm = 0
+        for i in sorted((i for i, (n, q) in enumerate(cz) if n not in (0, 20) and (q.area < 20 or q.area < 160 and 2 * q.area / q.length < 1.2)), key=lambda i: cz[i][1].area):
+            q = cz[i][1]; na = [(q.intersection(cz[j][1]).length, j) for j in dr.query(q, 'intersects') if j != i and cz[j][0] not in (0, 20)]
+            if na and max(na)[0] > 0: kn[i] = kn[max(na)[1]]; zm += 1
+        if not zm: break
+        KL = sorted(set(kn)); G = [shapely.coverage_union_all([q for k, (_, q) in zip(kn, cz) if k == n]) for n in KL]
+S = shapely.coverage_simplify(np.array(G, object), 4.2 if KOL else 2.2)
 def wys(x, z):
     u = np.clip((x + SX2) / KR, 0, NX - 1e-6); v = np.clip((z + SZ2) / KR, 0, NZ - 1e-6); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
     return np.where(a >= b, H[j, i] + a * (H[j, i+1] - H[j, i]) + b * (H[j+1, i+1] - H[j, i+1]), H[j, i] + b * (H[j+1, i] - H[j, i]) + a * (H[j+1, i+1] - H[j+1, i]))

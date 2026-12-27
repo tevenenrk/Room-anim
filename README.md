@@ -97,6 +97,23 @@ na dachach stoją tam, gdzie pokazuje je model powierzchni co 0,2 m. Kolory elew
   © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), dane przetworzone (LoD2, DGM, bDOM, DOP z data.geobasis-bb.de)
 - Opisy zabytków: prenzlau.eu, prenzlau-tourismus.de, uckermark-region.de, uckermark-kirchen.de, Wikipedia (Marienkirche, lista bram i wież w Brandenburgii)
 
+## Makieta Kołobrzegu
+
+`kolobrzeg.html`, czwarty tryb: Kołobrzeg od plaży i mola po starówkę, stadion i I LO w skali 1:1000 (2,2 × 2 km). Ta sama obsługa i ten sam lot
+śmigłowcem co w Prenzlau, tu też nic się nie rozpada. Najdokładniej zrobione są starówka (katedra, ratusz, Baszta Lontowa, kamienice),
+Hala Milenium z basenem i stadionem oraz I Liceum im. Mikołaja Kopernika. Dalej: latarnia morska, molo, Hotel Bałtyk, Pomnik Zaślubin, port, dworzec, reduty i kościoły.
+
+Skąd co pochodzi: obrysy budynków, ulice i woda są z mapy, teren z pomiaru wysokości, drzewa z satelitarnej mapy koron, a wysokości budynków z mapy,
+z atlasu budynków albo z liczby pięter. **Wymyślone, żeby pasowały do miejsca:** elewacje zwykłych domów, kolory, okna, statki, kutry, pociągi, kosze i parawany na plaży,
+parasole na rynku, ludzie, auta, ławki i latarnie. Zabytki mają wymiary z opisów, a detale uproszczone; stron, których nie ma na zdjęciach, trzeba było się domyślić.
+
+- `src/makieta/miasta.js`: dane obu miast, `src/makieta/kolobrzeg.js`: morze, plaża, bruk i tabliczki. Reszta silnika jest wspólna z Prenzlau.
+- `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `drobne.mjs` to mosty, port, plaża, latarnie i ławki,
+  `budynki.mjs` pozostałe domy. Wynik trafia do `assets/kolobrzeg` (pliki binarne są spakowane).
+- Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation; teren: Mapterhorn z danych GUGiK; drzewa: Meta Canopy Height v2 (CC BY 4.0);
+  wysokości: GlobalBuildingAtlas, TUM
+- Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra)
+
 ## Przejścia w goglach
 
 Na tabliczce każdego trybu są przyciski *Mój pokój* / *Przejdź do VR* i przejście do pozostałych trybów (`src/przejscia.js`). Gdy gogle potrafią pokazać pokój,

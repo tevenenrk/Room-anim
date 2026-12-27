@@ -40,7 +40,7 @@ function podloze(b, ark, p, wys, mat0) {
           a *= 1.0 + zia * (ziel > 0.5 ? 0.95 : 0.42);
           if (k == 1) { a *= 0.86 + 0.26 * smoothstep(0.35, 0.70, s1.b); a *= 1.0 - 0.20 * smoothstep(0.62, 0.66, n1 + 0.5) ; a *= 1.0 - 0.13 * smoothstep(0.05, 0.01, s1.g) * smoothstep(0.45, 0.65, s1.r) * zb; }      // asfalt: łaty, spękania
           if (k == 7) { float c = s1.r + n3 * 0.5; vec3 kw = c < 0.42 ? vec3(0.74, 0.62, 0.22) : c < 0.55 ? vec3(0.70, 0.30, 0.34) : vec3(0.72, 0.66, 0.70); a = mix(vec3(0.24, 0.31, 0.14), kw, smoothstep(0.52, 0.66, s2.a + zia * 0.5) * 0.75); } if (k == 3) { vec2 q = abs(fract(p * 0.8) - 0.5); a *= 1.0 - 0.16 * smoothstep(0.44, 0.49, max(q.x, q.y)) * smoothstep(260.0, 60.0, od); } if (k == 12) { float gr = sin(dot(p, vec2(0.52, -0.85)) * 1.9); a = mix(a, vec3(0.30, 0.22, 0.13), smoothstep(0.1, 0.5, gr) * 0.38 * smoothstep(0.45, 0.6, s1.r)); }
-${GRUNT.klasy}          vec3 n = normalize(vNn); if (k == 19) { n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, oko) < 0.0) n = -n; ao = max(ao, 0.6); a = mix(a, vec3(0.31, 0.36, 0.18), smoothstep(0.4, 0.6, s1.b)); } float sl = cien(vM, k == 19 ? n : vec3(0.0, 1.0, 0.0)); gl_FragColor = wyjscie(lin(a) * swiatlo(n, ao, sl, lampy));
+${GRUNT.klasy}          vec3 n = normalize(vNn); if (k == 19${GRUNT.brzeg}) { n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, oko) < 0.0) n = -n; ao = max(ao, 0.6); ${GRUNT.brzeg ? 'if (k == 19) ' : ''}a = mix(a, vec3(0.31, 0.36, 0.18), smoothstep(0.4, 0.6, s1.b)); } float sl = cien(vM, k == 19${GRUNT.brzeg} ? n : vec3(0.0, 1.0, 0.0)); gl_FragColor = wyjscie(lin(a) * swiatlo(n, ao, sl, lampy));
         }
         ${KONIEC}
       }` });
@@ -226,6 +226,6 @@ export class Prenzlau {      // także Kołobrzeg: dane bierze z miasta.js
   wys(x, z) { const i = ktory(x, z), m = this.L[i] || this.L[0]; return m.wys(x, z); }
   get jakosc() { return this._j; } set jakosc(v) { this._j = v; for (const m of this.L) if (m) { m.drz.jakosc = v; } this.odswiez(); }
   odswiez() { for (const m of this.L) m?.drz.ost.set(1e9, 0, 0); this.oko.set(1e9, 0, 0); }
-  rozdziel(oko, mm, kier, kat) { for (const m of this.L) m?.drz.rozdziel(oko, mm, kier, kat); if (oko.distanceToSquared(this.oko) > 64) { this.oko.copy(oko); for (const m of this.L) m?.szczegol(oko, 1100 * Math.max(0.7, Math.sqrt(this._j)), 340 * this._j); } }
+  rozdziel(oko, mm, kier, kat) { for (const m of this.L) m?.drz.rozdziel(oko, mm, kier, kat); if (oko.distanceToSquared(this.oko) > 64) { this.oko.copy(oko); for (const m of this.L) m?.szczegol(oko, (MI.detal || 1100) * Math.max(0.7, Math.sqrt(this._j)), 340 * this._j); } }
   krok(dt, t) { this.ruch.krok(dt); for (const m of this.L) m?.krok(dt, t); }
 }

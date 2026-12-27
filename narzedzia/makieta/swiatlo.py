@@ -128,7 +128,7 @@ for l in plan['linie']:
             a, b = L.interpolate(s), L.interpolate(min(s + .5, L.length)); dx, dy = b.x - a.x, b.y - a.y; q = math.hypot(dx, dy)
             for t in (-1, 1):
                 x, y = a.x - dy / max(q, .1) * t * 3.6, a.y + dx / max(q, .1) * t * 3.6
-                if q > .1 and abs(x) < SX/2 - 10 and abs(y) < SZ/2 - 10 and gl(x, y) > 2 and rng.random() < .5: LODZ.append((x, y, math.atan2(-dy, dx) + math.pi / 2, 0))
+                if q > .1 and abs(x) < SX/2 - 10 and abs(y) < SZ/2 - 10 and gl(x, y) > 2 and not KOL and rng.random() < .5: LODZ.append((x, y, math.atan2(-dy, dx) + math.pi / 2, 0))
 JW = [(float(x), float(y)) for x, y in ((rng.uniform(-SX/2 + 10, SX/2 - 10), rng.uniform(-SZ/2 + 10, 0)) if KOL else (rng.uniform(-490, 200), rng.uniform(150, 780)) for _ in range(3000)) if gl(x, y) > (62 if KOL else 45)][:400]; print('łódki przy pomostach', len(LODZ))
 TRZ = []; sm = rast(Q['szuwary'])      # trzcina tam, gdzie widać ją na zdjęciu
 for y0 in np.arange(-200, 788, 1.9) if sm.any() else []:

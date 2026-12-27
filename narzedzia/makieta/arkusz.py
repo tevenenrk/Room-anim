@@ -12,7 +12,7 @@ else:
     ZARYS = [[500,434],[500,790],[-500,790],[-500,-790],[500,-790],[566,-790],[584,-819],[759,-1029],[891,-1255],[1005,-1432],[1186,-1666],[1402,-1898],[1561,-2004],[1726,-2070],[1898,-2097],[2090,-2083],[2248,-2079],[2269,-2073],[2280,-2059],[2283,-2039],[2264,-1493],[2205,-1356],[2043,-1193],[1885,-984],[1725,-824],[1426,-579],[1246,-452],[1035,-257],[977,-99],[888,27],[740,159],[605,294]]
 AX, AZ = SRODKI[ARK]
 # klasy podłoża; numer to miejsce na liście, 19 to ścianka brzegu. Od 20 w górę tylko Kołobrzeg.
-KLASY = ['woda', 'asfalt', 'kraweznik', 'chodnik', 'sciezka', 'boisko', 'plac_zabaw', 'kwiaty', 'plaza', 'opaska', 'las', 'szuwary', 'ogrodki', 'ogrod', 'park', 'laka', 'przemysl', 'podworze', 'trawa', 'brzeg', 'morze', 'bruk', 'plyty', 'tartan', 'tory', 'nabrzeze', 'glazy', 'wydma', 'tor_wody']
+KLASY = ['woda', 'asfalt', 'kraweznik', 'chodnik', 'sciezka', 'boisko', 'plac_zabaw', 'kwiaty', 'plaza', 'opaska', 'las', 'szuwary', 'ogrodki', 'ogrod', 'park', 'laka', 'przemysl', 'podworze', 'trawa', 'brzeg', 'morze', 'bruk', 'plyty', 'tartan', 'tory', 'nabrzeze', 'glazy', 'wydma', 'tor_wody', 'mur']
 CALOSC = Polygon(ZARYS); KADRY = []
 for x, z in SRODKI: k = box(x - SX/2, z - SZ/2, x + SX/2, z + SZ/2).intersection(CALOSC); KADRY.append(k.difference(KADRY[-1]) if len(KADRY) == 3 else k)
 KADRY = [max(getattr(k, 'geoms', [k]), key=lambda q: q.area) for k in KADRY]

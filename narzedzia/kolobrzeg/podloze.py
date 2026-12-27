@@ -63,14 +63,16 @@ for n, g in kl.items():
         if lustro and p.area > 4000: dodaj(p, NR(n), hf); continue
         for k in drz.query(p, 'intersects'):
             for w in okr(KOM[k].intersection(p)): dodaj(w, NR(n), hf)
+TWARDE = U([kl[k] for k in ('nabrzeze', 'przemysl', 'chodnik', 'plyty', 'bruk', 'glazy', 'asfalt', 'podworze') if k in kl] + [r['g'].buffer(2.5) for r in nabrz]).buffer(0); MIEKKIE = U([kl[k] for k in ('plaza', 'wydma') if k in kl]).buffer(0); shapely.prepare(TWARDE); shapely.prepare(MIEKKIE)
 br = 0; BRZEG = RAMKA.exterior; WODY = U([kl['morze'], kl['woda']]).buffer(0)      # ścianki od lądu do lustra; na styku z plażą prawie zerowe
 for p in pol(WODY):
     for ring in [p.exterior, *p.interiors]:
         c = np.array(LineString(ring).segmentize(8).coords); h1 = wys(c[:, 0], c[:, 1]) + .02; h0 = wodaH(c[:, 0], c[:, 1]) - .5
         for a in range(len(c) - 1):
             if BRZEG.distance(Point((c[a] + c[a+1]) / 2)) < .05: continue
+            o = Point((c[a] + c[a+1]) / 2).buffer(1.2); kb = 8 if MIEKKIE.intersects(o) else NR('mur') if TWARDE.intersects(o) else 19
             P = [(c[a, 0], h0[a], c[a, 1]), (c[a+1, 0], h0[a+1], c[a+1, 1]), (c[a+1, 0], h1[a+1], c[a+1, 1]), (c[a, 0], h1[a], c[a, 1])]
-            for t in (0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2): poz.append(P[t]); kla.append(19); br += 1
+            for t in (0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2): poz.append(P[t]); kla.append(kb); br += 1
 P = np.array(poz); K = np.array(kla, np.uint8); print('trójkąty podłoża', len(P) // 3, 'wysokości', P[:, 1].min().round(2), P[:, 1].max().round(2)); np.savez_compressed(f'{WY}/podloze.npz', P=P.astype(np.float32), K=K, H=H)
 # --- budynki tego arkusza: bez nakładania, ze ścianami wspólnymi i trójkątami obrysu (także z dziedzińcami)
 ob = lambda p: [[[round(x, 2), round(z, 2)] for x, z in r.coords] for r in [p.exterior, *p.interiors]]; orient = lambda p: shapely.geometry.polygon.orient(p, 1); WN = AR.CALOSC_A.buffer(-1.5, join_style=2); W0 = []
