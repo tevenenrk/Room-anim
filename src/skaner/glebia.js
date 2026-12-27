@@ -1,0 +1,13 @@
+// Mapa głębi skanu widzianego z danego miejsca: mówi, co na zdjęciu zasłaniają meble i ściany.
+import * as THREE from 'three';
+const MAT = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float d; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); d = -m.z; gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float d; void main(){ float v = clamp(d / 20.0, 0.0, 0.9999); vec3 e = fract(v * vec3(1.0, 255.0, 65025.0)); e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0); gl_FragColor = vec4(e, 1.0); }' });
+export const GLEBIA_GLSL = 'float zGlebi(vec4 p){ return p.a > 0.5 ? dot(p.rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)) * 20.0 : 1e3; }\n';
+export const siatkaGeo = (M) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(M.positions, 3)); if (M.indices) g.setIndex(new THREE.BufferAttribute(M.indices, 1)); return g; };
+// chwilowe rysowanie poza ekranem: zapamiętuje i przywraca ustawienia renderera (także w trakcie sesji w goglach)
+export function pozaEkranem(r, f) { const xr = r.xr.enabled, rt = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(), ac = r.autoClear, tm = r.toneMapping; r.xr.enabled = false; r.setClearColor(0, 0); r.autoClear = false; r.toneMapping = THREE.NoToneMapping; try { return f(); } finally { r.setRenderTarget(rt); r.setClearColor(c, al); r.autoClear = ac; r.toneMapping = tm; r.xr.enabled = xr; } }
+export class Glebia {
+  constructor(renderer, geo, W = 128, H = 96) { this.r = renderer; this.W = W; this.H = H; this.mat = MAT(); this.sc = new THREE.Scene(); this.sc.add(new THREE.Mesh(geo, this.mat)); this.sc.children[0].frustumCulled = false; this.rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.k = new THREE.Camera(); this.k.matrixAutoUpdate = this.k.matrixWorldAutoUpdate = false; }
+  rysuj(M, proj) { const k = this.k; k.matrixWorld.copy(M); k.matrixWorldInverse.copy(M).invert(); k.projectionMatrix.fromArray(proj); k.projectionMatrixInverse.copy(k.projectionMatrix).invert(); pozaEkranem(this.r, () => { this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(this.sc, k); }); this.vp = new THREE.Matrix4().multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); return this; }
+  czytaj() { const { W, H } = this, p = this.px ||= new Uint8Array(W * H * 4), d = new Float32Array(W * H); this.r.readRenderTargetPixels(this.rt, 0, 0, W, H, p); for (let i = 0; i < d.length; i++) d[i] = p[i * 4 + 3] ? (p[i * 4] / 255 + p[i * 4 + 1] / 65025 + p[i * 4 + 2] / 16581375) * 20 : 1e3; return d; }
+  koniec() { this.rt.dispose(); this.mat.dispose(); }
+}
