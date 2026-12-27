@@ -24,10 +24,10 @@ export class Krasnale {
     // czapka i broda: bezwładność
     const pr = o._pv || (o._pv = V()), dv = dt > 0 ? (o.v - pr.x) / dt : 0; pr.x = o.v; const dy = dt > 0 ? wrap(o.yaw - (o._py ?? o.yaw)) / dt : 0; o._py = o.yaw; const kl = Math.sin(f * 2) * 0.16 * ruch + a('klatka')[0] * 0.3; o.cz[0].krok(dt, clamp(-dv * 0.25 + kl, -0.6, 0.6)); o.cz[1].krok(dt, clamp(-dy * 0.12 + s * 0.12 * ruch, -0.6, 0.6)); for (const [n, q] of [['czapka1', 0.35], ['czapka2', 0.7], ['czapka3', 1.0]]) { a(n)[0] += o.cz[0].x * q; a(n)[2] += o.cz[1].x * q; } a('broda1')[0] = -0.4 * gp + o.br.krok(dt, Math.sin(f * 2) * 0.08 * ruch); a('broda2')[0] = o.br.x * 1.5;
     // przyklęk i rozciągnięcie przy podskoku
-    o.q.setFromAxisAngle(Yo, o.yaw); if (o.przech) o.q.multiply(_q.setFromAxisAngle(Zo, o.przech)); o.licz();
+    o.q.setFromAxisAngle(Yo, o.yaw); if (o.przech) o.q.multiply(_q.setFromAxisAngle(Zo, o.przech)); if (o.pad) o.q.multiply(_q.setFromAxisAngle(Xo, o.pad)); o.licz();
   }
 }
-const Yo = V(0, 1, 0), Zo = V(0, 0, 1), _q = Q();
+const Yo = V(0, 1, 0), Zo = V(0, 0, 1), Xo = V(1, 0, 0), _q = Q();
 // s – siła gestu 0…1 (łagodne wejście i wyjście)
 const GESTY = {
   macha(o, a, K, t, s) { a('ramieP')[2] = lerp(a('ramieP')[2], -1.85, s); a('ramieP')[0] = lerp(a('ramieP')[0], -0.15, s); a('przedramieP')[2] = s * (-0.35 + 0.45 * Math.sin(t * 11)); a('przedramieP')[0] = 0; a('klatka')[2] += s * 0.06 * Math.sin(t * 11); },

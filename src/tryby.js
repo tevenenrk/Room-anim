@@ -1,0 +1,19 @@
+import { J } from './jezyk.js';
+// Lista wszystkich trybów: przycisk z atrybutem data-tryby na każdej stronie otwiera to samo okno, a tabliczki w goglach biorą stąd nazwy.
+const L = [
+  ['dino', J('Dinozaury', 'Dinosaurs'), './index.html', J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.')],
+  ['rakieta', J('Rakieta', 'Rocket'), './rakieta.html', J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.')],
+  ['magia', J('Magiczny pokój', 'Magic room'), './magia.html', J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.')],
+  ['makieta', 'Prenzlau', './makieta.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
+  ['kolobrzeg', 'Kołobrzeg', './kolobrzeg.html', J('Makieta miasta na stole i lot śmigłowcem.', 'A town model on a table, and a helicopter flight.')],
+  ['skaner', J('Skaner pokoju', 'Room scanner'), './skaner.html', J('Obejdź pokój w goglach i zrób jego model.', 'Walk around a room in the headset and make its model.')],
+];
+export const STRONY = Object.fromEntries(L.map(([k, , u]) => [k, u])), inne = (ja) => L.filter(([k]) => k !== ja).map(([k, n]) => [k, n]), rzedy = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, i) => L.slice(i * n, i * n + n));
+let okno = null; const tu = () => L.findIndex(([, , u]) => location.pathname.endsWith(u.slice(1)) || (u === './index.html' && location.pathname.endsWith('/')));
+function otworz() {
+  if (!okno) {
+    const s = document.createElement('style'); s.textContent = `#tryby{border:1px solid #ffffff2e;border-radius:18px;background:#11161f;color:#eef2f8;padding:22px;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;font:400 16px/1.45 system-ui,sans-serif}#tryby::backdrop{background:#05080dcc}#tryby h2{margin:0 0 14px;font:700 24px/1.2 system-ui,sans-serif}#tryby ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}#tryby a{display:block;height:100%;box-sizing:border-box;padding:14px 16px;border-radius:12px;background:#1f2937;color:inherit;text-decoration:none}#tryby a:hover,#tryby a:focus-visible{background:#2f3f56}#tryby a[aria-current]{outline:2px solid #f0a24a;outline-offset:-2px}#tryby b{display:block;font-size:18px;margin-bottom:2px}#tryby span{color:#b9c4d4;font-size:15px}#tryby button{all:unset;cursor:pointer;margin-top:16px;padding:11px 18px;border-radius:12px;background:#33425a;font-weight:600}#tryby button:focus-visible{outline:2px solid #f0a24a}`; document.head.append(s);
+    okno = document.createElement('dialog'); okno.id = 'tryby'; okno.setAttribute('aria-labelledby', 'tryby-t'); const h = document.createElement('h2'), u = document.createElement('ul'), z = document.createElement('button'); h.id = 'tryby-t'; h.textContent = J('Wybierz tryb', 'Choose a mode'); L.forEach(([, n, adres, opis], i) => { const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), o = document.createElement('span'); a.href = adres; b.textContent = n; o.textContent = opis; if (i === tu()) a.setAttribute('aria-current', 'page'); a.append(b, o); li.append(a); u.append(li); }); z.type = 'button'; z.textContent = J('Zamknij', 'Close'); z.onclick = () => okno.close(); okno.append(h, u, z); okno.addEventListener('click', (e) => { if (e.target === okno) okno.close(); }); for (const t of ['keydown', 'keyup', 'pointerdown', 'wheel']) okno.addEventListener(t, (e) => e.stopPropagation()); document.body.append(okno);
+  } okno.showModal();
+}
+for (const b of document.querySelectorAll('[data-tryby]')) b.addEventListener('click', otworz);

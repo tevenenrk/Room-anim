@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { J } from '../jezyk.js';
+import '../tryby.js';
 import { Skanowanie } from './gogle.js';
 import { kalibruj, ekspozycje } from './kalibracja.js';
 import { zrobModel } from './automodel.js';

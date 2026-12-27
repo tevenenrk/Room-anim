@@ -5,7 +5,7 @@ import { wczytajObrys, ktory, SRODKI, O } from './arkusze.js';
 import { przekroj, rama, tabliczka, Stol, wnetrze, podkladka } from './scena.js';
 import { Nazwy } from './nazwy.js';
 import { Tablica } from './tablica.js';
-import { sesja, przejdz, poWczytaniu, tlo } from '../przejscia.js';
+import { sesja, przejdz, poWczytaniu, tlo, inne } from '../przejscia.js';
 import { Lot, Stery } from './lot.js';
 import { J } from '../jezyk.js';
 import { MI } from './miasta.js';
@@ -33,7 +33,7 @@ function cienArkusza(m) {      // własna mapa cieni arkusza; w niej także budy
 function godzina(h) { G.h = h; G.eksp = pora(h); renderer.toneMappingExposure = G.eksp; const s = $('godz'); if (+s.value !== h) s.value = h; const g = Math.floor(h) % 24, m = Math.floor((h % 1) * 60); $('ile').textContent = `${String(g).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
 function wybierz(l) { G.wyb = l; $('opis').classList.toggle('jest', !!l); if (l) { $('on').textContent = l.n; $('ot').textContent = l.opis; } }
 function akcja(a, w) {
-  if (a === 'godz') { G.doba = false; godzina(w); } else if (a === 'doba') G.doba = !G.doba; else if (a === 'nazwy') G.nazwy = !G.nazwy; else if (a === 'skala') skaluj(w); else if (a === 'przodem') przodem(); else if (a === 'lot') { if (lot.jest) ladowanie(); else lec(); } else if (a === 'widok') { lot.ustawWidok(lot.wid === 'kabina' ? 'ogon' : 'kabina'); if (G.xr) srodek(); } else if (a === 'auto') lot.auto = !lot.auto; else if (a === 'srodek') srodek(); else if (a === 'przelacz') przelacz(); else if (MI.inne.some((i) => i[1] === a)) przejdz(a, G.ar); else if (a === 'wyjdz') renderer.xr.getSession()?.end(); odswiez();
+  if (a === 'godz') { G.doba = false; godzina(w); } else if (a === 'doba') G.doba = !G.doba; else if (a === 'nazwy') G.nazwy = !G.nazwy; else if (a === 'skala') skaluj(w); else if (a === 'przodem') przodem(); else if (a === 'lot') { if (lot.jest) ladowanie(); else lec(); } else if (a === 'widok') { lot.ustawWidok(lot.wid === 'kabina' ? 'ogon' : 'kabina'); if (G.xr) srodek(); } else if (a === 'auto') lot.auto = !lot.auto; else if (a === 'srodek') srodek(); else if (a === 'przelacz') przelacz(); else if (a === 'tryby') G.tryby = !G.tryby; else if (inne(MI.morze ? 'kolobrzeg' : 'makieta').some(([k]) => k === a)) { G.tryby = false; przejdz(a, G.ar); } else if (a === 'wyjdz') renderer.xr.getSession()?.end(); odswiez();
 }
 function odswiez() { $('doba').setAttribute('aria-pressed', G.doba); $('nazwy').setAttribute('aria-pressed', G.nazwy); $('auto').setAttribute('aria-pressed', !!lot?.auto); $('widok').textContent = lot?.wid === 'ogon' ? J('Usiądź w kabinie', 'Sit in the cockpit') : J('Leć za helikopterem', 'Follow the helicopter'); }
 
@@ -84,7 +84,7 @@ function trzymaj() {      // jedna ręka przesuwa i obraca, dwie także powięks
 function przodem() { M.s = 0.001; M.y = M0.y; M.k = Math.atan2(-przod.x, -przod.z); const d = MI.przod[1] + 0.42, b = MI.przod[0] / 1000; M.x = glowa.x + Math.sin(M.k) * -d - Math.cos(M.k) * b; M.z = glowa.z + Math.cos(M.k) * -d + Math.sin(M.k) * b; ustaw(); tabliceObok(); }
 function skaluj(s) { if (s === 1000) { przodem(); return; } M.s = 1 / s; M.k = Math.atan2(-przod.x, -przod.z); const cel = V(glowa.x + przod.x * 1.1, s === 100 ? -0.1 : s === 250 ? 0.42 : 0.62, glowa.z + przod.z * 1.1), q = V(MI.celSkali[0], MI.celSkali[1], MI.celSkali[s === 100 ? 3 : 2]).multiplyScalar(M.s).applyEuler(E.set(0, M.k, 0)); M.x = cel.x - q.x; M.y = cel.y - q.y; M.z = cel.z - q.z; ustaw(); tabliceObok(); }
 function tabliceObok() { const k = Math.atan2(-przod.x, -przod.z) + 0.72, d = 0.62; tablica.mesh.position.set(glowa.x - Math.sin(k) * d, glowa.y - 0.30, glowa.z - Math.cos(k) * d); tablica.mesh.rotation.set(-0.42, k, 0, 'YXZ'); tablica.mesh.visible = true; }
-const glowaK = () => { const K = renderer.xr.getCamera(); glowa.setFromMatrixPosition(K.matrixWorld); przod.set(0, 0, -1).transformDirection(K.matrixWorld); przod.y = 0; if (przod.lengthSq() > 0.01) przod.normalize(); }, stanTablicy = () => tablica.rysuj({ h: G.h, doba: G.doba, nazwy: G.nazwy, skala: Math.round(1 / M.s), wyb: G.wyb, ar: G.ar, przel: G.przel, lot: lot.jest, wid: lot.wid, auto: lot.auto, hover: rece.map((o) => o.uv).filter(Boolean) });
+const glowaK = () => { const K = renderer.xr.getCamera(); glowa.setFromMatrixPosition(K.matrixWorld); przod.set(0, 0, -1).transformDirection(K.matrixWorld); przod.y = 0; if (przod.lengthSq() > 0.01) przod.normalize(); }, stanTablicy = () => tablica.rysuj({ tryby: G.tryby, h: G.h, doba: G.doba, nazwy: G.nazwy, skala: Math.round(1 / M.s), wyb: G.wyb, ar: G.ar, przel: G.przel, lot: lot.jest, wid: lot.wid, auto: lot.auto, hover: rece.map((o) => o.uv).filter(Boolean) });
 function wGoglach(dt) {
   renderer.xr.updateCamera(kamera); glowaK(); if (G.ustawic && ++G.kl > 12) { G.ustawic = false; przodem(); }
   trzymaj(); for (const o of rece) {

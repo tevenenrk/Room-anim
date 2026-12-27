@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { J } from './jezyk.js';
+import { STRONY } from './tryby.js';
+export { inne, rzedy } from './tryby.js';
 // Przejścia w goglach: „mój pokój” ↔ „samo VR” bez wychodzenia oraz między trybami strony.
 // Sesja AR potrafi jedno i drugie (VR to po prostu pełne tło), sesja VR nie pokaże prawdziwego pokoju. Dlatego gdy się da, zawsze bierzemy AR.
-const KLUCZ = 'room-anim-wejdz', STRONY = { dino: './index.html', rakieta: './rakieta.html', makieta: './makieta.html', kolobrzeg: './kolobrzeg.html', magia: './magia.html', skaner: './skaner.html' };
+const KLUCZ = 'room-anim-wejdz';
 const CECHY = { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] };
 const ma = async (t) => { try { return !!(await navigator.xr?.isSessionSupported(t)); } catch { return false; } };
 export const wsparcie = Promise.all([ma('immersive-ar'), ma('immersive-vr')]).then(([ar, vr]) => Object.assign(stan, { ar, vr }));
