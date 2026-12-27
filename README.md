@@ -133,6 +133,27 @@ Wszystkie osoby są zmyślone. Sklepy i lokale pochodzą z mapy (Overture, OpenS
 - `src/makieta/ulice.js`: sieć chodników i wyznaczanie tras, `ludzie.js`: przechodnie, `auta.js`: ruch uliczny, `pieszo.js`: chodzenie, `rozmowca.js`: co rozmówca wie i umie
 - `narzedzia/kolobrzeg/piesi.py`, `chod.py`, `krawezniki.py`: chodniki, miejsca i krawężniki z mapy
 
+### Trasa: molo → ratusz
+
+Przycisk **Trasa: molo → ratusz** (w goglach na tablicy) przenosi pod molo i prowadzi pieszo pod ratusz: około 2 km przez promenadę, ul. Dworcową,
+Armii Krajowej i Ratuszową, z końcem przed fontanną i schodami ratusza. **Prowadź** (klawisz G) włącza i wyłącza prowadzenie; przytrzymanie „do przodu” to bieg, „do tyłu” postój.
+Rozglądać się można cały czas, w goglach prowadzenie tylko przesuwa, nie obraca. Prowadzony nie zaczepia sam mijanych ludzi (T dalej działa).
+
+Ta trasa jest dopracowana do oglądania z wysokości oczu:
+
+- szyldy sklepów i lokali z prawdziwymi nazwami z mapy (wygląd szyldów zmyślony), tabliczki z nazwami ulic, znaki przejść, potykacze,
+- kosze, stojaki rowerowe, słupki, donice z drzewkami, kamienne donice z ławkami na ul. Gierczak (z murków zaznaczonych na mapie), bordowy pas deptaka,
+- płyty promenady z czerwonawymi pasami, a na placu Ratuszowym drobna kostka w łuki z pasami płyt,
+- ratusz według zdjęć: pomarańczowoczerwona cegła, skrzydła z blankami i kwadratowymi wieżami, zielone dachy, taras ze schodami, herby i balkon na wieży,
+  kula z czarnego granitu w fontannie, tuje w donicach,
+- korony drzew z bliska mają dodatkowe warstwy liści, auta mają opony, nadkola, słupki i tablice.
+
+Rozmieszczenie drobiazgów jest zmyślone; budynki, ulice, murki, ławki, latarnie i nazwy lokali pochodzą z mapy. Dom na środku placu Ratuszowego, którego nie ma,
+został usunięty (`USUN` w `podloze.py`), a tam, gdzie ulica przechodzi pod budynkiem, powstaje brama ze sklepieniem (`brama` w `budynki.mjs`).
+
+- `narzedzia/kolobrzeg/trasa.mjs`: przebieg trasy po sieci chodników → `assets/kolobrzeg/trasa.json`
+- `narzedzia/kolobrzeg/szyldy.py`: szyldy, tabliczki i znaki przy trasie → `szyldy.json.gz`, rysuje je `src/makieta/szyldy.js`
+
 - `src/makieta/miasta.js`: dane obu miast, `src/makieta/kolobrzeg.js`: morze, plaża, bruk i tabliczki. Reszta silnika jest wspólna z Prenzlau.
 - `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `drobne.mjs` to mosty, port, plaża, latarnie i ławki,
   `budynki.mjs` pozostałe domy. Wynik trafia do `assets/kolobrzeg` (pliki binarne są spakowane).

@@ -57,6 +57,9 @@ szum = gaussian_filter(rng.standard_normal((H // 8, W // 8)), 5); szum = np.kron
 # krzewy: niska zieleń widoczna w pomiarze
 ni = gaussian_filter(np.where(ob, 0, NAD), 1.2); nk = (ni > .75) & (ni <= 2.3) & ~ob & (ZIE > 6) & ~twarde & ~zajete; k2 = peak_local_max(np.where(nk & (ODR > 2), ni, 0), min_distance=5, threshold_abs=.75, exclude_border=6); k2 = k2[np.argsort(-ni[k2[:, 0], k2[:, 1]])][:2600]
 for j, i in k2: DRZ.append(((i + .5) / R - SX/2, float(T[j, i]), (j + .5) / R - SZ/2, float(ni[j, i] * 1.15), float(np.clip(ni[j, i] * .75, .6, 1.6)), 4, int(rng.integers(256))))
+if __import__('os').path.exists(f'{D}/sadz.json'):      # drzewka i krzewy w donicach, dopisane przez budynki.mjs (stoją na twardym, więc poza zwykłym sadzeniem)
+    for x, z, dy, h, r, g in json.load(open(f'{D}/sadz.json')):
+        if abs(x) < SX/2 - 1 and abs(z) < SZ/2 - 1: j, i = px(x, z); DRZ.append((x, float(T[j, i]) + dy, z, h, r, g, int(abs(x * 7 + z * 13)) % 256))
 DR = np.array(DRZ); print('drzewa', len(DR), np.bincount(DR[:, 5].astype(int)))
 # --- latarnie
 LAT = []; bl = np.zeros((H // 8 + 1, W // 8 + 1), bool)
