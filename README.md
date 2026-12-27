@@ -114,10 +114,48 @@ parasole na rynku, ludzie, auta, ławki i latarnie. Zabytki mają wymiary z opis
   wysokości: GlobalBuildingAtlas, TUM
 - Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra)
 
+## Magiczny pokój
+
+`magia.html`: siedzisz w swoim pokoju i zaczynają się w nim dziać dziwne rzeczy. Przed startem przez półprzezroczysty model widać, czy pasuje do pokoju.
+Po starcie przez 8 s jest zwykły obraz z kamer. Potem model nachodzi na niego powoli: połowa po 28 s, całość po 48 s. Pierwsze krasnoludki przychodzą, zanim model przestanie być przezroczysty.
+
+| Czas | Scena |
+|---|---|
+| 0:00 | **Krasnoludki**: pukanie w ścianie, drzwiczki, gęsiego przez dywan |
+| 0:51 | **Łoś** wychodzi ze ściany, przechodzi przez pokój i zagląda do choinki |
+| 1:30 | **Czołg** rozbija ścianę z telewizorem i wjeżdża do środka |
+| 2:06 | **Odbudowa**: krasnoludki składają ścianę i meble z powrotem |
+| 2:39 | **Wróżki** wylatują z regału pod telewizorem |
+| 3:17 | **Woda** leje się z telewizora aż do 1 m, pływają ryby, łódka z gazety i meble |
+| 4:16 | **Choinka** lata po pokoju i wylatuje przez sufit |
+| 5:03 | **Koniec**: krasnoludki się żegnają, a model znika |
+
+Scenę można wybrać na stronie, na tabliczce w goglach albo klawiszami 1–7. Trasy krasnoludków, łosia, łódki i choinki liczą się same z rozstawienia mebli
+i z miejsca, w którym siedzisz, więc tryb działa też z pokojem ze skanera. Bez choinki lata wysoka roślina, a gdy i jej nie ma, ta scena jest pomijana. Bez regału pod telewizorem wróżki wylatują spod ściany.
+
+- `src/magia/scenariusz.js`: przebieg i czasy scen, `plan.js`: wyznaczanie tras, `swiatlo.js`: światło lampy, cienie, woda i otwory w ścianach
+- `krasnale.js`, `los.js`, `czolg.js`, `wrozki.js`, `woda.js`, `las.js`, `rzeczy.js`, `dzwiek.js`: postacie, woda, zimowy las za ścianą, drobiazgi i dźwięk
+- `narzedzia/magia/`: skrypty Pythona (Blender jako biblioteka `bpy`), którymi powstały modele, oraz muzyka i głosy. Krasnoludki mówią zmyślonym językiem.
+
+## Skaner pokoju
+
+`skaner.html`: robi z pokoju model do „Magicznego pokoju”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
+
+1. **Skan**: gogle podają ściany, drzwi, okna i bryły mebli. Można poprawić stary skan albo zrobić nowy.
+2. **Zdjęcia**: chodzisz powoli po pokoju, a kamera gogli robi zdjęcia sama, gdy widzi coś nowego i głowa jest spokojna. Spust robi zdjęcie ręcznie.
+   Przy każdym zapisuje się położenie i kierunek kamery. Pomarańczowe kropki pokazują, czego jeszcze nie ma na zdjęciach. Dobrze mieć co najmniej 25 zdjęć.
+3. **Kalibracja**: strona sama liczy kąt widzenia i przesunięcie kamery ze zgodności zdjęć na skanie.
+4. **Model automatyczny**: bryły ze skanu z teksturami ze zdjęć. Powstaje od razu w goglach. Jest prostszy niż salon: mebel to kształt ze skanu, a nie osobno wymodelowany przedmiot.
+5. **Paczka dla AI** (ZIP): skan, zdjęcia z położeniami, rendery skanu z tych samych miejsc, rzuty z wymiarami i opis zadania.
+   Agent robi z niej dokładny model (tak powstał `assets/salon_na_skan.glb`), a gotowy plik GLB wczytuje się przyciskiem **Wczytaj gotowy model**.
+
+Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury i rakieta nadal używają salonu, bo ich sceny są ułożone pod ten pokój.
+Mechanizmy skanu pochodzą z `room-scanner` i `hause-scanner`. Kod jest w `src/skaner/`.
+
 ## Przejścia w goglach
 
 Na tabliczce każdego trybu są przyciski *Mój pokój* / *Przejdź do VR* i przejście do pozostałych trybów (`src/przejscia.js`). Gdy gogle potrafią pokazać pokój,
-obie wersje działają w jednej sesji. Przy zmianie strony przeglądarka może przenieść sesję sama, a jeśli tego nie zrobi, wystarczy jedno naciśnięcie.
+obie wersje działają w jednej sesji. Przy zmianie strony przeglądarka może przenieść sesję sama, a jeśli tego nie zrobi, wystarczy jedno naciśnięcie. Na stronie wszystkie tryby są pod przyciskiem *Inne tryby* (`src/tryby.js`).
 W *moim pokoju* model pokoju jest prawie przezroczysty aż do pierwszego uderzenia albo zapłonu rakiety.
 
 ## Bezpieczeństwo

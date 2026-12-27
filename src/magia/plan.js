@@ -41,7 +41,7 @@ export class Plan {
   wolne(D, r, p, droga, od) { for (let q = r; q > 0.2; q *= 0.88) { let m = 9e9, w = null; for (let k = 0; k < D.length; k++) { if (D[k] < q) continue; const c = this.p(k), { x0, x1, z0, z1 } = this.pk; if (c.x < x0 + q || c.x > x1 - q || c.z < z0 + q || c.z > z1 - q) continue; let dd = 9; if (droga) for (let i = 0; i < droga.p.length; i += 4) dd = Math.min(dd, Math.hypot(droga.p[i].x - c.x, droga.p[i].z - c.z)); if (dd < od) continue; const d = c.distanceTo(p); if (d < m) { m = d; w = c; } } if (w) return w; } return null; }
   // miejsca na ścianach, w których da się zrobić przejście: { p: punkt na ścianie, n: kierunek do środka, s: numer ściany }
   sciany(D, r, zapas, wolneSciany = true, y1 = 0.5) {
-    const { x0, x1, z0, z1, dane } = this.pk, L = []; const otw = dane.elementy.filter((e) => e.szer && e.y - e.wys / 2 < y1 + 0.12);      // okno wysoko nad drzwiczkami nie przeszkadza
+    const { x0, x1, z0, z1, dane } = this.pk, L = []; const otw = dane.elementy.filter((e) => e.szer && /door|window|opening/.test(e.typ) && e.y - e.wys / 2 < y1 + 0.12);      // okno wysoko nad drzwiczkami nie przeszkadza
     for (let s = 0; s < 4; s++) { const os = s < 2, w = [x1, x0, z1, z0][s], n = [V(-1, 0, 0), V(1, 0, 0), V(0, 0, -1), V(0, 0, 1)][s], a = os ? z0 : x0, b = os ? z1 : x1; for (let u = a + zapas; u <= b - zapas; u += 0.08) { if (wolneSciany && otw.some((e) => Math.abs((os ? e.x : e.z) - w) < 0.1 && Math.abs((os ? e.z : e.x) - u) < e.szer / 2 + zapas)) continue; const p = os ? V(w, 0, u) : V(u, 0, w), q = p.clone().addScaledVector(n, r + 0.05); if (D[this.k(q.x, q.z)] < r) continue; L.push({ p, n, s, q }); } } return L;
   }
   // czy z głowy widać miejsce przy ścianie (nie zasłania go żaden mebel)
