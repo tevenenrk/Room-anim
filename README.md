@@ -12,7 +12,8 @@ Everything is available in English: use the *English* button or add `?lang=en` t
 - **Makieta**: Kołobrzeg (`kolobrzeg.html`) albo Prenzlau (`makieta.html`).
 - **Pokój**: lista pokoi.
   - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`).
-  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury i rakieta są ułożone pod Salon.
+  - **Biuro** też jest wbudowane i ma Rakietę (inną niż w Salonie, start z Prenzlau), Magiczny pokój i Gościa.
+  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury są ułożone pod Salon, a rakieta pod Salon i Biuro.
   - **Nowy pokój** otwiera przygotowanie (`skaner.html`): skan i zdjęcia, paczka dla AI, model. Pokój bez modelu wraca z listy w to samo miejsce.
 
 Pokoje są zapisane tylko w przeglądarce, w której powstały. To samo menu jest na tabliczce w goglach pod przyciskiem *Menu*.
@@ -83,11 +84,29 @@ Komputer: spacja, strzałki, Esc. `?t=156` zaczyna od wybranej sekundy.
 
 - `src/rakieta/lot.js`: tor lotu, czasy scen i domyślne zwolnienia; `czas.js`: tempo i zwolnienia; `pasek.js`: wygląd paska
 - `src/rakieta/rozpad.js`: rozpad pokoju. Fizyka jest nagrana w `assets/rakieta/rozpad.bin`; po zmianie pokoju, planu rozpadu albo
-  chwil w `lot.js` uruchom `node narzedzia/nagraj_rozpad.mjs`
+  chwil w `lot.js` uruchom `node narzedzia/nagraj_rozpad.mjs salon` i to samo z `biuro`
 - `src/rakieta/rakieta.js`: rakieta, stanowisko, dym, korony drzew; `kosmos.js`: od Księżyca po granicę Wszechświata
 - `src/rakieta/dzwiek.js`: głośność w czasie i lista dźwięków; `narzedzia/dzwieki_rakiety.py` tworzy pliki
 - `src/rakieta/main.js`: składanie obrazu, gogle, sterowanie; `src/ziemia/`: Ziemia i Kołobrzeg; `src/miasto/`: miasto
 - `narzedzia/test_czasu.mjs`: test paska, tempa i zwolnień
+
+## Rakieta z biura
+
+Ta sama strona `rakieta.html`, gdy w menu wybrane jest Biuro (albo z dopiskiem `?pokoj=biuro`). Usiądź na krześle obok flipcharta, twarzą do drzwi. Patrzysz wtedy równolegle do Brüssower Allee, w stronę starego miasta.
+
+| Czas | Co się dzieje |
+|---|---|
+| 0:05 | odliczanie na ścianie obok drzwi |
+| 0:10 | zapłon, od 0:12 pada ściana z drzwiami, za nią cały budynek: korytarz, piętro, dach i hala, na końcu sufit, boczne ściany i podłoga przed widzem |
+| 0:21 | start, widok na ulicę, plac maszyn i całe Prenzlau z jeziorem |
+| 0:47 | obrót na zachód, dalej jak w rakiecie z Salonu |
+
+- `src/rakieta/salon.js` i `src/rakieta/biuro/odmiana.js`: wszystko, czym różnią się oba starty (miejsce widza, ekran, plan rozpadu, teksty)
+- `src/rakieta/biuro/miejsce.js`: gdzie budynek stoi na mapie; `budynek.js`: jego wnętrze, elewacja i rozpad; `otoczenie.js`: drzewa, latarnie, maszyny, auta i trawa z bliska; `swiat.js`: miasto, teren, chmury i Ziemia razem
+- Miasto jest to samo co w makiecie Prenzlau. Dalszy teren (26 × 26 km) i mapę Uckermark tworzą skrypty `narzedzia/biuro/`, w kolejności numerów
+- Rozpad pokoju nagrywa `node narzedzia/nagraj_rozpad.mjs biuro`
+
+Położenie budynku, dachy, drzewa przy ulicy i plac maszyn są według zdjęcia lotniczego i danych o budynkach. Wnętrze reszty budynku (poza biurem) jest zmyślone.
 
 ## Makieta Prenzlau
 
@@ -247,7 +266,7 @@ Jeśli przeglądarka go nie da, tabliczka podpowiada, żeby w goglach ustawić g
 5. **Paczka dla AI** (ZIP): skan, zdjęcia z położeniami, rendery skanu z tych samych miejsc, rzuty z wymiarami i opis zadania.
    Agent robi z niej dokładny model (tak powstał `assets/salon_na_skan.glb`), a gotowy plik GLB wczytuje się przyciskiem **Wczytaj model (GLB)** na stronie tego samego pokoju. Zastępuje on wtedy prosty model.
 
-Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury i rakieta nadal używają salonu, bo ich sceny są ułożone pod ten pokój.
+Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury działają tylko w Salonie, a rakieta w Salonie i w Biurze, bo ich sceny są ułożone pod te pokoje.
 Mechanizmy skanu pochodzą z `room-scanner` i `hause-scanner`. Kod jest w `src/skaner/`.
 
 ## Przejścia w goglach
@@ -277,6 +296,9 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 - Model pokoju `assets/salon_na_skan.glb` pochodzi z repozytorium `vr-brainstorm` (tryb Kostucha, „Twój pokój”), a sposób
   dopasowania do skanu z `vr-brainstorm` i `room-scanner`.
+- Model `assets/biuro_na_skan.glb` powstał ze skanu i zdjęć zrobionych skanerem z tej strony. Samych zdjęć nie ma w repozytorium.
+- Rakieta z biura: budynki, teren i zdjęcia lotnicze Prenzlau © GeoBasis-DE/LGB, dl-de/by-2-0, dane przetworzone; okolica i Uckermark: Contains modified Copernicus Sentinel data 2024;
+  dalszy teren: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Dinozaury, dżungla i ich dźwięki powstały w tym repozytorium, bez cudzych nagrań i modeli.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
   Chmury nad Europą i Atlantykiem: VIIRS / Suomi NPP (NOAA, 20 IV 2023, 375 m, wysokości z temperatury wierzchołków);

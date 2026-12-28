@@ -50,7 +50,7 @@ export function dopasuj(dane, items) {
 const poza = (u) => new THREE.Matrix4().makeRotationY(u.rot).setPosition(u.x, u.y || 0, u.z);
 
 export class Ustawienie {
-  constructor(renderer, dane, miejsce = [1.2, 0.55]) { this.r = renderer; this.dane = dane; this.miejsce = miejsce; this.kor = { x: 0, z: 0, rot: 0, ...odczyt('room-anim-korekta', {}) }; this.obrot = odczyt('room-anim-obrot', 0); this.koniec(); }
+  constructor(renderer, dane, miejsce = [1.2, 0.55], { cel = [3.42, -0.385], kK = 'room-anim-korekta', kO = 'room-anim-obrot' } = {}) { this.cel = cel; this.kK = kK; this.kO = kO; this.r = renderer; this.dane = dane; this.miejsce = miejsce; this.kor = { x: 0, z: 0, rot: 0, ...odczyt(kK, {}) }; this.obrot = odczyt(kO, 0); this.koniec(); }
   koniec() { this.sesja = null; this.baza = null; this.naSkan = this.pewne = false; this.poza = null; this.wolna = null; this.zegar = 0; this.t = 0; }
   async start(sesja, ar) {
     this.koniec(); this.sesja = sesja; this.ar = ar; try { this.baza = await sesja.requestReferenceSpace('local-floor'); } catch { this.baza = await sesja.requestReferenceSpace('local'); this.bezPodlogi = true; }
@@ -58,7 +58,7 @@ export class Ustawienie {
     const b0 = this.baza; b0.addEventListener?.('reset', (e) => { if (this.baza !== b0) return; if (e.transform) { const m = new THREE.Matrix4().fromArray(e.transform.matrix).invert(); for (const k of ['skan', 'wolna']) if (this[k]) this[k] = new THREE.Matrix4().multiplyMatrices(m, this[k]); this.zastosuj(); } this.pilne = this.naSkan; this.zegar = 0.2; });
   }
   // stojący gdzie indziej gracz trafia przed kanapę, twarzą do telewizora
-  postaw(glowa, przod) { const [px, pz] = this.miejsce, cel = Math.atan2(3.42 - px, -0.385 - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
+  postaw(glowa, przod) { const [px, pz] = this.miejsce, cel = Math.atan2(this.cel[0] - px, this.cel[1] - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
   zastosuj() {
     if (!this.baza) return; const m = this.naSkan ? this.skan.clone().multiply(poza(this.kor)) : this.wolna; if (!m) return; this.poza = m; const p = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(p, q, new THREE.Vector3());
     this.r.xr.setReferenceSpace(this.baza.getOffsetReferenceSpace(new XRRigidTransform({ x: p.x, y: p.y, z: p.z }, { x: q.x, y: q.y, z: q.z, w: q.w })));
@@ -69,10 +69,10 @@ export class Ustawienie {
     if (this.ar && (przedStartem || this.pilne)) { const d = dopasuj(this.dane, itemsFromXR(frame, this.baza)); if (d) { const o = d.opcje[this.obrot ? 1 : 0], m = poza(o); if (!this.naSkan || this.pilne || rozne(m, this.skan)) { this.skan = m; this.naSkan = true; this.pewne = d.pewne; this.zastosuj(); } this.pilne = false; } }
     if (!this.naSkan && !this.wolna && (!this.ar || this.t > 3)) { const p = frame.getViewerPose(this.baza); if (p) { const m = new THREE.Matrix4().fromArray(p.transform.matrix), g = new THREE.Vector3().setFromMatrixPosition(m), f = new THREE.Vector3(0, 0, -1).transformDirection(m); this.postaw(g, f); } }
   }
-  obroc() { this.obrot = this.obrot ? 0 : 1; zapis('room-anim-obrot', this.obrot); this.skan = null; this.naSkan = false; this.zegar = 0; }
+  obroc() { this.obrot = this.obrot ? 0 : 1; zapis(this.kO, this.obrot); this.skan = null; this.naSkan = false; this.zegar = 0; }
   // ręczna poprawka: przesunięcie i obrót wokół gracza, w układzie pokoju
   popraw(dx, dz, dr, gracz) { const kr = poza({ x: gracz.x, y: 0, z: gracz.z, rot: 0 }), m = new THREE.Matrix4().makeTranslation(-dx, 0, -dz).multiply(kr).multiply(new THREE.Matrix4().makeRotationY(-dr)).multiply(kr.clone().invert()).invert(); if (this.naSkan) { const k = poza(this.kor).multiply(m), e = k.elements; this.kor = { x: e[12], z: e[14], rot: Math.atan2(e[8], e[10]) }; } else if (this.wolna) this.wolna = this.wolna.clone().multiply(m); this.zastosuj(); }
-  zapisz() { if (this.naSkan) zapis('room-anim-korekta', this.kor); }
-  bezPoprawek() { this.kor = { x: 0, z: 0, rot: 0 }; zapis('room-anim-korekta', this.kor); this.zastosuj(); }
+  zapisz() { if (this.naSkan) zapis(this.kK, this.kor); }
+  bezPoprawek() { this.kor = { x: 0, z: 0, rot: 0 }; zapis(this.kK, this.kor); this.zastosuj(); }
 }
 function rozne(a, b) { return !b || Math.hypot(a.elements[12] - b.elements[12], a.elements[13] - b.elements[13], a.elements[14] - b.elements[14]) > 0.012 || Math.abs(a.elements[8] - b.elements[8]) > 0.006; }

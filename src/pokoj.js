@@ -9,6 +9,7 @@ import { V, Q, clamp, rnd } from './matma.js';
 
 const OTWOR = /door|window|opening/, GRUB = 0.15, MAX = 1536, SZER = 128;      // SZER tekseli = 64 ciała w wierszu
 const losuj = (() => { let s = 20241; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+const los = (a, b) => a + losuj() * (b - a);      // ten sam podział przy każdym wczytaniu, inaczej nagranie rozpadu nie pasuje do kawałków
 
 // ---------- wspólne światło pokoju ----------
 // Tekstury mają wypieczone światło lampy. Dzień to dodatek: słońce z cieniami i poświata nieba wpadająca przez dziury.
@@ -72,20 +73,21 @@ const PEKA = { Telewizor: 0.3, Kallax: 0.42, Stolik_kawowy: 0.36, Stol: 0.42, Ka
 const GEST = { Kanapa: 90, Choinka: 60, Pufa: 60, Wozek: 90, Dywan: 40 };
 
 export class Pokoj {
-  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null, gruz = null, dodatki = null } = {}) { this.polysk = polysk; this.dodatki = dodatki; this.gruz = gruz;      // gruz: { mur, meble, dwor } – ile kawałków może zostać na ziemi
+  constructor(scene, { pekaPodloga = 0, peka = {}, polysk = null, gruz = null, dodatki = null, przygotuj = null, tvZ, grunt = null, podlogaK = null } = {}) { Object.assign(this, { przygotuj, tvZ, grunt, podlogaK });      // przygotuj(scena): zmiany w modelu przed cięciem; grunt, podlogaK: bryły podłoża i podłogi dla fizyki
+    this.polysk = polysk; this.dodatki = dodatki; this.gruz = gruz;      // gruz: { mur, meble, dwor } – ile kawałków może zostać na ziemi
           // polysk: { materiał: 0–1 }, liczba ujemna = tylko podłoga
      this.pekaPodloga = pekaPodloga; this.peka = { ...PEKA, ...peka };      // x, od którego podłoga też jest pocięta na kawałki (0 = cała)
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
 
   async wczytaj(url) {
-    const { pekaPodloga } = this; await RAPIER.init(); const gltf = await new GLTFLoader().loadAsync(url), sc = gltf.scene; sc.updateMatrixWorld(true); this.dane = sc.userData.pokoj; const [[x0, z1], [, z0], [x1]] = this.dane.obrys, H = this.dane.wysokosc; Object.assign(this, { x0, x1, z0, z1, H });
+    const { pekaPodloga } = this; await RAPIER.init(); const gltf = await new GLTFLoader().loadAsync(url), sc = gltf.scene; this.przygotuj?.(sc); sc.updateMatrixWorld(true); this.dane = sc.userData.pokoj; const [[x0, z1], [, z0], [x1]] = this.dane.obrys, H = this.dane.wysokosc; Object.assign(this, { x0, x1, z0, z1, H });
     this.sklad = new Map(); this.matMap = new Map(); this.cegla = murTex(false); this.beton = murTex(true); const cg = { name: 'cegla', map: this.cegla, side: THREE.FrontSide }, bt = { name: 'beton', map: this.beton, side: THREE.FrontSide };
     this.nowe('podloga', V(), 'stale');
     const grupa = (n) => sc.getObjectByName(n), troj = (o) => { const wy = []; o?.traverse((m) => { if (!m.isMesh) return; if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, u = m.geometry.attributes.uv, ix = m.geometry.index, a = V(), b = V(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), T = []; const ile = ix ? ix.count : p.count; for (let i = 0; i < ile; i += 3) T.push([0, 1, 2].map((k) => { const j = ix ? ix.getX(i + k) : i + k; a.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(n, j).applyMatrix3(nm); return [a.x, a.y, a.z, b.x, b.y, b.z, u ? u.getX(j) : 0, u ? u.getY(j) : 0]; })); wy.push([m.material, T]); }); return wy; };
     for (const [m, T] of troj(grupa('Podloga'))) for (const t of T) { const w = pekaPodloga ? tnij(t, [1, 0, 0, pekaPodloga]) : t; if (w.length > 2) this.skl(m).wielokat(w, 0, V()); }
     // ---------- ściany i sufit ----------
     const gesto = (u, v, a) => a.some(([p, q, r, s]) => u > p && u < r && v > q && v < s), siew = (u0, u1, v0, v1, d0, d1, okno) => { const S = []; let prob = 0; while (prob++ < 9000) { const u = u0 + losuj() * (u1 - u0), v = v0 + losuj() * (v1 - v0), d = gesto(u, v, okno) ? d1 : d0; if (S.every((q) => Math.hypot(q[0] - u, q[1] - v) > d)) S.push([u, v]); } return S; };
-    const ekr = this.dane.elementy.filter((e) => e.typ === 'screen').sort((a, b) => b.x - a.x)[0], reg = this.dane.elementy.filter((e) => e.typ === 'storage' && e.x > x1 - 0.6)[0], tv = { z: clamp((ekr || reg || { z: (z0 + z1) / 2 }).z, z0 + 1.2, z1 - 1.2) }; this.tv = V(x1, 1.2, tv.z);      // bez telewizora: ściana nad regałem albo jej środek
+    const ekr = this.dane.elementy.filter((e) => e.typ === 'screen').sort((a, b) => b.x - a.x)[0], reg = this.dane.elementy.filter((e) => e.typ === 'storage' && e.x > x1 - 0.6)[0], tv = { z: this.tvZ ?? clamp((ekr || reg || { z: (z0 + z1) / 2 }).z, z0 + 1.2, z1 - 1.2) }; this.tv = V(x1, 1.2, tv.z);      // bez telewizora: ściana nad regałem albo jej środek
     const SC = [ { n: 'Sciana_E', os: 0, w: x1, zn: 1, r: [z0 - 0.03, z1 + 0.03, 0, H + 0.02], okno: [[tv.z - 1.15, 0.2, tv.z + 1.15, H]] }, { n: 'Sciana_W', os: 0, w: x0, zn: -1, r: [z0 - 0.03, z1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sciana_N', os: 2, w: z0, zn: -1, r: [x0 - 0.03, x1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sciana_S', os: 2, w: z1, zn: 1, r: [x0 - 0.03, x1 + 0.03, 0, H + 0.02], okno: [] }, { n: 'Sufit', os: 1, w: H, zn: 1, r: [x0 - 0.03, x1 + 0.03, z0 - 0.03, z1 + 0.03], okno: [[x1 - 1.35, tv.z - 1.15, x1, tv.z + 1.15]] } ];
     if (pekaPodloga) SC.push({ n: 'Podloga', os: 1, w: 0, zn: -1, r: [pekaPodloga, x1 + 0.03, z0 - 0.03, z1 + 0.03], okno: [], dolna: 1 });
     for (const s of SC) {
@@ -114,7 +116,7 @@ export class Pokoj {
       const T = troj(o); if (!T.some(([, t]) => t.length)) continue; const pudlo = new THREE.Box3(); for (const [, t] of T) for (const q of t) for (const v of q) pudlo.expandByPoint(V(v[0], v[1], v[2])); const d = this.peka[o.name], roz = pudlo.getSize(V());
       if (!d) { const S = pudlo.getCenter(V()), k = this.nowe(o.name, S, 'mebel', { gest: GEST[o.name] || 220 }); for (const [m, t] of T) for (const q of t) this.skl(m).wielokat(q, k.id, S); k.klocki = this.klocki(T, S, pudlo); if (o.name === 'Choinka') { const h = pudlo.getSize(V()); k.klocki = [0.07, 0.24, 0.42, 0.60, 0.78, 0.93].map((u) => [0, (u - 0.5) * h.y, 0, Math.max(0.05, h.x * 0.46 * (1 - u)), h.y * 0.085, Math.max(0.05, h.z * 0.46 * (1 - u))]); } continue; }
       // pękający mebel: przestrzenne komórki Woronoja
-      const P = []; for (let i = 0; i < 4000 && P.length < 16; i++) { const p = V(rnd(pudlo.min.x, pudlo.max.x), rnd(pudlo.min.y, pudlo.max.y), rnd(pudlo.min.z, pudlo.max.z)); if (P.every((q) => q.distanceTo(p) > d)) P.push(p); } void roz;
+      const P = []; for (let i = 0; i < 4000 && P.length < 16; i++) { const p = V(los(pudlo.min.x, pudlo.max.x), los(pudlo.min.y, pudlo.max.y), los(pudlo.min.z, pudlo.max.z)); if (P.every((q) => q.distanceTo(p) > d)) P.push(p); } void roz;
       P.forEach((s, i) => { const pl = P.map((q, j) => { if (i === j) return null; const n = q.clone().sub(s); return [n.x, n.y, n.z, (q.lengthSq() - s.lengthSq()) / 2]; }).filter(Boolean), czesci = [], b = new THREE.Box3(); for (const [m, t] of T) for (const q of t) { let w = q; for (const p of pl) { w = tnij(w, p); if (w.length < 3) break; } if (w.length > 2) { czesci.push([m, w]); for (const v of w) b.expandByPoint(V(v[0], v[1], v[2])); } } if (!czesci.length) return; const S = b.getCenter(V()), k = this.nowe(o.name, S, 'kawalek', { gest: o.name === 'Kanapa' ? 110 : 260 }); for (const [m, w] of czesci) this.skl(m).wielokat(w, k.id, S); const h = b.getSize(V()).multiplyScalar(0.47); k.klocki = [[0, 0, 0, Math.max(0.012, h.x), Math.max(0.012, h.y), Math.max(0.012, h.z)]]; });
     }
     this.kr = 1 / 60; this.sr = 0; this.zbudujSiatki(); this.zbudujFizyke(); this.sasiedzi(); this.zapiszPozy(true); this.swiat.step(); return this;
@@ -136,7 +138,7 @@ export class Pokoj {
     this.sklad = null;
   }
   zbudujFizyke() {
-    const w = this.swiat = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); w.timestep = 1 / 60; w.integrationParameters.numSolverIterations = 3; this.R = RAPIER; const st = (x, y, z, a, b, c, tarcie = 0.8) => w.createCollider(RAPIER.ColliderDesc.cuboid(a, b, c).setTranslation(x, y, z).setFriction(tarcie)); if (this.pekaPodloga) st(this.pekaPodloga - 3, -0.09, 0.17, 3, 0.09, 3.1); else st(0, -0.5, 0, 60, 0.5, 60);
+    const w = this.swiat = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); w.timestep = 1 / 60; w.integrationParameters.numSolverIterations = 3; this.R = RAPIER; const st = (x, y, z, a, b, c, tarcie = 0.8) => w.createCollider(RAPIER.ColliderDesc.cuboid(a, b, c).setTranslation(x, y, z).setFriction(tarcie)); if (this.podlogaK) { const [x, z, a, c] = this.podlogaK; st(x, -0.09, z, a, 0.09, c); for (const q of this.grunt || []) st(...q); } else if (this.pekaPodloga) st(this.pekaPodloga - 3, -0.09, 0.17, 3, 0.09, 3.1); else st(0, -0.5, 0, 60, 0.5, 60);
     for (const k of this.ciala) {
       if (k.rodzaj === 'stale') continue; k.rb = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(k.p.x, k.p.y, k.p.z).setLinearDamping(0.05).setAngularDamping(0.35).setCcdEnabled(false)); k.kol = [];
       if (k.pkt) { const d = RAPIER.ColliderDesc.convexHull(k.pkt); if (d) k.kol.push(w.createCollider(d.setDensity(k.gest).setFriction(0.75).setRestitution(0.08), k.rb)); for (let i = 0; i < k.pkt.length; i += 3) k.r = Math.max(k.r, Math.hypot(k.pkt[i], k.pkt[i + 1], k.pkt[i + 2])); }

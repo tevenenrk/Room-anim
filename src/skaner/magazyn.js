@@ -1,3 +1,4 @@
+import { J } from '../jezyk.js';
 // Pokoje zapisane w tej przeglądarce (IndexedDB): skan, zdjęcia, kalibracja i gotowy model. Nic nie wychodzi z gogli bez Twojego kliknięcia.
 const BAZA = 'room-anim-pokoje'; let ot;
 const baza = () => (ot ||= new Promise((ok, zle) => { const r = indexedDB.open(BAZA, 1); r.onupgradeneeded = () => { r.result.createObjectStore('pokoje', { keyPath: 'id' }); const z = r.result.createObjectStore('zdjecia', { keyPath: ['pokoj', 'nr'] }); z.createIndex('pokoj', 'pokoj'); r.result.createObjectStore('modele', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => { ot = null; zle(r.error); }; }));
@@ -15,4 +16,6 @@ export const usunModel = (id) => tr('modele', 'readwrite', (s) => s.delete(id));
 export const modele = async () => ((await tr('modele', 'readonly', (s) => s.getAll())) || []).sort((a, b) => b.czas - a.czas);
 // który model pokazują tryby: null = wbudowany salon
 const KL = 'room-anim-pokoj'; export const aktywny = () => { try { return localStorage.getItem(KL) || null; } catch { return null; } }; export const ustawAktywny = (id) => { try { if (id) localStorage.setItem(KL, id); else localStorage.removeItem(KL); } catch { /* prywatne okno */ } };
-export async function modelTrybu() { const id = aktywny(); if (!id) return null; try { return (await wezModel(id)) || null; } catch { return null; } }
+// Biuro jest wbudowane tak jak Salon; dla trybów wygląda jak model wczytany z pliku
+export const BIURO = { id: 'biuro', nazwa: J('Biuro', 'Office'), plik: './assets/biuro_na_skan.glb' };
+export async function modelTrybu() { const id = aktywny(); if (!id) return null; if (id === BIURO.id) { const r = await fetch(BIURO.plik); return r.ok ? { ...BIURO, blob: await r.blob() } : null; } try { return (await wezModel(id)) || null; } catch { return null; } }

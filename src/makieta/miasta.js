@@ -19,6 +19,8 @@ const KOLOBRZEG = {
   lad: { x: [-620, -420], z: [-1240, -1160], cel: [-520, -1195], kurs: 0.35, min: 14.6 },
   trasa: [[-560, -1180, 30], [-640, -1330, 30], [-800, -1370, 30], [-990, -1330, 34], [-1140, -1290, 40], [-1230, -1180, 42], [-1170, -1040, 42], [-1080, -900, 40], [-960, -740, 42], [-850, -590, 42], [-800, -440, 44], [-760, -240, 46], [-650, -60, 48], [-530, 60, 44], [-440, 190, 44], [-560, 300, 46], [-640, 200, 44], [-520, 60, 42], [-330, 160, 44], [-170, 230, 50], [20, 180, 52], [130, 70, 46], [250, 40, 46], [340, -60, 48], [300, -170, 50], [170, -160, 60], [60, -90, 56], [130, 20, 50], [280, 10, 48], [430, -110, 52], [440, -300, 52], [300, -520, 54], [120, -700, 54], [80, -900, 54], [180, -1060, 48], [60, -1180, 40], [-140, -1190, 40], [-330, -1200, 40], [-460, -1240, 34]],
 };
+// Wstawki innego trybu (rakieta z biura): mgiełka powietrza, teren aż po horyzont, budynki do pominięcia. Puste dla makiety.
+export const WST = {};
 export const MI = document.documentElement.dataset.miasto === 'kolobrzeg' ? KOLOBRZEG : PRENZLAU;
 // pliki binarne Kołobrzegu są spakowane; przeglądarka gogli rozpakowuje je sama
 export const bin = async (u) => { if (!MI.gz) return (await fetch(u)).arrayBuffer(); const o = await fetch(u + '.gz'); if (!o.ok) throw new Error(u + ' ' + o.status); return new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };

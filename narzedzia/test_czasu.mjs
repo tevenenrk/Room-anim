@@ -1,5 +1,5 @@
 // node narzedzia/test_czasu.mjs
-import { Czas, mmss } from '../src/rakieta/czas.js'; import assert from 'assert'; globalThis.performance ??= { now: () => 0 };
+import assert from 'assert'; globalThis.location ??= { search: '' }; globalThis.document ??= { documentElement: {}, querySelector: () => null, querySelectorAll: () => [] }; const { Czas, mmss } = await import('../src/rakieta/czas.js'); globalThis.performance ??= { now: () => 0 };
 const mem = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; }, D = [[13, 0.4, 1.5], [155, 0.4, 2.5]], p = mem(); let c = new Czas(272, D, p);
 const real = (c) => { c.idz(0); c.gra = true; let s = 0; while (c.gra && s < 5000) { c.krok(1 / 72); s += 1 / 72; } return s; };
 let r = real(c); assert(Math.abs(r - c.trwa()) < 0.5, `${r} ${c.trwa()}`); console.log('całość', mmss(r)); assert.equal(c.t, 272); c.przelacz(); assert.equal(c.t, 0); assert(c.gra);

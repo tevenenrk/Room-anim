@@ -43,6 +43,8 @@ export const REGIONS = {
   // dodatkowe, ostrzejsze zdjęcia (Sentinel-2, 17 V 2024) kładzione na wycinkach: ujście Odry oraz wybrzeże na zachód od Kołobrzegu
   odra: { file: 'earth_odra.webp', lon0: 13.0, lon1: 16.1, lat0: 53.35, lat1: 54.75 },
   wybrzeze: { file: 'earth_wybrzeze.webp', lon0: 14.55, lon1: 15.65, lat0: 53.82, lat1: 54.30 },
+  // okolice Prenzlau (ten sam przelot Sentinela): start rakiety z biura
+  uckermark: { file: 'earth_uckermark.webp', lon0: 13.25, lon1: 14.55, lat0: 52.95, lat1: 53.68 },
   // chmury z satelity Suomi NPP (VIIRS, 375 m, 20 IV 2023): jasność i prawdziwa wysokość wierzchołków (z temperatury)
   chmury: { lon0: -35, lon1: 30, lat0: 35, lat1: 62 },
   siberia: { file: 'earth_siberia.webp', lon0: 66, lon1: 114, lat0: 46, lat1: 66, clouds: false },

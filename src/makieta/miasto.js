@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mat, KONIEC, WODA, U, arkuszU, wczytajMapy } from './swiatlo.js';
 import { SX, SZ, SRODKI, KAT, O, ktory, wysokosc } from './arkusze.js';
-import { MI, bin } from './miasta.js';
+import { MI, WST, bin } from './miasta.js';
 import { GRUNT, BRYLY } from './kolobrzeg.js';
 
 // Miasto: podłoże, budynki, drzewa, latarnie, auta, łódki. Dane z assets/makieta albo assets/kolobrzeg (tworzą je skrypty w narzedzia/makieta i narzedzia/kolobrzeg).
@@ -48,6 +48,8 @@ ${GRUNT.klasy}          vec3 n = normalize(vNn); if (k == 2) { vec3 g = normaliz
   g.setAttribute('pk', g.attributes.position); return kafle(g, m, { p, kafel: kafelG });
 }
 
+// trójkąty, których środek leży w pominiętym budynku, wypadają z siatki; zwraca nowe końce brył i detali średnich
+function przesiej(g, sk, p, n0, n1) { const P = g.attributes.position.array, I = g.index.array, J = []; let a = 0, b = 0; for (let t = 0; t < I.length; t += 3) { let x = 0, y = 0, z = 0; for (let i = 0; i < 3; i++) { const o = I[t + i] * 4; x += P[o]; y += P[o + 1]; z += P[o + 2]; } if (WST.bezBryl(x / 3 / sk + p[0], y / 3 / sk, z / 3 / sk + p[1])) continue; J.push(I[t], I[t + 1], I[t + 2]); if (t < n0) a = J.length; if (t < n1) b = J.length; } g.setIndex(new THREE.BufferAttribute(new Uint32Array(J), 1)); return [a, b]; }
 const OKNA = `
   // okno klasyczne w polu (przęsło × piętro): rama, szyba, parapet; zwraca (szyba, rama, cień wnęki)
   float pas(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }`;
@@ -94,7 +96,7 @@ ${BRYLY.okna}        }
         if (blysk > 0.0) { float fr = 0.05 + 0.95 * pow(1.0 - max(dot(n, oko), 0.0), 5.0); vec3 r = reflect(-oko, normalize(n + odch)); c += (mix((uNieb * 0.30 + uSlK * 0.07) * vec3(0.75, 0.80, 0.55), niebo(r), smoothstep(-0.04, 0.12, r.y - 0.10 - odch.x * 2.0)) * ao * (k == 14 ? 0.5 : fr) + uSlK * pow(max(dot(r, uSl), 0.0), k == 8 ? 24.0 : 160.0) * sl * (k == 8 ? 0.10 : 0.9)) * blysk; }
         gl_FragColor = wyjscie(c); ${KONIEC}
       }` });
-  return kafle(g, m, sk === 40 ? { prog: [n0, n1], p } : { sk, p, nx: 5, nz: 5, X0: 4000, Z0: 4000 });
+  const prog = WST.bezBryl && sk === 40 ? przesiej(g, sk, p, n0, n1) : [n0, n1]; return kafle(g, m, sk === 40 ? { prog, p } : { sk, p, nx: 5, nz: 5, X0: 4000, Z0: 4000 });
 }
 
 // --- drzewa: trzy poziomy szczegółu, przydzielane po odległości od oczu
@@ -193,7 +195,7 @@ export class Miasto {
   static async wczytaj(i, renderer) { const kat = KAT[i], ark = arkuszU(i), [a, d, b, p] = await Promise.all([bin(kat + 'podloze.bin'), bin(kat + 'podloze_d.bin'), bin(kat + 'bryly.bin'), (MI.gz ? bin(kat + 'plan.json').then((b) => JSON.parse(new TextDecoder().decode(b))) : fetch(kat + 'plan.json').then((r) => r.json())), wczytajMapy(kat, renderer, i ? ark : U)]); return new Miasto(a, d, b, p, i, ark); }
   constructor(a, d, b, plan, nr, ark) {
     const sr = SRODKI[nr]; if (nr) przesun(plan, sr); this.nr = nr; this.ark = ark; this.wys = wysokosc(plan.H, sr);
-    this.plan = plan; this.g = new THREE.Group(); this.grunt = podloze(a, ark, sr, this.wys); this.gruntD = podloze(d, ark, sr, this.wys, this.grunt.children[0].material); this.kG = this.grunt.children.map((m) => [m, this.gruntD.children.find((q) => q.userData.k === m.userData.k)]); this.dom = bryly(b, 40, ark, sr); this.drz = new Drzewa(plan.drzewa, nr ? MI.bliskie : 340, false, ark); this.domC = calosc(this.dom, 0); this.gruntC = calosc(this.gruntD); for (const g of [this.grunt, this.gruntD, this.gruntC]) g.traverse((o) => { o.renderOrder = 1; }); this.drz.g.traverse((o) => { o.renderOrder = 3; }); this.g.add(this.grunt, this.gruntD, this.gruntC, this.dom, this.domC, this.drz.g);      // grunt po budynkach: zasłonięte miejsca nic nie kosztują; korony na końcu, bo mają miękkie brzegi
+    WST.plan?.(plan, nr); this.plan = plan; this.g = new THREE.Group(); this.grunt = podloze(a, ark, sr, this.wys); this.gruntD = podloze(d, ark, sr, this.wys, this.grunt.children[0].material); this.kG = this.grunt.children.map((m) => [m, this.gruntD.children.find((q) => q.userData.k === m.userData.k)]); this.dom = bryly(b, 40, ark, sr); this.drz = new Drzewa(plan.drzewa, nr ? MI.bliskie : 340, false, ark); this.domC = calosc(this.dom, 0); this.gruntC = calosc(this.gruntD); for (const g of [this.grunt, this.gruntD, this.gruntC]) g.traverse((o) => { o.renderOrder = 1; }); this.drz.g.traverse((o) => { o.renderOrder = 3; }); this.g.add(this.grunt, this.gruntD, this.gruntC, this.dom, this.domC, this.drz.g);      // grunt po budynkach: zasłonięte miejsca nic nie kosztują; korony na końcu, bo mają miękkie brzegi
     const r = los(4711), kol = () => LAKIER[Math.floor(r() * LAKIER.length)];
     const A = plan.auta, P = new Float32Array(A.length * 4), Q = new Float32Array(A.length * 4); A.forEach((x, i) => { P.set([x[0], x[1], x[2], x[3]], i * 4); Q.set([...kol(), 0.94 + r() * 0.14], i * 4); }); this.auta = drobneKafle(autoG(), P, Q, ark, sr, 2, 4, 8, autoD()); this.autaC = drobne(autoD(), P, Q, ark);
     const L = plan.latarnie, LP = new Float32Array(L.length * 4), LQ = new Float32Array(L.length * 4); L.forEach((x, i) => { LP.set([x[0], x[1], x[2], x[3]], i * 4); LQ.set([1, 1, 1, x[4] / 7.5], i * 4); }); this.lat = drobneKafle(klocki([{ s: [0.16, 7.5, 0.16], o: [0, 3.75, 0], c: [0.30, 0.32, 0.33], z: [0.7, 0.7] }, { s: [1.6, 0.12, 0.14], o: [0.75, 7.5, 0], c: [0.30, 0.32, 0.33] }, { s: [0.75, 0.16, 0.34], o: [1.45, 7.42, 0], c: [0.92, 0.88, 0.78], t: 5 }]), LP, LQ, ark, sr, 2, 4, 8, 0);

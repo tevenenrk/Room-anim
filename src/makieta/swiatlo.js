@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { szumTex, bliskoTex } from '../szum.js';
 import { SX, SZ, SRODKI, O } from './arkusze.js';
-import { MI } from './miasta.js';
+import { MI, WST } from './miasta.js';
 
 // Światło makiety. Wszystko liczone w metrach miasta (1 m = 1 mm na stole), więc makietę można przesuwać i skalować bez ruszania cieni.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = (r, g, b) => new THREE.Color(r, g, b);
@@ -60,7 +60,7 @@ export const WODA = `
     vec3 c = dno * (uSlK * max(uSl.y, 0.0) * mix(0.35, 1.0, sl) + uNieb) * mix(ao, 1.0, 0.4); c = mix(c, od2, fr * 0.95 + 0.03); float bl = max(dot(r, uSl), 0.0); c += uSlK * (pow(bl, 420.0) * 7.0 + pow(bl, 40.0) * 0.10) * sl; c += lampy * 0.35 * (0.6 + w2.x * 2.0); return mix(c, c + (uNieb + uSlK * 0.3 * sl) * 0.16, smoothstep(1.4, 0.2, br + szr * 1.1) * 0.45);
   }`;
 export const KONIEC = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
-export function mat(o) { const { uni = {}, ark = {}, v, f, ...r } = o; return new THREE.ShaderMaterial({ uniforms: { ...U, ...ark, ...uni }, vertexShader: GLSL_V + v, fragmentShader: GLSL_F + f, ...r }); }
+export function mat(o) { const { uni = {}, ark = {}, v, f, ...r } = o, F = WST.glsl ? [WST.glsl(GLSL_F), f.replaceAll(KONIEC, '')] : [GLSL_F, f]; return new THREE.ShaderMaterial({ uniforms: { ...U, ...ark, ...WST.uni, ...uni }, vertexShader: GLSL_V + v, fragmentShader: F[0] + F[1], ...r }); }
 
 // Mapa cieni liczona tylko wtedy, gdy zmienia się pora dnia: miasto stoi, więc w zwykłej klatce nic nie kosztuje.
 export class Cien {

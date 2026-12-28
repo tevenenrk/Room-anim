@@ -35,7 +35,7 @@ const wys = gladka(krzywa([[T.start, 0], [T.start + 3, lg(8)], [T.start + 7, lg(
 const oddal = gladka(krzywa([[T.odlot, 0], [T.odlot + 8, lo(6.771e6 + 5e5)], [T.odlot + 16, lo(2.6e7)], [T.ksiezyc - 5, lo(D_KSIEZYCA - 9e6)], [T.ksiezyc, lo(D_KSIEZYCA + 2e6)], [T.ksiezyc + 5, lo(D_KSIEZYCA + 2.2e7)], ...przeloty,
   [T.uklad - 3, lo(1.1e13)], [T.uklad + 3, lo(2.4e13)], [T.gwiazdy - 6, lo(0.3 * LY)], [T.gwiazdy, lo(4 * LY)], [T.gwiazdy + 8, lo(45 * LY)], [T.gwiazdy + 16, lo(520 * LY)], [T.galaktyka - 6, lo(9000 * LY)], [T.galaktyka, lo(8.5e4 * LY)], [T.galaktyka + 6, lo(1.9e5 * LY)], [T.grupa - 5, lo(1.1e6 * LY)], [T.grupa, lo(3.2e6 * LY)], [T.grupa + 6, lo(1.1e7 * LY)], [T.siec, lo(1.3e8 * LY)], [T.siec + 9, lo(9e8 * LY)], [T.siec + 18, lo(6.5e9 * LY)], [T.granica - 1.3, lo(3.6e10 * LY)], [T.granica, lo(4.42e10 * LY)], [T.granica + 2.2, lo(4.3e10 * LY)], [T.koniec, lo(4.33e10 * LY)]]), 1.2);
 const luk = gladka(krzywa([[T.obrot, 0], [T.obrot + 12, 0.0022], [T.obrot + 24, 0.022], [T.orbita, 0.075], [T.orbita + 11, 0.18], [T.orbita + 22, 0.37], [T.odlot - 8, 0.66], [T.odlot, 0.79], [T.odlot + 12, 0.83], [T.neptun + 2, 0.83], [T.uklad + 4, 1.42]]), 3);      // droga wzdłuż orbity [rad]
-const przech = gladka(krzywa([[T.obrot - 8, AZ_KATEDRY - 270], [T.obrot + 4, 0]]), 2.6);                                                   // obrót wokół osi: z katedry na zachód
+const przechZ = (az) => gladka(krzywa([[T.obrot - 8, az - 270], [T.obrot + 4, 0]]), 2.6);                                                   // obrót wokół osi: z katedry (albo z innego azymutu startu) na zachód
 const kat = gladka(krzywa([[T.obrot, 90], [T.obrot + 12, 74], [T.obrot + 24, 48], [T.orbita, 33], [T.orbita + 12, 26], [T.odlot - 6, 26], [T.odlot + 9, 90]]), 3);      // nos nad horyzontem
 const przegub = gladka(krzywa([[T.odlot + 4, 0], [T.odlot + 16, 90]]), 2.6);                                                   // pokój obraca się na czubku: 90° = patrzymy za rakietę
 const ciag = krzywa([[T.zero, 0], [T.zero + 0.6, 1], [T.orbita - 2, 1], [T.orbita, 0], [T.odlot - 7, 0], [T.odlot - 5, 1], [T.granica, 1], [T.granica + 0.5, 0.15], [T.koniec, 0]]);
@@ -43,14 +43,14 @@ const wstrzas = krzywa([[T.zero, 0], [T.zero + 1, 1], [T.start, 0.8], [T.start +
 
 export class Lot {
   // C – środek Ziemi w układzie layer, S – punkt startu (poziom podłogi pokoju)
-  constructor(C, S) {
-    this.C = C; this.S = S; this.u0 = S.clone().sub(C); this.r0 = this.u0.length(); this.u0.normalize(); this.t0 = v3(-1, 0, 0); this.t0.addScaledVector(this.u0, -this.t0.dot(this.u0)).normalize();
+  constructor(C, S, az = AZ_KATEDRY) {
+    this.przech = przechZ(az); this.C = C; this.S = S; this.u0 = S.clone().sub(C); this.r0 = this.u0.length(); this.u0.normalize(); this.t0 = v3(-1, 0, 0); this.t0.addScaledVector(this.u0, -this.t0.dot(this.u0)).normalize();
     this.P = v3(); this.Q = new THREE.Quaternion(); this.M = new THREE.Matrix4(); this.k = 1; this.d = 0; this.faza(0);
   }
   krok(t) {
     const s = luk(t), U = v3().copy(this.u0).multiplyScalar(Math.cos(s)).addScaledVector(this.t0, Math.sin(s)), H = v3().copy(this.t0).multiplyScalar(Math.cos(s)).addScaledVector(this.u0, -Math.sin(s));
     const wh = wys(t), h = t <= T.start ? 0 : 10 ** wh - 1, od = oddal(t); this.h = h; this.d = (this.r0 + h) * 10 ** od; this.P.copy(this.C).addScaledVector(U, this.d); this.U = U;
-    const th = THREE.MathUtils.degToRad(kat(t)), n = v3().copy(U).multiplyScalar(Math.sin(th)).addScaledVector(H, Math.cos(th)), v = v3().copy(H).multiplyScalar(Math.sin(th)).addScaledVector(U, -Math.cos(th)); v.applyAxisAngle(n, -THREE.MathUtils.degToRad(przech(t)));
+    const th = THREE.MathUtils.degToRad(kat(t)), n = v3().copy(U).multiplyScalar(Math.sin(th)).addScaledVector(H, Math.cos(th)), v = v3().copy(H).multiplyScalar(Math.sin(th)).addScaledVector(U, -Math.cos(th)); v.applyAxisAngle(n, -THREE.MathUtils.degToRad(this.przech(t)));
     const g = this.g = THREE.MathUtils.degToRad(przegub(t)), x = v3().copy(v).multiplyScalar(Math.cos(g)).addScaledVector(n, -Math.sin(g)), y = v3().copy(n).multiplyScalar(Math.cos(g)).addScaledVector(v, Math.sin(g)), z = v3().crossVectors(x, y);
     this.Q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); this.Qi = this.Q.clone().invert(); this.nos = n;
     this.k = Math.min(1, 2e7 / this.d); this.ciag = ciag(t); this.wstrzas = wstrzas(t); return this;

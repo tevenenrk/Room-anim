@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Living-room rocket" data-en="Living-room rocket">Rakieta z salonu</title>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Living-room rocket">Rakieta z salonu</title>
 <script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
 <script type="module" src="./src/jezyk.js"></script>
@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; background: #05070c; color: #e8eef8; font:
 h1 { margin: 0 0 6px; font-size: 27px; } #menu p { margin: 0 0 14px; color: #c3d0e8; } .rz { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 button, a.p { font: 600 16px system-ui, sans-serif; padding: 12px 16px; border: 0; border-radius: 12px; background: #22304c; color: #eef4ff; cursor: pointer; flex: 1 1 auto; text-align: center; text-decoration: none; } button#ar { background: #a8471c; flex-basis: 100%; font-size: 18px; padding: 15px; }
 button:hover:not(:disabled), a.p:hover { filter: brightness(1.2); } button:focus-visible, a.p:focus-visible { outline: 3px solid #ffd08a; outline-offset: 2px; } button:disabled { background: #1a2233; color: #7f8ba3; cursor: not-allowed; } button#ar:disabled { background: #2b2420; color: #9a8d84; }
-#menu .male { font-size: 13px; color: #9fb0cc; margin: 0 0 8px; } #stan { min-height: 1.4em; color: #ffd08a; margin-bottom: 8px; } #uwaga { color: #ffcf8a; }
+#menu .male { font-size: 13px; color: #9fb0cc; margin: 0 0 8px; } #menu .male a { color: inherit; } #stan { min-height: 1.4em; color: #ffd08a; margin-bottom: 8px; } #uwaga { color: #ffcf8a; }
 #pasek { position: fixed; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; touch-action: none; user-select: none; }
 body.gra #menu, body.xr #menu, body.xr #pasek { display: none; } body.gra:not(.xr) #pasek { display: block; }
 </style></head><body><div id="app"></div>
@@ -19,6 +19,6 @@ body.gra #menu, body.xr #menu, body.xr #pasek { display: none; } body.gra:not(.x
 <div class="rz"><button id="ar" disabled data-en="Your room on the scan">Twój pokój na skanie</button><button id="start" disabled data-en="Preview on screen">Podgląd na ekranie</button><button id="vr" disabled data-en="VR only">Samo VR</button><button data-tryby data-en="‹ Menu">‹ Menu</button><button data-jezyk>English</button></div>
 <p class="male" id="uwaga"></p>
 <p class="male" data-en="Watch seated. Headset: A pause, B or Y shows the bar, right stick seeks and changes speed. Computer: mouse looks around, Space pause, ◀ ▶ seek, ▲ ▼ speed, Esc menu.">Oglądaj na siedząco. Gogle: A pauza, B lub Y pokazuje pasek, prawa gałka przewija i zmienia tempo. Komputer: mysz rozgląda, spacja pauza, ◀ ▶ przewijanie, ▲ ▼ tempo, Esc menu.</p>
-<p class="male" data-en="Map: © OpenStreetMap contributors, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · voice: Kokoro-82M">Mapa: © autorzy OpenStreetMap, Overture Maps · Copernicus Sentinel, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · głos: Kokoro-82M</p></div>
+<p class="male" data-en="Map: © OpenStreetMap contributors, Overture Maps · Prenzlau: © GeoBasis-DE/LGB, &lt;a href=&quot;https://www.govdata.de/dl-de/by-2-0&quot;&gt;dl-de/by-2-0&lt;/a&gt;, processed · Copernicus Sentinel, Copernicus DEM, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · voice: Kokoro-82M">Mapa: © autorzy OpenStreetMap, Overture Maps · Prenzlau: © GeoBasis-DE/LGB, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, dane przetworzone · Copernicus Sentinel, Copernicus DEM, ESA WorldCover · NASA, NOAA · Solar System Scope (CC BY 4.0) · głos: Kokoro-82M</p></div>
 <canvas id="pasek" aria-label="Pasek czasu: spacja pauza, strzałki przewijanie i tempo" data-en-aria-label="Time bar: Space pauses, arrows seek and change speed"></canvas>
 <script type="module" src="./src/rakieta/main.js"></script></body></html>
