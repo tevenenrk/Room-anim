@@ -162,10 +162,11 @@ Im bliżej jesteś i im lepiej coś widać, tym więcej się tam rysuje i rusza.
 |---|---|
 | do 25 m | źdźbła trawy, kwiaty, motyle, spadające liście, po zmroku świetliki |
 | do 45 m | detale przedmiotów, koty na podwórkach, wróble |
-| do 70 m | okna z głębią, zasłonami i roślinami, gołębie zrywające się spod nóg, psy na smyczy |
-| do 110 m | znaki, hydranty, kosze, rowery, hulajnogi, donice, grządki, rzeczy na plaży i w porcie, pranie, huśtawki, kaczki i łabędzie |
+| do ok. 70 m | okna z głębią, zasłonami i roślinami, gołębie zrywające się spod nóg, psy na smyczy |
+| do 110 m | znaki, hydranty, kosze, rowery, hulajnogi, donice, grządki, rzeczy na plaży i w porcie, pranie, huśtawki i karuzele |
+| do 130 m | mewy na ziemi, kaczki i łabędzie |
 | do 190 m | drzewa z gałęzi i liści poruszane wiatrem, flagi |
-| dalej | mewy i jerzyki (ok. 200 m), latawce (600 m), pociąg z postojem na stacji (ok. 1 km), statki; nocą obracające się światło latarni morskiej |
+| dalej | mewy i jerzyki w powietrzu, latawce (600 m), pociąg z postojem na stacji (ok. 1 km), statki; nocą obracające się światło latarni morskiej |
 
 Rozmieszczenie i zachowanie tych rzeczy jest **zmyślone**: mapa mówi tylko, gdzie jest chodnik, trawnik, plaża, plac zabaw, tor i sklep.
 
