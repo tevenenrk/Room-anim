@@ -154,6 +154,24 @@ Wszystkie osoby są zmyślone. Sklepy i lokale pochodzą z mapy (Overture, OpenS
 - `src/makieta/ulice.js`: sieć chodników i wyznaczanie tras, `ludzie.js`: przechodnie, `auta.js`: ruch uliczny, `pieszo.js`: chodzenie, `rozmowca.js`: co rozmówca wie i umie
 - `narzedzia/kolobrzeg/piesi.py`, `chod.py`, `krawezniki.py`: chodniki, miejsca i krawężniki z mapy
 
+### Z bliska: całe miasto, nie tylko trasy
+
+Im bliżej jesteś i im lepiej coś widać, tym więcej się tam rysuje i rusza. Tego, co zasłaniają domy albo co masz za plecami, makieta nie rysuje wcale, i stąd bierze się zapas na szczegóły.
+
+| Odległość | Co się pojawia |
+|---|---|
+| do 25 m | źdźbła trawy, kwiaty, motyle, spadające liście, po zmroku świetliki |
+| do 45 m | detale przedmiotów, koty na podwórkach, wróble |
+| do 70 m | okna z głębią, zasłonami i roślinami, gołębie zrywające się spod nóg, psy na smyczy |
+| do 110 m | znaki, hydranty, kosze, rowery, hulajnogi, donice, grządki, rzeczy na plaży i w porcie, pranie, huśtawki, kaczki i łabędzie |
+| do 190 m | drzewa z gałęzi i liści poruszane wiatrem, flagi |
+| dalej | mewy i jerzyki (ok. 200 m), latawce (600 m), pociąg z postojem na stacji (ok. 1 km), statki; nocą obracające się światło latarni morskiej |
+
+Rozmieszczenie i zachowanie tych rzeczy jest **zmyślone**: mapa mówi tylko, gdzie jest chodnik, trawnik, plaża, plac zabaw, tor i sklep.
+
+- `src/makieta/widok.js`: co zasłaniają domy, `zblizenie.js`: wspólny rozdzielacz, `trawa.js`, `drzewa.js`, `drobiazgi.js` (przedmioty i ślady na ziemi), `zycie.js` (ptaki, psy, pociąg, statki, flagi)
+- `narzedzia/kolobrzeg/bliskie.py`: `zaslona.webp`, `zielen.bin.gz`, `zycie.json.gz`; `szwy.py`: wyrównanie światła na złączeniach czterech arkuszy
+
 ### Trasa: molo → ratusz
 
 Przycisk **Trasa: molo → ratusz** (w goglach na tablicy) przenosi pod molo i prowadzi pieszo pod ratusz: około 2 km przez promenadę, ul. Dworcową,

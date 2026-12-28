@@ -37,4 +37,18 @@ for i in range(4):
         if wew(*m): (PL if b_['k'] == 'playground' else BO).append([round(float(m[0] + sx), 1), round(float(m[1] + sz), 1), round(float(np.arctan2(e[1], e[0])), 2), round(float(max(a, c) / 2), 1), round(float(min(a, c) / 2), 1), b_.get('sport') or b_['k']])
     TO += [shapely.LineString([(x + sx, z + sz) for x, z in s]) for s in d['szyny'] if len(s) > 1]
 t = shapely.ops.linemerge(shapely.unary_union([shapely.set_precision(g, .1) for g in TO])); t = list(t.geoms) if hasattr(t, 'geoms') else [t]; t = sorted((g.simplify(.15) for g in t if g.length > 60), key=lambda g: -g.length)
-json_ = json.dumps(dict(place=PL, boiska=BO, tory=[[[round(x, 1), round(z, 1)] for x, z in g.coords] for g in t]), separators=(',', ':')); gzip.GzipFile(f'{WY}/zycie.json.gz', 'wb', 9, mtime=0).write(json_.encode()); print('place zabaw', len(PL), 'boiska', len(BO), 'tory', [(round(g.length), [round(v) for v in g.coords[0]], [round(v) for v in g.coords[-1]]) for g in t[:12]])
+# skład stojący przy peronie (te same miejsca co w drobne.mjs, kolej): z bliska zasłania go dokładniejszy model
+G1 = [np.array(g) + (AR.SRODKI[1][0], AR.SRODKI[1][1]) for g in json.load(open(f'{D}/a1/plan.json'))['szyny'] if len(g) > 5]; naj = None
+def wzd(g, s):
+    for a, b in zip(g[:-1], g[1:]):
+        l = np.hypot(*(b - a))
+        if s <= l: break
+        s -= l
+    return a + (b - a) * (s / l), float(np.arctan2(*(b - a)[::-1]))
+for g in G1:
+    L = np.hypot(*np.diff(g, axis=0).T).sum()
+    for s in (np.arange(0, L, 6) if L > 150 else []):
+        d = np.hypot(*(wzd(g, s)[0] - (-60, -748)))
+        if naj is None or d < naj[0]: naj = (d, g, s)
+SK = [[round(float(p[0]), 2), round(float(p[1]), 2), round(k, 4)] for p, k in (wzd(naj[1], naj[2] + (i - 1.5) * 19.2) for i in range(4))]; print('skład', SK)
+json_ = json.dumps(dict(sklad=SK, place=PL, boiska=BO, tory=[[[round(x, 1), round(z, 1)] for x, z in g.coords] for g in t]), separators=(',', ':')); gzip.GzipFile(f'{WY}/zycie.json.gz', 'wb', 9, mtime=0).write(json_.encode()); print('place zabaw', len(PL), 'boiska', len(BO), 'tory', [(round(g.length), [round(v) for v in g.coords[0]], [round(v) for v in g.coords[-1]]) for g in t[:12]])
