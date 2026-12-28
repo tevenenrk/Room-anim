@@ -12,8 +12,8 @@ Everything is available in English: use the *English* button or add `?lang=en` t
 - **Makieta**: Kołobrzeg (`kolobrzeg.html`) albo Prenzlau (`makieta.html`).
 - **Pokój**: lista pokoi.
   - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`).
-  - **Biuro** też jest wbudowane i ma Rakietę (inną niż w Salonie, start z Prenzlau), Magiczny pokój i Gościa.
-  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury są ułożone pod Salon, a rakieta pod Salon i Biuro.
+  - **Biuro** też jest wbudowane i ma te same animacje. Rakieta startuje stamtąd z Prenzlau (widz siedzi obok flipcharta), a w pozostałych trybach widz siedzi tyłem do lodówki (`src/widz.js`).
+  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury i rakieta są ułożone pod Salon i Biuro.
   - **Nowy pokój** otwiera przygotowanie (`skaner.html`): skan i zdjęcia, paczka dla AI, model. Pokój bez modelu wraca z listy w to samo miejsce.
 
 Pokoje są zapisane tylko w przeglądarce, w której powstały. To samo menu jest na tabliczce w goglach pod przyciskiem *Menu*.
@@ -28,11 +28,13 @@ Stoisz w swoim pokoju, a jego model leży dokładnie na prawdziwych ścianach.
 | 5–13 s | zbliżające się kroki, drży lampa, na ścianie pojawiają się pęknięcia |
 | 13 s | stopa diplodoka rozbija ścianę z telewizorem i kawałek sufitu, widać prehistoryczną dżunglę |
 | 20–42 s | diplodok zagląda przez dziurę, ryczy i odchodzi |
-| 42–62 s | z dżungli wychodzi tyranozaur, ryczy i wsadza łeb do pokoju |
-| 62–113 s | po kolei niszczy pokój: ściana, sufit, choinka, okna, druga strona ściany |
-| 113–140 s | ryk nad głową i odejście w dżunglę |
+| 38–60 s | ryk w głębi lasu, kroki z prawej strony; tyranozaur nadchodzi bokiem zza drzew, zauważa widza i odwraca się do pokoju |
+| 60–128 s | ryczy, wsadza łeb do środka i po kolei niszczy pokój: ściana, sufit, meble, okna, druga strona ściany |
+| 128–165 s | ryk tuż przed widzem i odejście w prawo, między drzewa |
 
 Czasy są przybliżone, bo aktorzy ustawiają się do miejsca, w którym stoisz.
+
+W **Biurze** (`dinozaury.html?pokoj=biuro`) siedzisz tyłem do lodówki, a pada ściana naprzeciwko. Pokój jest głębszy, więc tyranozaur wchodzi do środka. Miejsca i ustawienia obu pokoi są w `src/miejsca_dino.js`.
 
 ## Uruchomienie
 
@@ -266,7 +268,7 @@ Jeśli przeglądarka go nie da, tabliczka podpowiada, żeby w goglach ustawić g
 5. **Paczka dla AI** (ZIP): skan, zdjęcia z położeniami, rendery skanu z tych samych miejsc, rzuty z wymiarami i opis zadania.
    Agent robi z niej dokładny model (tak powstał `assets/salon_na_skan.glb`), a gotowy plik GLB wczytuje się przyciskiem **Wczytaj model (GLB)** na stronie tego samego pokoju. Zastępuje on wtedy prosty model.
 
-Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury działają tylko w Salonie, a rakieta w Salonie i w Biurze, bo ich sceny są ułożone pod te pokoje.
+Zdjęcia wymagają zgody na kamery i nowej przeglądarki Quest. Dinozaury i rakieta działają tylko w Salonie i w Biurze, bo ich sceny są ułożone pod te pokoje.
 Mechanizmy skanu pochodzą z `room-scanner` i `hause-scanner`. Kod jest w `src/skaner/`.
 
 ## Przejścia w goglach
@@ -290,7 +292,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 - `src/pokoj.js`: podział pokoju na kawałki i fizyka rozpadu
 - `src/skan.js`: dopasowanie modelu do skanu z gogli
 - `src/dzungla.js`, `pyl.js`, `dzwieki.js`, `straz.js`, `panel.js`, `main.js`: dżungla, kurz, dźwięk, siatka ostrzegawcza, panel, start
-- `narzedzia/`: skrypty Pythona, którymi powstały modele dinozaurów i roślin (`wypiecz.py`, `rosliny.py`), oraz `dzwieki.mjs`, który liczy ich głosy (`assets/dzwieki`)
+- `narzedzia/`: skrypty Pythona, którymi powstały modele dinozaurów i roślin (`wypiecz.py`, `rosliny.py`), `dzwieki.mjs`, który liczy kroki, gruz i głos diplodoka, oraz `ryki.py`, który z trzech nagrań składa głosy tyranozaura (`assets/dzwieki`)
 
 ## Pochodzenie
 
@@ -299,7 +301,10 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 - Model `assets/biuro_na_skan.glb` powstał ze skanu i zdjęć zrobionych skanerem z tej strony. Samych zdjęć nie ma w repozytorium.
 - Rakieta z biura: budynki, teren i zdjęcia lotnicze Prenzlau © GeoBasis-DE/LGB, dl-de/by-2-0, dane przetworzone; okolica i Uckermark: Contains modified Copernicus Sentinel data 2024;
   dalszy teren: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
-- Dinozaury, dżungla i ich dźwięki powstały w tym repozytorium, bez cudzych nagrań i modeli.
+- Dinozaury i dżungla powstały w tym repozytorium. Głosy tyranozaura są złożone z nagrań z Freesound: CaveboyTup „T-Rex calls” (529462), CGEffex „dinosaur loud roar2” (89550)
+  i bolkmar „tyrannosaurus-rex-fight-roar-02” (607940); licencja każdego jest na jego stronie. Pozostałe dźwięki dinozaurów są policzone.
+- Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
+- Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
   Chmury nad Europą i Atlantykiem: VIIRS / Suomi NPP (NOAA, 20 IV 2023, 375 m, wysokości z temperatury wierzchołków);
   wybrzeże od Kołobrzegu po Rugię: Contains modified Copernicus Sentinel data 2024 (17 V 2024), kroki w `narzedzia/ziemia/`;
