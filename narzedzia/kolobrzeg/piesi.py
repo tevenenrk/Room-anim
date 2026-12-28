@@ -4,9 +4,12 @@
 import sys, json, gzip, pickle, collections, numpy as np, shapely, shapely.affinity
 from scipy import ndimage as ND; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from rasterio.features import rasterize; from rasterio.transform import Affine
 import zrodla as Z; from zrodla import AR, D
-WY = sys.argv[2]; X0, Z0, W, H = -1650, -1500, 4400, 4000; F = np.zeros((H, W), np.float32); B = np.ones((H, W), bool); C = np.zeros((H, W), np.uint8); G = np.zeros((H, W), np.float32); BU = []
+WY = sys.argv[2]; KX, KZ = AR.SX // 2, AR.SZ // 2; X0, Z0, X1, Z1 = min(s[0] for s in AR.SRODKI) - KX, min(s[1] for s in AR.SRODKI) - KZ, max(s[0] for s in AR.SRODKI) + KX, max(s[1] for s in AR.SRODKI) + KZ; W, H = (X1 - X0) * 2, (Z1 - Z0) * 2; F = np.zeros((H, W), np.float32); B = np.ones((H, W), bool); C = np.zeros((H, W), np.uint8); G = np.zeros((H, W), np.float32); BU = []
 for i in range(4):
-    q = np.load(f'{D}/chod{i}.npz'); x, z = int((AR.SRODKI[i][0] - 550 - X0) * 2), int((AR.SRODKI[i][1] - 500 - Z0) * 2); s = (slice(z, z + 2000), slice(x, x + 2200)); F[s], B[s], C[s], G[s] = q['F'], q['Z'], q['C'], q['G']; k = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb')); BU += [(shapely.affinity.translate(p, *AR.SRODKI[i]), 1) for p in k['budynki']]
+    q = np.load(f'{D}/chod{i}.npz'); x, z = int((AR.SRODKI[i][0] - KX - X0) * 2), int((AR.SRODKI[i][1] - KZ - Z0) * 2); s = (slice(z, z + AR.SZ * 2), slice(x, x + AR.SX * 2)); F[s], B[s], C[s], G[s] = q['F'], q['Z'], q['C'], q['G']; k = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb')); BU += [(shapely.affinity.translate(p, *AR.SRODKI[i]), 1) for p in k['budynki']]
+PRZ = AR.MIASTO == 'prenzlau'
+if PRZ:      # makieta nie jest prostokątem: siatka przycięta do zarysu
+    a, b, c, d = [int(v) for v in (AR.CALOSC.bounds[0] - X0, AR.CALOSC.bounds[1] - 1 - Z0, AR.CALOSC.bounds[2] + 1 - X0, AR.CALOSC.bounds[3] - Z0)]; a -= a % 2; b -= b % 2; c += c % 2; d += d % 2; s = (slice(b * 2, d * 2), slice(a * 2, c * 2)); F, B, C, G = F[s], B[s], C[s], G[s]; X0, Z0, W, H = X0 + a, Z0 + b, (c - a) * 2, (d - b) * 2; B = B | (rasterize([(AR.CALOSC.buffer(-.6), 1)], out_shape=(H, W), transform=Affine(.5, 0, X0, 0, .5, Z0), fill=0, dtype='uint8') == 0)
 # wspólne składowe: przejście do sąsiedniej komórki, gdy różnica podłogi < 0,33 m
 nr = np.arange(W * H, dtype=np.int32).reshape(H, W); ok = ~B; a = ok[:, 1:] & ok[:, :-1] & (np.abs(F[:, 1:] - F[:, :-1]) < .33); b = ok[1:] & ok[:-1] & (np.abs(F[1:] - F[:-1]) < .33)
 u = np.concatenate([nr[:, 1:][a], nr[1:][b]]); v = np.concatenate([nr[:, :-1][a], nr[:-1][b]]); _, L = connected_components(coo_matrix((np.ones(len(u), np.int8), (u, v)), shape=(W * H,) * 2), directed=False); L = L.reshape(H, W); roz = np.bincount(L[ok]); gl = roz.argmax(); print('główna składowa', round(roz[gl] / 4e4, 1), 'ha; wolne razem', round(ok.sum() / 4e4, 1), 'ha')

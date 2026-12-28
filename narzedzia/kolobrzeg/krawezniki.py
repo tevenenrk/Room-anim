@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 # Uzupełnia grunt o wielokąty zagnieżdżone w kolekcjach (dawniej pomijane) i o ścianki krawężników: jezdnia leży 10 cm niżej, a z wysokości oczu widać było szparę między nią a chodnikiem. python3 krawezniki.py <dane> <katalog z podloze.bin.gz> <nr arkusza>
-import sys, gzip, pickle, numpy as np, shapely
+import sys, os, gzip, pickle, numpy as np, shapely
+os.environ.setdefault('MIASTO', 'kolobrzeg'); os.environ['ARK'] = sys.argv[3]; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'makieta')); import arkusz as AR; PX, PZ = AR.SX // 2, AR.SZ // 2
 D, W, i = sys.argv[1], sys.argv[2], int(sys.argv[3]); f = f'{W}/{"" if i == 0 else str(i) + "/"}podloze.bin.gz'; b = gzip.open(f).read(); nv, ni = np.frombuffer(b, np.uint32, 2); V = np.frombuffer(b, np.int16, nv * 4, 8).reshape(-1, 4).copy(); I = np.frombuffer(b, np.uint32, ni, 8 + nv * 8).reshape(-1, 3).copy()
-kl = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb'))['kl']; J = shapely.union_all([kl[k] for k in ('asfalt', 'bruk') if k in kl]); shapely.prepare(J); ramka = shapely.box(-550, -500, 550, 500)
+kl = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb'))['kl']; J = shapely.union_all([kl[k] for k in ('asfalt', 'bruk') if k in kl]); shapely.prepare(J); ramka = AR.KADR_A
 k = V[I[:, 0], 3]; e1, e2 = (V[I[:, 1]] - V[I[:, 0]]).astype(float), (V[I[:, 2]] - V[I[:, 0]]).astype(float); pole = e1[:, 0] * e2[:, 2] - e1[:, 2] * e2[:, 0]; pion = np.ptp(V[I][:, :, 1], axis=1) >= 3; stare = (k == 2) & pion & (np.abs(pole) < 1); I = I[~stare]; k = V[I[:, 0], 3]      # poprzednie ścianki precz: skrypt można powtarzać
 # brakujące kawałki: te same klasy, wysokości i cięcie na trójkąty terenu co w podloze.py
-NAZ = ['woda', 'asfalt', 'kraweznik', 'chodnik', 'sciezka', 'boisko', 'plac_zabaw', 'kwiaty', 'plaza', 'opaska', 'las', 'szuwary', 'ogrodki', 'ogrod', 'park', 'laka', 'przemysl', 'podworze', 'trawa', 'brzeg', 'morze', 'bruk', 'plyty', 'tartan', 'tory', 'nabrzeze', 'glazy', 'wydma', 'tor_wody', 'mur']; H = np.load(f'{D}/a{i}/podloze.npz')['H']; NZ, NX = H.shape[0] - 1, H.shape[1] - 1
+NAZ = AR.KLASY; H = np.load(f'{D}/a{i}/podloze.npz')['H']; NZ, NX = H.shape[0] - 1, H.shape[1] - 1
 def wys(x, z):
-    u = np.clip((x + 550) / 10, 0, NX - 1e-6); v = np.clip((z + 500) / 10, 0, NZ - 1e-6); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
+    u = np.clip((x + PX) / 10, 0, NX - 1e-6); v = np.clip((z + PZ) / 10, 0, NZ - 1e-6); i = u.astype(int); j = v.astype(int); a = u - i; b = v - j
     return np.where(a >= b, H[j, i] + a * (H[j, i+1] - H[j, i]) + b * (H[j+1, i+1] - H[j, i+1]), H[j, i] + b * (H[j+1, i] - H[j, i]) + a * (H[j+1, i+1] - H[j+1, i]))
 ny = []; stary = shapely.STRtree(shapely.polygons(np.concatenate([V[I][:, :, [0, 2]], V[I][:, :1, [0, 2]]], 1) / 40.)); plask = lambda g: [q for q in shapely.get_parts(shapely.get_parts(g)) if q.geom_type == 'Polygon']
 for n, g in kl.items():
-    if n in ('woda', 'morze'): continue
+    n = {'mokradlo': 'laka'}.get(n, n)
+    if n in ('woda', 'morze', 'szuwary'): continue
     for r in shapely.get_parts(g):
-        if r.geom_type != 'MultiPolygon': continue
+        if r.geom_type != 'MultiPolygon' and r.area > .3: continue      # drobne wielokąty też bywały pomijane
         for p in plask(r):
             if p.area < .02 or any(V[I[I_, 0], 3] == NAZ.index(n) for I_ in stary.query(p.representative_point(), 'intersects')): continue
             x0, z0, x1, z1 = p.bounds
-            for a in range(int((x0 + 550) // 10), int((x1 + 550) // 10) + 1):
-                for c in range(int((z0 + 500) // 10), int((z1 + 500) // 10) + 1):
-                    x, z = a * 10 - 550, c * 10 - 500
+            for a in range(int((x0 + PX) // 10), int((x1 + PX) // 10) + 1):
+                for c in range(int((z0 + PZ) // 10), int((z1 + PZ) // 10) + 1):
+                    x, z = a * 10 - PX, c * 10 - PZ
                     for t in ([(x, z), (x + 10, z), (x + 10, z + 10)], [(x, z), (x + 10, z + 10), (x, z + 10)]):
                         for w in plask(shapely.Polygon(t).intersection(p)):
                             for q in shapely.constrained_delaunay_triangles(w).geoms:

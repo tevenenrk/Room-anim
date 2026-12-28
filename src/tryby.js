@@ -7,7 +7,7 @@ export const TRYBY = {
   magia: { n: J('Magiczny pokój', 'Magic room'), u: './magia.html', o: J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.') },
   gosc: { n: J('Gość', 'Visitor'), u: './gosc.html', o: J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.'), gdzie: { biuro: J('Ktoś wchodzi drzwiami, siada i rozmawia z Tobą.', 'Someone comes in through the door, sits down and talks with you.') } },
   kolobrzeg: { n: 'Kołobrzeg', u: './kolobrzeg.html', o: J('Morze, molo i starówka. Lot śmigłowcem, spacer i rozmowy z przechodniami.', 'The sea, the pier and the old town. Fly a helicopter, walk around and talk to people.'), mak: 1 },
-  makieta: { n: 'Prenzlau', u: './makieta.html', o: J('Miasto z murami i jeziorem. Lot śmigłowcem.', 'A walled town by a lake. Fly a helicopter.'), mak: 1 },
+  makieta: { n: 'Prenzlau', u: './makieta.html', o: J('Miasto z murami i jeziorem. Lot śmigłowcem, spacer i rozmowy z przechodniami.', 'A walled town by a lake. Fly a helicopter, walk the streets and talk to passers-by.'), mak: 1 },
 };
 export const MAKIETY = Object.keys(TRYBY).filter((k) => TRYBY[k].mak), ANIMACJE = Object.keys(TRYBY).filter((k) => !TRYBY[k].mak), MENU = './index.html', SKANER = './skaner.html';
 export const animacje = (id) => ANIMACJE.filter((k) => !TRYBY[k].tylko || TRYBY[k].tylko.includes(id)), opisTrybu = (k, id) => TRYBY[k].gdzie?.[id] || TRYBY[k].o, rzedy = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, i) => L.slice(i * n, i * n + n));

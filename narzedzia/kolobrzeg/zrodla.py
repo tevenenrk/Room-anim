@@ -1,8 +1,8 @@
-# Makieta Kołobrzegu: wspólny dostęp do danych źródłowych. Układ: metry, x wschód, z południe, początek w środku arkusza 0 (narzedzia/makieta/arkusz.py).
+# Makiety miast (krawężniki, chodzenie, szczegóły z bliska: Kołobrzeg i Prenzlau; reszta tylko Kołobrzeg): wspólny dostęp do danych źródłowych. Układ: metry, x wschód, z południe, początek w środku arkusza 0 (narzedzia/makieta/arkusz.py).
 # Mapa: Overture Maps / © autorzy OpenStreetMap; teren: Mapterhorn (dane GUGiK); korony drzew: Meta Canopy Height v2 (CC-BY-4.0); wysokości: GlobalBuildingAtlas (TUM).
 import os, sys, math, numpy as np, pyarrow.parquet as pq, shapely, shapely.wkb as WK
 from scipy.ndimage import map_coordinates
-os.environ['MIASTO'] = 'kolobrzeg'; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'makieta')); import arkusz as AR
+os.environ.setdefault('MIASTO', 'kolobrzeg'); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'makieta')); import arkusz as AR
 D = os.environ.get('KOL') or sys.argv[1]
 def lonlat(x, z): return AR.LON0 + np.asarray(x) / AR.KX, AR.LAT0 - np.asarray(z) / AR.KZ
 def merc(lon, lat, z): n = 2 ** z; return (np.asarray(lon) + 180) / 360 * n, (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n

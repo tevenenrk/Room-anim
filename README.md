@@ -122,14 +122,23 @@ Nic się tu nie rozpada. Suwak zmienia godzinę od świtu do nocy, a wskazanie t
 - **Śmigłowiec:** *Polataj śmigłowcem* (na stronie i na tabliczce w goglach) przenosi do skali 1:1. Dwa widoki: z kabiny i za maszyną. *Leć za mnie* prowadzi trasą nad miastem.
   Gogle i pad: prawa gałka lot do przodu, w tył i na boki, lewa w górę, w dół i obrót, A lub X zmienia widok, B lub Y tabliczka. Klawiatura: W/S, A/D, Q/E, spacja, Shift, C widok, P trasa, Esc koniec. Telefon: dwa krążki.
   Nad dachami i drzewami maszyna się zatrzymuje, lądować można na ziemi i płaskich dachach. Lot sięga około 1,8 km od środka makiety, a trasa automatyczna obejmuje całe miasto.
+- **Spacer:** *Spacer po mieście* stawia przy wschodnim szczycie kościoła Mariackiego, a ze śmigłowca można też wysiąść po lądowaniu. Dwie trasy prowadzą same chodnikami:
+  znad jeziora do kościoła (760 m) i wzdłuż murów od Steintorturm do Stettiner Torturm (970 m). Z przechodniami można rozmawiać tak jak w Kołobrzegu (*Rozmowy*, własny klucz Gemini w przeglądarce).
 - **Telefon i komputer:** przeciąganie obraca, dwa palce (albo prawy przycisk myszy) przesuwają, szczypanie lub kółko przybliża.
+
+Z bliska działa tu to samo co w Kołobrzegu, zależnie od odległości i tego, czy dane miejsce widać: ludzie i psy, auta, które hamują przed przechodzącym, krawężniki, drzewa z liśćmi, trawa, okna
+z wnętrzami, zwierzęta, place zabaw, pranie, żaglówki, plaża z latawcami, pociąg. Osobno dla Prenzlau są: ulice brukowane tam, gdzie podaje je mapa, mur miejski z polnych kamieni,
+okna kościołów z laskami i ołowianymi szybkami, kamienny brzeg jeziora, przystanki ze znakiem H i niemieckie tabliczki, skrzynki i apteki.
+Z mapy są: nazwy ulic, sklepów i lokali, przystanki, większość ławek, kosze, place zabaw, tory. Wygląd szyldów, rozstaw drobiazgów, ludzie, zwierzęta, pranie i rozkład jazdy są zmyślone.
+Szyldy stoją na najbliższej wolnej ścianie, więc nie zawsze dokładnie nad prawdziwymi drzwiami.
 
 Skąd co pochodzi: kształt i wysokość budynków z dachami to bryły LoD2 urzędu geodezyjnego Brandenburgii, teren jest z pomiaru co 1 m, drzewa stoją tam,
 gdzie widać je w modelu powierzchni, a kolor dachów, gruntu i zasięg trzcin jest ze zdjęcia lotniczego. Ulice, woda i mury są z mapy. Kominy, lukarny i nadbudówki
 na dachach stoją tam, gdzie pokazuje je model powierzchni co 0,2 m. Kolory elewacji, okna, balkony, rynny, okna dachowe, gzymsy, auta i latarnie są dobrane tak, żeby pasowały do miejsca. Zabytki (`narzedzia/makieta/zabytki.mjs`) mają wymiary z opisów, a detale uproszczone.
 
 - `src/makieta/`: `main.js` obsługa, `miasto.js` budynki i zieleń, `arkusze.js` podział na arkusze, `swiatlo.js` pory dnia i cienie, `scena.js` rama i stół, `nazwy.js` tabliczki, `tablica.js` panel w goglach, `lot.js` lot i sterowanie, `smiglowiec.js` maszyna z kabiną, `okolica.js` niebo i teren 4 × 4 km, `silnik.js` dźwięk
-- `narzedzia/makieta/`: `pobierz.py` → `urzad.py` → `podloze.py` → `dachy.py` → `nadstawki.py` → `budynki.mjs` → `swiatlo.py` → `daleko.py` dla każdego arkusza (zmienna `ARK=0..3`, zarys w `arkusz.py`), potem `okolica.py` → `ruch.py`; razem tworzą `assets/makieta`
+- `narzedzia/makieta/`: `pobierz.py` → `urzad.py` → `podloze.py` → `dachy.py` → `nadstawki.py` → `budynki.mjs` → `swiatlo.py` → `daleko.py` dla każdego arkusza (zmienna `ARK=0..3`, zarys w `arkusz.py`), potem `okolica.py` → `ruch.py`; razem tworzą `assets/makieta` (pliki `.bin` i `plan.json` pakuje się `gzip -9n`)
+- `narzedzia/makieta/blisko.sh`: wszystko, co widać z chodnika (krawężniki, mapa chodzenia, zieleń, bruk, trasy, szyldy); korzysta ze skryptów `narzedzia/kolobrzeg/` ze zmienną `MIASTO=prenzlau`
 - Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation, Esri Community Maps, Microsoft ML Buildings;
   © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), dane przetworzone (LoD2, DGM, bDOM, DOP z data.geobasis-bb.de)
 - Opisy zabytków: prenzlau.eu, prenzlau-tourismus.de, uckermark-region.de, uckermark-kirchen.de, Wikipedia (Marienkirche, lista bram i wież w Brandenburgii)
@@ -321,7 +330,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 - Rakieta z biura: budynki, teren i zdjęcia lotnicze Prenzlau © GeoBasis-DE/LGB, dl-de/by-2-0, dane przetworzone; okolica i Uckermark: Contains modified Copernicus Sentinel data 2024;
   dalszy teren: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Dinozaury i dżungla powstały w tym repozytorium. Głosy tyranozaura są złożone z nagrań z Freesound: CaveboyTup „T-Rex calls” (529462), CGEffex „dinosaur loud roar2” (89550)
-  i bolkmar „tyrannosaurus-rex-fight-roar-02” (607940); licencja każdego jest na jego stronie. Pozostałe dźwięki dinozaurów są policzone.
+  i bolkmar „tyrannosaurus-rex-fight-roar-02” (607940); według właściciela repozytorium wszystkie są na licencji ogólnodostępnej, szczegóły są na stronie każdego nagrania. Pozostałe dźwięki dinozaurów są policzone.
 - Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
 - Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
