@@ -178,6 +178,19 @@ Szyby wind są tylko do oglądania, windy nie jeżdżą.
 - `narzedzia/kolobrzeg/mosty.py`: przebieg i wysokości, `mosty.mjs`: modele; ażurowe balustrady rysuje `src/makieta/azury.js` z `azury.json.gz`
 - `chod.py`, `piesi.py`: drugi poziom chodzenia (nad i pod mostem) → `pod.bin.gz`
 
+### Ulica Zygmuntowska
+
+Domy przy Zygmuntowskiej (dawny Haberlingplatz na Wyspie Solnej) mają własne bryły zamiast domów z generatora (`narzedzia/kolobrzeg/zygmuntowska.mjs`):
+
+- **rząd nr 14→3 po stronie Parsęty** (lata 20.): dwie kondygnacje na wysokim cokole, czerwona mansarda z białymi lukarnami, wysoki trójkątny szczyt nad środkiem, wejście ze schodkami i daszkiem, balkon, żywopłot ogródka; barwy tynków po kolei jak na zdjęciach (szare, białe, żółtawy nr 8, łososiowy nr 7, różowy nr 4, czerwonawy trzykondygnacyjny nr 3),
+- **rzędy 30→37 i 41→45 po stronie Kanału Drzewnego**: wieżyczki klatek schodowych z daszkami (30–33), dwa półkoliste szczyty nr 34, żółty nr 41 z okrągłym szczytem, trzykondygnacyjne 43–45 z pasami cegły,
+- **nr 46**: długi dom z ceglanym cokołem i ceglanymi filarkami między oknami, pod ciemnoczerwonym dachem dwuspadowym,
+- **wieżowce 15, 16, 17, 29, 40a i żółty przy Łopuskiego**: dwanaście kondygnacji, od południa pasy balkonów, szczyty ślepe; 15 biały z niebieskimi płytami, 17 biały z zielonymi, 16 i 29 w surowej szarobeżowej płycie,
+- **Karczma Solna** (nr 24): parterowa, z jasnych bali, ciemnoczerwone ramy okien, wielki ciemny dach; **przedszkole** (nr 38) pod szarozielonym dachem; **pawilon** (nr 40) biały z zielonym pasem.
+
+Obrysy i wysokości pochodzą z mapy, wygląd ze zdjęć z fotopolska.eu (2015–2026). **Dobrane na oko:** numery domów przypisane po kolejności w rzędzie, barwy domów 4–13, podziały okien, wysokości szczytów. **Nie odtworzone:** segmenty 18–21 nad rzeką (nie udało się ich pewnie wskazać na mapie), płoty ogródków, lampy z dwiema kulami, narożny blok Łopuskiego 34.
+Ortofotomapy z Geoportalu nie dało się pobrać z tego środowiska, więc dachów nie porównano ze zdjęciem lotniczym.
+
 ### Z bliska: całe miasto, nie tylko trasy
 
 Im bliżej jesteś i im lepiej coś widać, tym więcej się tam rysuje i rusza. Tego, co zasłaniają domy albo co masz za plecami, makieta nie rysuje wcale, i stąd bierze się zapas na szczegóły.
@@ -242,11 +255,11 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 - `narzedzia/kolobrzeg/szyldy.py`: szyldy, tabliczki i znaki przy trasie → `szyldy.json.gz`, rysuje je `src/makieta/szyldy.js`
 
 - `src/makieta/miasta.js`: dane obu miast, `src/makieta/kolobrzeg.js`: morze, plaża, bruk i tabliczki. Reszta silnika jest wspólna z Prenzlau.
-- `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `mosty.mjs` to mosty i kładka, `drobne.mjs` to port, plaża, latarnie i ławki,
+- `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs`, `zygmuntowska.mjs` to obiekty robione osobno, `mosty.mjs` to mosty i kładka, `drobne.mjs` to port, plaża, latarnie i ławki,
   `budynki.mjs` pozostałe domy. Wynik trafia do `assets/kolobrzeg` (pliki binarne są spakowane).
 - Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation; teren: Mapterhorn z danych GUGiK; drzewa: Meta Canopy Height v2 (CC BY 4.0);
   wysokości: GlobalBuildingAtlas, TUM
-- Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra); mosty: Wikimedia Commons (Bridges in Kołobrzeg), informacje.kolobrzeg.pl, fotopolska.eu
+- Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra); mosty: Wikimedia Commons (Bridges in Kołobrzeg), informacje.kolobrzeg.pl, ulica Zygmuntowska: fotopolska.eu (strona ulicy i jej obiektów), zabytki.kolobrzeg.eu (baza zabytków, domy mieszkalne); fotopolska.eu
 
 ## Magiczny pokój
 
