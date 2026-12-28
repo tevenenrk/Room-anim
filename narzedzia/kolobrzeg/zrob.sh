@@ -15,4 +15,4 @@ if [ -n "$6" ]; then for k in . 1 2 3; do mkdir -p $6/$k; cp $W/$k/*.webp $6/$k/
 # spacer: ścianki krawężników, mapa chodzenia, sieć chodników (działają na plikach w repozytorium)
 if [ -n "$6" ]; then for i in 0 1 2 3; do $P $T/krawezniki.py $D $6 $i & done; wait; for i in 0 1 2 3; do $P $T/chod.py $D $6 $i & done; wait; $P $T/piesi.py $D $6; fi
 # szczegóły z bliska: złączenia arkuszy (raz na świeżych mapach światła), zasłanianie, zieleń, miejsca
-if [ -n "$6" ]; then [[ $K == *swiatlo* ]] && $P $T/szwy.py $6; $P $T/bliskie.py $D $6; fi
+if [ -n "$6" ]; then [[ $K == *swiatlo* ]] && $P $T/szwy.py $6 && $P $T/brzeg.py $6; $P $T/bliskie.py $D $6; fi

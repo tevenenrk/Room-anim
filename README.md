@@ -195,7 +195,7 @@ Im bliżej jesteś i im lepiej coś widać, tym więcej się tam rysuje i rusza.
 Rozmieszczenie i zachowanie tych rzeczy jest **zmyślone**: mapa mówi tylko, gdzie jest chodnik, trawnik, plaża, plac zabaw, tor i sklep.
 
 - `src/makieta/widok.js`: co zasłaniają domy, `zblizenie.js`: wspólny rozdzielacz, `trawa.js`, `drzewa.js`, `drobiazgi.js` (przedmioty i ślady na ziemi), `zycie.js` (ptaki, psy, pociąg, statki, flagi)
-- `narzedzia/kolobrzeg/bliskie.py`: `zaslona.webp`, `zielen.bin.gz`, `zycie.json.gz`; `szwy.py`: wyrównanie światła na złączeniach czterech arkuszy
+- `narzedzia/kolobrzeg/bliskie.py`: `zaslona.webp`, `zielen.bin.gz`, `zycie.json.gz`; `szwy.py`: wyrównanie światła na złączeniach czterech arkuszy; `brzeg.py`: odległość od brzegu liczona wspólnie dla czterech arkuszy (bez tego głębia wody w porcie urywała się na ich styku prostą kreską)
 
 ### Trasa: molo → ratusz
 
