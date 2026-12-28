@@ -13,7 +13,7 @@ const los = (a, b) => a + losuj() * (b - a);      // ten sam podział przy każd
 
 // ---------- wspólne światło pokoju ----------
 // Tekstury mają wypieczone światło lampy. Dzień to dodatek: słońce z cieniami i poświata nieba wpadająca przez dziury.
-export const SW = { uLampa: { value: 1 }, uDzien: { value: 0 }, uDziury: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -50, 0, 0.001)) }, uNiebo: { value: new THREE.Color(0.80, 0.98, 0.86) }, uSlonce: { value: 1 }, uKryj: { value: 1 } };
+export const SW = { uLampa: { value: 1 }, uDzien: { value: 0 }, uDziury: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -50, 0, 0.001)) }, uNiebo: { value: new THREE.Color(0.80, 0.98, 0.86) }, uSlonce: { value: 1 }, uKryj: { value: 1 }, uNar0: { value: new THREE.Vector3(-99, -99, -99) }, uNar1: { value: new THREE.Vector3(99, 99, 99) } };      // uNar0, uNar1: narożniki pokoju, do przyciemnienia kątów
 const poza = { value: null };
 const WIERZ = `attribute float cialo; uniform highp sampler2D uPoza; varying vec3 vSwiat; vec4 pozaP, pozaQ; vec3 obrocQ(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void wczytajPoze(){ int i = int(cialo + 0.5) * 2; ivec2 t = ivec2(i % ${SZER}, i / ${SZER}); pozaP = texelFetch(uPoza, t, 0); pozaQ = texelFetch(uPoza, t + ivec2(1, 0), 0); }\n`;
@@ -32,7 +32,10 @@ function zCialem(m, swiatlo, polysk, R) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPoza = poza; s.vertexShader = WIERZ + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = obrocQ(pozaQ, position) * (pozaP.w > 1.5 ? (fract(cialo + 0.1) > 0.2 ? 0.0 : 1.0) : pozaP.w) + pozaP.xyz; vSwiat = transformed;').replace('void main() {', 'void main() { wczytajPoze();');
     if (!swiatlo) return; Object.assign(s.uniforms, SW); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = obrocQ(pozaQ, normal);');
-    const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <lights_fragment_begin>', SLONCE_TANIO).replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix), alb = diffuseColor.rgb; float o = 0.0;
+    const ma = polysk !== undefined; if (ma) s.uniforms.uPolysk = { value: polysk }; s.fragmentShader = (ma ? DOD_DEKL : '') + 'varying vec3 vSwiat; uniform float uLampa, uDzien, uSlonce, uKryj; uniform vec3 uNar0, uNar1; uniform vec4 uDziury[4]; uniform vec3 uNiebo;\n' + s.fragmentShader.replace('#include <lights_fragment_begin>', SLONCE_TANIO).replace('#include <opaque_fragment>', `{ vec3 nS = inverseTransformDirection(normal, viewMatrix);
+      // kąty pokoju są ciemniejsze, tak jak przy prawdziwym świetle odbitym: liczy się odległość od drugiej najbliższej płaszczyzny (pierwszą jest ta, na której leży punkt)
+      { vec3 dn = min(vSwiat - uNar0, uNar1 - vSwiat); float d1 = min(dn.x, min(dn.y, dn.z)), d2 = min(max(dn.x, dn.y), min(max(dn.x, dn.z), max(dn.y, dn.z))); if (d1 > -0.05) diffuseColor.rgb *= 0.80 + 0.20 * smoothstep(0.0, 0.55, d2 + max(d1 - 0.04, 0.0) * 1.5) * mix(0.9, 1.0, smoothstep(0.0, 0.3, d1 + (dn.y - d1) * 0.5)); }
+      vec3 alb = diffuseColor.rgb; float o = 0.0;
       if (uDzien > 0.0) for (int i = 0; i < 4; i++) { if (uDziury[i].w < 0.01) continue; vec3 d = uDziury[i].xyz - vSwiat; float A = uDziury[i].w, r = dot(d, d); o += A * (dot(nS, d) / sqrt(r + 1e-4) * 0.45 + 0.55) / (3.1416 * r + A); }
       vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce, tv = vec3(0.0); ${ma ? DOD : ''} outgoingLight = alb * uLampa + tv + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
       ${R ? R.swiatlo : ''}
@@ -80,7 +83,7 @@ export class Pokoj {
     this.g = new THREE.Group(); this.g.name = 'pokoj'; scene.add(this.g); this.ciala = []; this.pylKolejka = []; this.trzymane = []; this.rozbiteM2 = 0; this.czas = 0; this.reszta = 0; this.opoznione = []; }
 
   async wczytaj(url) {
-    const { pekaPodloga } = this; await RAPIER.init(); const gltf = await new GLTFLoader().loadAsync(url), sc = gltf.scene; this.przygotuj?.(sc); sc.updateMatrixWorld(true); this.dane = sc.userData.pokoj; const [[x0, z1], [, z0], [x1]] = this.dane.obrys, H = this.dane.wysokosc; Object.assign(this, { x0, x1, z0, z1, H });
+    const { pekaPodloga } = this; await RAPIER.init(); const gltf = await new GLTFLoader().loadAsync(url), sc = gltf.scene; this.przygotuj?.(sc); sc.updateMatrixWorld(true); this.dane = sc.userData.pokoj; const [[x0, z1], [, z0], [x1]] = this.dane.obrys, H = this.dane.wysokosc; Object.assign(this, { x0, x1, z0, z1, H }); SW.uNar0.value.set(x0, 0, z0); SW.uNar1.value.set(x1, H, z1);
     this.sklad = new Map(); this.matMap = new Map(); this.cegla = murTex(false); this.beton = murTex(true); const cg = { name: 'cegla', map: this.cegla, side: THREE.FrontSide }, bt = { name: 'beton', map: this.beton, side: THREE.FrontSide };
     this.nowe('podloga', V(), 'stale');
     const grupa = (n) => sc.getObjectByName(n), troj = (o) => { const wy = []; o?.traverse((m) => { if (!m.isMesh) return; if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, u = m.geometry.attributes.uv, ix = m.geometry.index, a = V(), b = V(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), T = []; const ile = ix ? ix.count : p.count; for (let i = 0; i < ile; i += 3) T.push([0, 1, 2].map((k) => { const j = ix ? ix.getX(i + k) : i + k; a.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(n, j).applyMatrix3(nm); return [a.x, a.y, a.z, b.x, b.y, b.z, u ? u.getX(j) : 0, u ? u.getY(j) : 0]; })); wy.push([m.material, T]); }); return wy; };
@@ -132,7 +135,7 @@ export class Pokoj {
   zbudujSiatki() {
     this.poz = new Float32Array(SZER * Math.ceil((MAX * 2) / SZER) * 4); this.tex = new THREE.DataTexture(this.poz, SZER, Math.ceil((MAX * 2) / SZER), THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; poza.value = this.tex; this.siatki = [];
     for (const [n, s] of this.sklad) {
-      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true, this.polysk ? this.polysk[n] ?? 0 : undefined, this.dodatki); if (z.map) z.map.anisotropy = 4; m.shadowSide = THREE.DoubleSide;
+      const z = this.matMap.get(n), prz = !!z.transparent, m = zCialem(new THREE.MeshLambertMaterial({ map: z.map, side: z.side ?? THREE.FrontSide, transparent: prz, opacity: z.opacity ?? 1, alphaTest: z.alphaTest || 0, depthWrite: !prz, toneMapped: false, fog: false, color: z.color || 0xffffff }), true, this.polysk ? this.polysk[n] ?? 0 : undefined, this.dodatki); if (z.map) z.map.anisotropy = 8; m.shadowSide = THREE.DoubleSide;
       const o = new THREE.Mesh(s.geo(), m); o.name = n; o.frustumCulled = false; o.receiveShadow = !prz; o.castShadow = !prz && n !== 'wycinanki'; o.renderOrder = prz ? 5 : -2; if (o.castShadow) o.customDepthMaterial = zCialem(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: z.alphaTest ? z.map : null, alphaTest: z.alphaTest || 0, side: THREE.DoubleSide }), false); this.g.add(o); this.siatki.push(o);
     }
     this.sklad = null;

@@ -6,7 +6,7 @@ export const TRYBY = {
   rakieta: { n: J('Rakieta', 'Rocket'), u: './rakieta.html', o: J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.'), tylko: ['salon', 'biuro'], gdzie: { biuro: J('Start z Prenzlau: rozpada się biuro i cały budynek, potem miasto z góry, orbita, Księżyc i granica Wszechświata.', 'Launch from Prenzlau: the office and the whole building fall apart, then the town from above, orbit, the Moon and the edge of the Universe.') } },
   magia: { n: J('Magiczny pokój', 'Magic room'), u: './magia.html', o: J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.') },
   gosc: { n: J('Gość', 'Visitor'), u: './gosc.html', o: J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.'), gdzie: { biuro: J('Ktoś wchodzi drzwiami, siada i rozmawia z Tobą.', 'Someone comes in through the door, sits down and talks with you.') } },
-  strach: { n: J('Tryb straszny', 'Scary mode'), u: './strach.html', o: J('Światło nawala, a potem jest tylko gorzej: pająki, pożar, kostucha, przepaść i ktoś w ciemności.', 'The light fails and it only gets worse: spiders, fire, the reaper, an abyss and someone in the dark.'), tylko: ['biuro'] },
+  strach: { n: J('Tryb straszny', 'Scary mode'), u: './strach.html', o: J('Światło nawala, a potem jest tylko gorzej: pająki, pożar, kostucha, olbrzym, biuro nad miastem i ktoś w ciemności.', 'The light fails and it only gets worse: spiders, fire, the reaper, a giant, the office above the town and someone in the dark.'), tylko: ['salon', 'biuro'], gdzie: { salon: J('Światło nawala, a potem jest tylko gorzej: pająki, pożar, kostucha, olbrzym, pokój nad Kołobrzegiem i ktoś w ciemności.', 'The light fails and it only gets worse: spiders, fire, the reaper, a giant, the room above Kołobrzeg and someone in the dark.') } },
   kolobrzeg: { n: 'Kołobrzeg', u: './kolobrzeg.html', o: J('Morze, molo i starówka. Lot śmigłowcem, spacer i rozmowy z przechodniami.', 'The sea, the pier and the old town. Fly a helicopter, walk around and talk to people.'), mak: 1 },
   makieta: { n: 'Prenzlau', u: './makieta.html', o: J('Miasto z murami i jeziorem. Lot śmigłowcem, spacer i rozmowy z przechodniami.', 'A walled town by a lake. Fly a helicopter, walk the streets and talk to passers-by.'), mak: 1 },
 };
@@ -19,7 +19,7 @@ export async function wszystkiePokoje() {
   const [P, M] = await Promise.all([MAG.pokoje().catch(() => []), MAG.modele().catch(() => [])]);
   return [...WBUDOWANE, ...P.map((p) => { const m = M.find((x) => x.id === p.id); return { id: p.id, nazwa: p.nazwa, czas: p.czas, zdjec: p.zdjec, skan: true, model: !!m, zrodlo: m?.zrodlo }; }), ...M.filter((m) => !P.some((p) => p.id === m.id)).map((m) => ({ id: m.id, nazwa: m.nazwa, czas: m.czas, model: true, zrodlo: m.zrodlo }))];
 }
-// pokój, w którym dzieje się dany tryb: dinozaury i rakieta są ułożone pod Salon i Biuro, tryb straszny na razie tylko pod Biuro
+// pokój, w którym dzieje się dany tryb: dinozaury i rakieta są ułożone pod Salon i Biuro, tryb straszny też
 export const pokojTu = (k) => { const a = MAG.aktywny() || 'salon', t = TRYBY[k]?.tylko; return !t || t.includes(a) ? a : t[0]; };
 export const wybierzPokoj = (id) => MAG.ustawAktywny(id === 'salon' ? null : id);
 const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => location.pathname.endsWith('/' + plik(TRYBY[k].u)));

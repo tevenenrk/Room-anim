@@ -6,7 +6,8 @@ import { Pokoj, SW } from '../pokoj.js';
 import { Straz } from '../straz.js';
 import { Ustawienie } from '../skan.js';
 import { Panel } from '../panel.js';
-import { modelTrybu, BIURO } from '../skaner/magazyn.js';
+import { modelTrybu } from '../skaner/magazyn.js';
+import { pokojTu } from '../tryby.js';
 import { widz, tvBiura } from '../widz.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { J } from '../jezyk.js';
@@ -26,10 +27,12 @@ const glowa = V(1.2, 1.25, 0.25), glU = V(1.2, 1.25, 0.25), pochyl = new THREE.M
 
 async function wczytaj() {
   const ld = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), N = ['kostucha', 'upior']; let n = 0; const licz = (p) => p.then((x) => { info(`${J('Wczytuję…', 'Loading…')} ${Math.round((++n / 3) * 100)}%`); return x; }); info(J('Wczytuję pokój…', 'Loading the room…')); dzw.pobierz();
-  const m = await modelTrybu(BIURO.id), url = URL.createObjectURL(m.blob); G.model = m?.nazwa || null; pokoj = new Pokoj(scene, { dodatki: POKOJ, ...tvBiura(m?.id) }); const [, ...gl] = await Promise.all([licz(pokoj.wczytaj(url)), ...N.map((k) => licz(ld.loadAsync(`./assets/strach/${k}.glb`)))]); const gltf = Object.fromEntries(N.map((k, i) => [k, gl[i]]));
-  sc = G.scenariusz = new Scenariusz({ scene, renderer, pokoj, gltf, dzw, wibracja }); straz = new Straz(scene, pokoj); const wi = widz(m?.id, pokoj); ust = new Ustawienie(renderer, pokoj.dane, wi.miejsce, wi.opcje); glowa.set(wi.miejsce[0], 1.25, wi.miejsce[1] - (wi.patrz ? 0 : 0.3)); G.start0 = glowa.clone(); glU.copy(glowa); widok.yaw = Math.atan2(-(pokoj.x1 - glowa.x), -(pokoj.tv.z - glowa.z)); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = J('Jeszcze raz', 'Play again'); document.body.classList.remove('gra'); };
+  const ak = pokojTu('strach'), m = ak === 'salon' ? null : await modelTrybu(ak), url = m ? URL.createObjectURL(m.blob) : './assets/salon_na_skan.glb'; G.model = m?.nazwa || null; G.salon = !m; pokoj = new Pokoj(scene, { dodatki: POKOJ, ...tvBiura(m?.id) }); const [, ...gl] = await Promise.all([licz(pokoj.wczytaj(url)), ...N.map((k) => licz(ld.loadAsync(`./assets/strach/${k}.glb`)))]); const gltf = Object.fromEntries(N.map((k, i) => [k, gl[i]]));
+  const wi = widz(m?.id, pokoj); sc = G.scenariusz = new Scenariusz({ scene, renderer, pokoj, gltf, dzw, wibracja, miejsce: wi.miejsce }); straz = new Straz(scene, pokoj); if (G.salon) $('wstep').textContent = J('Usiądź na kanapie przodem do telewizora. Na początku to po prostu Twój zwykły pokój. Potem zaczyna nawalać światło.', 'Sit on the sofa facing the TV. At first it is just your ordinary room. Then the light starts to fail.'); ust = new Ustawienie(renderer, pokoj.dane, wi.miejsce, wi.opcje); glowa.set(wi.miejsce[0], 1.25, wi.miejsce[1] - (wi.patrz ? 0 : 0.3)); G.start0 = glowa.clone(); glU.copy(glowa); widok.yaw = Math.atan2(-(pokoj.x1 - glowa.x), -(pokoj.tv.z - glowa.z)); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = J('Jeszcze raz', 'Play again'); document.body.classList.remove('gra'); };
   // rozgrzewka: wszystko rysuje się raz teraz, żeby nic nie przycięło w trakcie
   info(J('Przygotowuję obraz…', 'Preparing the picture…')); await new Promise((r) => setTimeout(r, 30)); const byl = new Map(); scene.traverse((o) => { byl.set(o, [o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); sc.rozgrzej(); const licznik = new Map(); scene.traverse((o) => { if (o.isInstancedMesh && !o.count) { licznik.set(o, 0); o.count = 1; } }); kamera.position.copy(glowa); sc.cien.byl = 1; sc.cien.krok(renderer); renderer.compile(scene, kamera); await new Promise((r) => setTimeout(r, 0)); renderer.render(scene, kamera); for (const [o, c] of licznik) o.count = c; for (const [o, [w, f]] of byl) { o.visible = w; o.frustumCulled = f; } sc.zakoncz();
+  // miasto pod pokojem doczytuje się w tle; gdyby się nie udało, za ścianą zostaje szyb
+  import('./miasto.js').then(({ MiastoPodPokojem }) => MiastoPodPokojem.wczytaj(renderer, G.salon)).then((m) => { sc.mi = m; window.miastoGotowe = true; }).catch((e) => console.warn('miasto', e));
   G.gotowe = true; info(G.model ? J('Model pokoju: ', 'Room model: ') + G.model : ''); $('start').disabled = false; document.body.classList.add('gotowe'); sprawdzXR();
 }
 
@@ -75,14 +78,14 @@ async function sprawdzXR() { const x = navigator.xr, ma = async (t) => { try { r
 
 // ---------- komputer ----------
 const kl = new Set(); let mysz = null; const ustawOkno = () => { if (renderer.xr.isPresenting) return; kamera.aspect = innerWidth / innerHeight; kamera.fov = 72; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); };
-addEventListener('resize', ustawOkno); addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (G.faza !== 'gra') start(); } else if (e.code === 'Escape' && G.faza === 'gra') przerwij(); else if (/^Digit[1-8]$/.test(e.code)) start(+e.code[5] - 1); kl.add(e.code); }); addEventListener('keyup', (e) => kl.delete(e.code)); addEventListener('blur', () => kl.clear());
+addEventListener('resize', ustawOkno); addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (G.faza !== 'gra') start(); } else if (e.code === 'Escape' && G.faza === 'gra') przerwij(); else if (/^Digit[1-9]$/.test(e.code)) start(+e.code[5] - 1); kl.add(e.code); }); addEventListener('keyup', (e) => kl.delete(e.code)); addEventListener('blur', () => kl.clear());
 renderer.domElement.addEventListener('pointerdown', (e) => { mysz = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); }); addEventListener('pointerup', () => { mysz = null; }); addEventListener('pointermove', (e) => { if (!mysz) return; G.ruszal = performance.now(); widok.yaw += (e.clientX - mysz[0]) * 0.0032; widok.pitch = clamp(widok.pitch + (e.clientY - mysz[1]) * 0.0032, -1.4, 1.4); mysz = [e.clientX, e.clientY]; });
 function biurko(dt) {
-  if (G.faza === 'gra' && !mysz && performance.now() - (G.ruszal || -9e9) > 5000) { const u = sc.uwaga(); if (u) { u.applyMatrix4(pochyl); const dx = u.x - glU.x, dz = u.z - glU.z, y = Math.atan2(-dx, -dz), p = clamp(Math.atan2(u.y - glU.y, Math.hypot(dx, dz)), -1.35, 1.35), k = Math.min(1, dt * (sc.fz === 3 && sc.sc === 7 ? 9 : 1.5)); if (Math.hypot(dx, dz) > 0.25) widok.yaw += Math.atan2(Math.sin(y - widok.yaw), Math.cos(y - widok.yaw)) * k; widok.pitch += (p * 0.85 - widok.pitch) * k; } }
+  if (G.faza === 'gra' && !mysz && performance.now() - (G.ruszal || -9e9) > 5000) { const u = sc.uwaga(); if (u) { u.applyMatrix4(pochyl); const dx = u.x - glU.x, dz = u.z - glU.z, y = Math.atan2(-dx, -dz), p = clamp(Math.atan2(u.y - glU.y, Math.hypot(dx, dz)), -1.35, 1.35), k = Math.min(1, dt * (sc.fz === 3 && sc.nazwa === 'ciemnosc' ? 9 : 1.5)); if (Math.hypot(dx, dz) > 0.25) widok.yaw += Math.atan2(Math.sin(y - widok.yaw), Math.cos(y - widok.yaw)) * k; widok.pitch += (p * 0.85 - widok.pitch) * k; } }
   const f = (kl.has('KeyW') || kl.has('ArrowUp') ? 1 : 0) - (kl.has('KeyS') || kl.has('ArrowDown') ? 1 : 0), b = (kl.has('KeyD') || kl.has('ArrowRight') ? 1 : 0) - (kl.has('KeyA') || kl.has('ArrowLeft') ? 1 : 0), s = Math.sin(widok.yaw), c = Math.cos(widok.yaw), v = sc.kat ? 0 : 1.5 * dt; glU.x = clamp(glU.x + (-s * f + c * b) * v, pokoj.x0 + 0.25, pokoj.x1 - 0.4); glU.z = clamp(glU.z + (-c * f - s * b) * v, pokoj.z0 + 0.4, pokoj.z1 - 0.35);
   glowa.copy(glU).applyMatrix4(odchyl); kamera.position.copy(glowa); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); if (G.krzywo) kamera.quaternion.premultiply(_qq.setFromRotationMatrix(odchyl));
 }
-$('start').onclick = () => start(); $('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false); $('stop').onclick = przerwij; SCENY.slice(0, 8).forEach(([, n], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${n}`; b.onclick = () => start(i); $('sceny').append(b); });
+$('start').onclick = () => start(); $('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false); $('stop').onclick = przerwij; SCENY.slice(0, -1).forEach(([, n], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${n}`; b.onclick = () => start(i); $('sceny').append(b); });
 
 // Płynność ponad wszystko: gdy gogle nie wyrabiają, rzadziej odświeżamy cienie i dajemy mniej płomieni, na końcu obniżamy ostrość przy następnym wejściu.
 const JAK = { p: 0, sr: 0, t: 0 }; let skalaObrazu = 0.95; try { skalaObrazu = +localStorage.getItem('room-anim-obraz-strach') || 0.95; } catch { /* prywatne okno */ } renderer.xr.setFramebufferScaleFactor(skalaObrazu);
@@ -95,7 +98,9 @@ function klatka(czas, fr) {
   // w menu przez model widać prawdziwy pokój, żeby sprawdzić dopasowanie; po starcie wraca zwykły widok, a model wchodzi w chwili, gdy zgaśnie światło
   const gra = G.faza === 'gra'; if (!G.ar) SW.uKryj.value = 1; else if (gra) { G.zM = Math.max(0, (G.zM ?? 0) - dt * 1.4); SW.uKryj.value = Math.max(sc.kryje, G.zM * 0.35); } else { const c = 0.35; SW.uKryj.value += (c - SW.uKryj.value) * Math.min(1, dt * 5); G.zM = 1; }
   const pel = G.xr && (!G.ar || SW.uKryj.value >= 0.999); czarne.visible = pel; if (pel !== G.pelne) { G.pelne = pel; renderer.setClearColor(0, pel ? 1 : 0); } straz.krok(G.ar && ust.naSkan && gra && !G.krzywo && SW.uKryj.value > 0.6 ? 0.75 : 0, glowa, pady.map((o) => (o.zr ? o.poz : null)));
-  if (JAK.p < 2 || nr % 2 === 0) sc.przed(renderer); gora.set(0, 1, 0).applyQuaternion(kamera.quaternion); dzw.krok(dt, glowa, przod, gora); renderer.render(scene, kamera);
+  if (JAK.p < 2 || nr % 2 === 0) sc.przed(renderer); gora.set(0, 1, 0).applyQuaternion(kamera.quaternion); dzw.krok(dt, glowa, przod, gora);
+  // miasto pod pokojem ma własny zakres głębi: najpierw ono, potem pokój
+  const mi = sc.mi?.widac ? sc.mi : null; if (mi) { mi.krok(dt, glowa, przod); czarne.visible = false; renderer.autoClear = false; renderer.clear(); mi.rysuj(kamera); } renderer.render(scene, kamera); renderer.autoClear = true;
 }
 Object.assign(window, { GRA: { G, tik: (dt) => { przechyl(); biurko(dt); }, mrok, get sc() { return sc; }, get ust() { return ust; }, get pokoj() { return pokoj; }, THREE, V, renderer, scene, kamera, glowa, widok, klatka, start, akcja, panel, SW, U, dzw, SCENY, get straz() { return straz; } } });
 wczytaj().then(() => { if (!par.has('test')) renderer.setAnimationLoop(klatka); window.gotowe = 1; poWczytaniu(wejdz); }).catch((e) => { console.error(e); info(J('Nie udało się wczytać: ', 'Could not load: ') + e.message); });
