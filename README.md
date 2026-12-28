@@ -163,6 +163,21 @@ Wszystkie osoby są zmyślone. Sklepy i lokale pochodzą z mapy (Overture, OpenS
 - `src/makieta/ulice.js`: sieć chodników i wyznaczanie tras, `ludzie.js`: przechodnie, `auta.js`: ruch uliczny, `pieszo.js`: chodzenie, `rozmowca.js`: co rozmówca wie i umie
 - `narzedzia/kolobrzeg/piesi.py`, `chod.py`, `krawezniki.py`: chodniki, miejsca i krawężniki z mapy
 
+### Mosty i kładka przy dworcu
+
+Każdy z mostów na Parsęcie i Kanale Drzewnym ma własny kształt według zdjęć, a nie jeden wspólny wzór:
+
+- **most Portowy**: dwa białe łuki z wieszakami i stężeniami, estakady na słupach po obu stronach, czerwone balustrady i ścieżka rowerowa; po zmroku łuki świecą na fioletowo i biało,
+- mosty kolejowe z kratownicami, żółto-niebieskie i biało-niebieskie poręcze mostów na ul. Solnej, kute balustrady na Łopuskiego, kamienne filary, przepusty pod ulicami,
+- **kładka nad torami przy dworcu**: trzy biegi schodów (także na peron), szyby wind, niebieskie balustrady z siatką i kuliste lampy.
+
+Po moście Portowym i kładce można przejść, a także przejść pod nimi. Auta jadą po łuku jezdni w górę i w dół.
+Przebieg mostów pochodzi z mapy, a wygląd ze zdjęć. **Dobrane na oko:** wysokości płyt i łuków, przekroje belek, rozstaw słupów i słupków, mniej znane boki mostów oraz natężenie nocnego światła.
+Szyby wind są tylko do oglądania, windy nie jeżdżą.
+
+- `narzedzia/kolobrzeg/mosty.py`: przebieg i wysokości, `mosty.mjs`: modele; ażurowe balustrady rysuje `src/makieta/azury.js` z `azury.json.gz`
+- `chod.py`, `piesi.py`: drugi poziom chodzenia (nad i pod mostem) → `pod.bin.gz`
+
 ### Z bliska: całe miasto, nie tylko trasy
 
 Im bliżej jesteś i im lepiej coś widać, tym więcej się tam rysuje i rusza. Tego, co zasłaniają domy albo co masz za plecami, makieta nie rysuje wcale, i stąd bierze się zapas na szczegóły.
@@ -227,11 +242,11 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 - `narzedzia/kolobrzeg/szyldy.py`: szyldy, tabliczki i znaki przy trasie → `szyldy.json.gz`, rysuje je `src/makieta/szyldy.js`
 
 - `src/makieta/miasta.js`: dane obu miast, `src/makieta/kolobrzeg.js`: morze, plaża, bruk i tabliczki. Reszta silnika jest wspólna z Prenzlau.
-- `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `drobne.mjs` to mosty, port, plaża, latarnie i ławki,
+- `narzedzia/kolobrzeg/`: `zrob.sh` robi całość. `starowka.mjs`, `sport.mjs`, `morskie.mjs` to obiekty robione osobno, `mosty.mjs` to mosty i kładka, `drobne.mjs` to port, plaża, latarnie i ławki,
   `budynki.mjs` pozostałe domy. Wynik trafia do `assets/kolobrzeg` (pliki binarne są spakowane).
 - Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation; teren: Mapterhorn z danych GUGiK; drzewa: Meta Canopy Height v2 (CC BY 4.0);
   wysokości: GlobalBuildingAtlas, TUM
-- Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra)
+- Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra); mosty: Wikimedia Commons (Bridges in Kołobrzeg), informacje.kolobrzeg.pl, fotopolska.eu
 
 ## Magiczny pokój
 

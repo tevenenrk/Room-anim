@@ -4,9 +4,9 @@
 import sys, json, gzip, pickle, collections, numpy as np, shapely, shapely.affinity
 from scipy import ndimage as ND; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from rasterio.features import rasterize; from rasterio.transform import Affine
 import zrodla as Z; from zrodla import AR, D
-WY = sys.argv[2]; KX, KZ = AR.SX // 2, AR.SZ // 2; X0, Z0, X1, Z1 = min(s[0] for s in AR.SRODKI) - KX, min(s[1] for s in AR.SRODKI) - KZ, max(s[0] for s in AR.SRODKI) + KX, max(s[1] for s in AR.SRODKI) + KZ; W, H = (X1 - X0) * 2, (Z1 - Z0) * 2; F = np.zeros((H, W), np.float32); B = np.ones((H, W), bool); C = np.zeros((H, W), np.uint8); G = np.zeros((H, W), np.float32); BU = []
+WY = sys.argv[2]; KX, KZ = AR.SX // 2, AR.SZ // 2; X0, Z0, X1, Z1 = min(s[0] for s in AR.SRODKI) - KX, min(s[1] for s in AR.SRODKI) - KZ, max(s[0] for s in AR.SRODKI) + KX, max(s[1] for s in AR.SRODKI) + KZ; W, H = (X1 - X0) * 2, (Z1 - Z0) * 2; F = np.zeros((H, W), np.float32); B = np.ones((H, W), bool); C = np.zeros((H, W), np.uint8); G = np.zeros((H, W), np.float32); BU = []; PO = np.zeros((H, W), np.uint8); ZP = np.zeros((H, W), bool)
 for i in range(4):
-    q = np.load(f'{D}/chod{i}.npz'); x, z = int((AR.SRODKI[i][0] - KX - X0) * 2), int((AR.SRODKI[i][1] - KZ - Z0) * 2); s = (slice(z, z + AR.SZ * 2), slice(x, x + AR.SX * 2)); F[s], B[s], C[s], G[s] = q['F'], q['Z'], q['C'], q['G']; k = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb')); BU += [(shapely.affinity.translate(p, *AR.SRODKI[i]), 1) for p in k['budynki']]
+    q = np.load(f'{D}/chod{i}.npz'); x, z = int((AR.SRODKI[i][0] - KX - X0) * 2), int((AR.SRODKI[i][1] - KZ - Z0) * 2); s = (slice(z, z + AR.SZ * 2), slice(x, x + AR.SX * 2)); F[s], B[s], C[s], G[s] = q['F'], q['Z'], q['C'], q['G']; PO[s], ZP[s] = (q['POD'], q['ZP']) if 'POD' in q else (0, False); k = pickle.load(open(f'{D}/a{i}/klasy.pkl', 'rb')); BU += [(shapely.affinity.translate(p, *AR.SRODKI[i]), 1) for p in k['budynki']]
 PRZ = AR.MIASTO == 'prenzlau'
 if PRZ:      # makieta nie jest prostokątem: siatka przycięta do zarysu
     a, b, c, d = [int(v) for v in (AR.CALOSC.bounds[0] - X0, AR.CALOSC.bounds[1] - 1 - Z0, AR.CALOSC.bounds[2] + 1 - X0, AR.CALOSC.bounds[3] - Z0)]; a -= a % 2; b -= b % 2; c += c % 2; d += d % 2; s = (slice(b * 2, d * 2), slice(a * 2, c * 2)); F, B, C, G = F[s], B[s], C[s], G[s]; X0, Z0, W, H = X0 + a, Z0 + b, (c - a) * 2, (d - b) * 2; B = B | (rasterize([(AR.CALOSC.buffer(-.6), 1)], out_shape=(H, W), transform=Affine(.5, 0, X0, 0, .5, Z0), fill=0, dtype='uint8') == 0)
@@ -21,6 +21,13 @@ sd = np.clip(np.round(mniej(np.clip(SD, -1.2, 4.0)) / .05), -24, 80).astype(np.i
 wl = ~np.isnan(w).all(0); _, (iy, ix) = ND.distance_transform_edt(~wl, return_indices=True); podl = podl[iy, ix] * (ND.distance_transform_edt(~wl) < 3); fo = np.clip(np.round(podl / .05), 0, 255).astype(np.uint8)
 kl = np.where(mniej((C == 1).astype(np.float32)) > .5, 1, C[1::2, 1::2]).astype(np.uint8); kl[kl == 1] = np.where(mniej((C == 1).astype(np.float32))[kl == 1] > .5, 1, 2)      # 1 jezdnia, 2 bruk i chodnik, 3 zieleń, 4 piasek
 open(f'{WY}/chod.bin.gz', 'wb').write(gzip.compress(np.array([X0, Z0, W // 2, H // 2], np.int32).tobytes() + sd.tobytes() + fo.tobytes() + kl.tobytes(), 9))
+# pod.bin.gz: przejścia pod estakadami i kładką: prostokąty z mapą odległości od przeszkód na poziomie gruntu i maską (1 obok płyty, 2 pod nią)
+if PO.any() and not PRZ:
+    lb, nn = ND.label(ND.binary_dilation(PO > 0, iterations=8)); wp = np.where(PO > 0, ~ZP, wolne); czo, dane = [], []
+    for o in ND.find_objects(lb):
+        a, b, c, d = o[0].start // 2, -(-o[0].stop // 2), o[1].start // 2, -(-o[1].stop // 2); s = (slice(max(0, a * 2 - 12), b * 2 + 12), slice(max(0, c * 2 - 12), d * 2 + 12)); e = ND.distance_transform_edt(wp[s]) * .5 - ND.distance_transform_edt(~wp[s]) * .5; e -= np.sign(e) * .25; r = (slice(a * 2 - s[0].start, b * 2 - s[0].start), slice(c * 2 - s[1].start, d * 2 - s[1].start)); q = PO[a * 2:b * 2, c * 2:d * 2]
+        czo.append([X0 + c, Z0 + a, d - c, b - a]); dane.append(np.clip(np.round(mniej(np.clip(e[r], -1.2, 4.0)) / .05), -24, 80).astype(np.int8).tobytes() + np.max(np.stack([q[::2, ::2], q[1::2, ::2], q[::2, 1::2], q[1::2, 1::2]]), 0).tobytes())
+    open(f'{WY}/pod.bin.gz', 'wb').write(gzip.compress(np.array([len(czo)] + sum(czo, []), np.int32).tobytes() + b''.join(dane), 9)); print('przejścia dołem', czo)
 def sdf(p): x, z = (p[:, 0] - X0) * 2 - .5, (p[:, 1] - Z0) * 2 - .5; return ND.map_coordinates(SD, [z, x], order=1, mode='nearest')
 def popraw(p):      # odsuwa punkty od ścian
     p = p.copy()

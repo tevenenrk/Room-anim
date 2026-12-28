@@ -39,7 +39,7 @@ from skimage.feature import peak_local_max; from skimage.segmentation import wat
 UR = np.load(f'{D}/urzad.npz'); NAD, ZIE, FOTO = UR['N'], UR['V'].astype(np.float32), UR['C'].astype(np.float32) if 'C' in UR else np.zeros((H, W, 3), np.float32); ob = nic.copy()
 for g in Q['budynki']: ob |= rast(g.buffer(.9, join_style=2)) if g.area > 900 else False
 im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
-for g in Q['budynki']: dr.polygon([((x + SX/2) * R - .5, (y + SZ/2) * R - .5) for x, y in g.exterior.coords], fill=255)
+for g in Q['budynki'] + Q.get('wiad', []): dr.polygon([((x + SX/2) * R - .5, (y + SZ/2) * R - .5) for x, y in g.exterior.coords], fill=255)
 ob |= binary_dilation(np.asarray(im) > 0, iterations=2); im = Image.new('L', (W, H)); dr = ImageDraw.Draw(im)
 for l in plan['linie']:
     if l['k'] in ('city_wall', 'pier'): dr.line([((x + SX/2) * R, (y + SZ/2) * R) for x, y in l['g']], fill=255, width=8)
@@ -178,7 +178,7 @@ for x, y, zz, h, r, g, _ in DR:
 Zk = np.clip((Zk - T) / .35, 0, 255); Image.fromarray(np.ceil(np.maximum(np.maximum(Zk[::2, ::2], Zk[1::2, ::2]), np.maximum(Zk[::2, 1::2], Zk[1::2, 1::2]))).astype(np.uint8)).save(f'{WY}/przeszkody.webp', lossless=True, method=6)
 # mapa pomocnicza 1 m: R odległość od brzegu (woda/ląd), G światło latarń, B plamistość roślin
 L2 = np.zeros((H // 2, W // 2), np.float32)
-for x, y, zz, k, h in LAT:
+for x, y, zz, k, h in LAT + [(q[0], 0, q[1], 0, q[3]) for m in plan.get('mosty', []) for q in m.get('lampy', []) if abs(q[0]) < SX/2 and abs(q[1]) < SZ/2]:
     x += math.cos(k) * (1.6 if h > 5 else 0); zz += math.sin(k) * (1.6 if h > 5 else 0); r = h * 3.4; j, i = int(zz + SZ/2), int(x + SX/2); m = int(r); j0, j1, i0, i1 = max(0, j-m), min(H//2, j+m+1), max(0, i-m), min(W//2, i+m+1); q = np.hypot(*(np.mgrid[j0:j1, i0:i1] + .5 - np.array([zz + SZ/2, x + SX/2])[:, None, None])); L2[j0:j1, i0:i1] += (1 / (1 + (q / h) ** 2) ** 1.5) * np.clip(1 - q / r, 0, 1) * (1.0 if h > 7 else .8)
 L2 *= np.clip(.35 + S[::2, ::2], 0, 1); brz = np.where(woda, 128 + np.clip(wod, 0, 63) * 2, 128 - np.clip(odw, 0, 63) * 2)[::2, ::2]
 szc = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 2.2); szc = szc / szc.std() * 38; sz2 = gaussian_filter(rng.standard_normal((H // 2, W // 2)), 14); sz2 = sz2 / sz2.std() * 34

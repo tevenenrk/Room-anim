@@ -10,7 +10,7 @@ import { sesja, poWczytaniu, tlo, ruchMenu } from '../przejscia.js';
 import { menuGogli } from '../tryby.js';
 import { Lot, Stery } from './lot.js';
 import { Ulice } from './ulice.js';
-import { Szyldy } from './szyldy.js';
+import { Szyldy } from './szyldy.js'; import { Azury } from './azury.js';
 import { Pieszo, steryPieszo } from './pieszo.js';
 import { Przechodnie } from './ludzie.js';
 import { Rozmowca } from './rozmowca.js';
@@ -32,7 +32,7 @@ async function start() {
   cienie[0] = cienArkusza(stare); const kor = [1, 2, 3].map((i) => { const m = podkladka(i); oprawa.add(m); return m; });
   tablica = new Tablica(akcja); scene.add(tablica.mesh); ustaw(); godzina(G.h); G.gotowe = true; document.body.classList.add('gotowe'); $('stan').textContent = ''; sprawdzXR(); if (par.has('bezwstepu')) wstep = 9; renderer.setAnimationLoop(klatka);
   // dalsza część miasta dochodzi po kolei, już przy działającej makiecie
-  G.reszta = (async () => { for (const i of [1, 2, 3]) { const m = await miasto.wczytaj(i, renderer); for (const c of cienie) c.dodaj(m.dom, cienProsty(SRODKI[i])), drzewaObok(c, c.i, m), c.brudny = true; cienie[i] = cienArkusza(m); nazwy.ulice(m.plan, wys, i); oprawa.remove(kor[i - 1]); kor[i - 1].geometry.dispose(); m.plan.drzewa = m.plan.H = null; } if (MI.zaslona) await miasto.zaslony(MI.kat + 'zaslona.webp', ...MI.zaslona); $('lot').hidden = false; if ($('spacer')) $('spacer').hidden = false; for (const q of document.querySelectorAll('[data-trasa]')) q.hidden = false; G.calosc = true; })();
+  G.reszta = (async () => { for (const i of [1, 2, 3]) { const m = await miasto.wczytaj(i, renderer); for (const c of cienie) c.dodaj(m.dom, cienProsty(SRODKI[i])), drzewaObok(c, c.i, m), c.brudny = true; cienie[i] = cienArkusza(m); nazwy.ulice(m.plan, wys, i); oprawa.remove(kor[i - 1]); kor[i - 1].geometry.dispose(); m.plan.drzewa = m.plan.H = null; } if (MI.azury) Azury.wczytaj(miasto).then((q) => miasto.g.add(q.g)).catch((e) => console.error(e)); if (MI.zaslona) await miasto.zaslony(MI.kat + 'zaslona.webp', ...MI.zaslona); $('lot').hidden = false; if ($('spacer')) $('spacer').hidden = false; for (const q of document.querySelectorAll('[data-trasa]')) q.hidden = false; G.calosc = true; })();
 }
 // drzewa sąsiedniego arkusza stojące tuż za granicą też rzucają cień, żeby na złączeniu nie było prostej krawędzi
 function drzewaObok(c, nr, s) { const d = s.drz, g = d.cien.geometry, [x, z] = SRODKI[nr], P = [], Q = []; for (let i = 0; i < d.poz.length; i += 4) if (Math.abs(d.poz[i] - x) < SX / 2 + 26 && Math.abs(d.poz[i + 2] - z) < SZ / 2 + 26) { P.push(...d.poz.subarray(i, i + 4)); Q.push(...d.dan.subarray(i, i + 4)); } if (!P.length) return; const G = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) G.setAttribute(k, g.attributes[k]); G.setIndex(g.index); G.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(P), 4)); G.setAttribute('iQ', new THREE.InstancedBufferAttribute(new Float32Array(Q), 4)); G.instanceCount = P.length / 4; c.dodaj({ geometry: G }, d.matCien); }

@@ -61,3 +61,8 @@ SK = [] if naj is None else [[round(float(p[0]), 2), round(float(p[1]), 2), roun
 NAZP = dict(waste_basket='kosz', post_box='skrzynka', recycling='smietniki', bicycle_parking='stojak', bollard='slupek', bus_stop='przystanek', information='tablica', fire_hydrant='zasuwa', charging_station='ladowarka')
 PU = dict(punkty=[[NAZP[q['class']], round(q['g'].centroid.x, 1), round(q['g'].centroid.y, 1)] for q in Z.warstwa('infrastructure', AR.CALOSC) if q['class'] in NAZP]) if AR.MIASTO == 'prenzlau' else {}
 json_ = json.dumps(dict(**PU, sklad=SK, place=PL, boiska=BO, tory=[[[round(x, 1), round(z, 1)] for x, z in g.coords] for g in t]), separators=(',', ':')); gzip.GzipFile(f'{WY}/zycie.json.gz', 'wb', 9, mtime=0).write(json_.encode()); print('place zabaw', len(PL), 'boiska', len(BO), 'tory', [(round(g.length), [round(v) for v in g.coords[0]], [round(v) for v in g.coords[-1]]) for g in t[:12]])
+
+# azury.json.gz: ażurowe balustrady mostów i kładek (zapisane przez budynki.mjs), rysuje je src/makieta/azury.js
+if AR.MIASTO == 'kolobrzeg':
+    AZ = [[round(v, 3) if 0 < k < 9 else round(v, 2) for k, v in enumerate(q)] for i in range(4) for q in json.load(open(f'{D}/a{i}/ludziki.json')).get('azury', [])]
+    gzip.GzipFile(f'{WY}/azury.json.gz', 'wb', 9, mtime=0).write(json.dumps(dict(a=AZ), separators=(',', ':')).encode()); print('odcinki balustrad', len(AZ))
