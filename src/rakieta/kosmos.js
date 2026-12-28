@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mars } from './mars.js';
 import { J } from '../jezyk.js';
 import { v3, LY, AU, R_KSIEZYCA, D_KSIEZYCA, PLANETY, BOK_SLONCA, WSZECHSWIAT, naOrbicie, T } from './lot.js';
 // Podróż od Ziemi po granicę obserwowalnego Wszechświata, widziana z pokoju lecącego tyłem.
@@ -10,7 +11,7 @@ import { v3, LY, AU, R_KSIEZYCA, D_KSIEZYCA, PLANETY, BOK_SLONCA, WSZECHSWIAT, n
 const K = './assets/ziemia/', ss = THREE.MathUtils.smoothstep, los = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), clamp = THREE.MathUtils.clamp;
 const wLog = (a, b, x) => ss(Math.log10(Math.max(x, 1e-12)), Math.log10(a), Math.log10(b)), okno = (x, a, b, c, d) => wLog(a, b, x) * (1 - wLog(c, d, x));
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
-const _obr = new THREE.Quaternion(), OSY = new THREE.Vector3(0, 1, 0), MLY = 1e6 * LY;
+const KAT_MARSA = -0.62; const _obr = new THREE.Quaternion(), OSY = new THREE.Vector3(0, 1, 0), MLY = 1e6 * LY;
 const KROPKA = 'varying vec3 c; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(c * smoothstep(0.5, 0.06, d), 1.0); }';
 // ---------- wspólne dla wszystkich galaktyk: dysk o prawdziwej grubości, zgrubienie w środku i pas pyłu ----------
 // Promień idzie przez dysk krótkimi krokami; z góry wychodzi dokładnie obraz z tekstury, z boku widać jego grubość.
@@ -92,7 +93,8 @@ export class Kosmos {
     for (const [n, f, a, rr, gdzie, kol] of PLANETY) {
       const P = []; for (let i = 0; i <= 360; i++) { const w = (i / 360) * Math.PI * 2; P.push(e1.clone().multiplyScalar(Math.cos(w)).addScaledVector(e2, Math.sin(w))); } const lin = dod(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineBasicMaterial({ color: kol, transparent: true, opacity: 0, depthWrite: false })));
       let p; if (gdzie.t) p = U.clone().multiplyScalar(naOrbicie(a)).addScaledVector(prawo, gdzie.bok * rr).sub(this.S).normalize().multiplyScalar(a * AU).add(this.S); else p = this.S.clone().addScaledVector(e1, Math.cos(gdzie) * a * AU).addScaledVector(e2, Math.sin(gdzie) * a * AU);
-      const o = f ? kula(`2k_${f}.jpg`) : dod(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x5c9dff }))); if (f) o.material.emissive.set(0x0c0c0e); if (f === 'mars' || f === 'mercury') rzezba(o, 0.5);
+      const o = f === 'mars' ? dod(mars(this.tx('niebo/mars_mapa.webp'), this.tx('niebo/mars_rzezba.webp', false))) : f ? kula(`2k_${f}.jpg`) : dod(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x5c9dff }))); if (f) o.material.emissive.set(0x0c0c0e); if (f === 'mercury') rzezba(o, 0.5);
+      if (f === 'mars') { const os = new THREE.Quaternion().setFromUnitVectors(OSY, N.clone().multiplyScalar(0.906).addScaledVector(prawo, 0.42).normalize()); o.userData.os = os.multiply(new THREE.Quaternion().setFromAxisAngle(OSY, KAT_MARSA)); }      // oś pochylona o 25°, przelatujemy nad Doliną Marinera i wulkanami Tharsis
       if (f === 'saturn') { const g = new THREE.RingGeometry(1.24, 2.27, 160, 1), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, (Math.hypot(q.getX(i), q.getY(i)) - 1.24) / 1.03, 0.5); const ob = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.pierscienie(), side: THREE.DoubleSide, transparent: true, depthWrite: false })); ob.rotation.x = Math.PI / 2; o.add(ob); o.userData.os = new THREE.Quaternion().setFromUnitVectors(OSY, N.clone().multiplyScalar(0.89).addScaledVector(U, 0.36).addScaledVector(prawo, 0.28).normalize()); }
       const kr = dod(new THREE.Sprite(new THREE.SpriteMaterial({ map: krop, color: kol, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }))); kr.renderOrder = 6;
       const w = p.clone().sub(this.S), kat0 = Math.atan2(w.dot(e2), w.dot(e1)); this.plan.push({ n, f, o, lin, kr, a: a * AU, p, p0: p.clone(), kat0, obieg: a ** 1.5, r: rr, e: this.podpis(n) });
