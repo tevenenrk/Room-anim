@@ -16,7 +16,7 @@ import { szumTex } from './szum.js';
     ` + C.shadowmap_pars_fragment.slice(b); }
 
 // wspólne dla obu zwierząt: otoczenie i pokój (uDach: 1 = pokój cały, 0 = rozebrany)
-export const SK = { uOt: { value: null }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) }, uAmb: { value: 1.75 }, uOdb: { value: 1.2 }, uDach: { value: 1 }, uDet: { value: null }, uSzum: { value: null }, uSl: { value: SLONCE } };
+export const SK = { uOt: { value: null }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3(0.1, 0.1, 0.1)) }, uAmb: { value: 1.75 }, uOdb: { value: 1.2 }, uDach: { value: 1 }, uDet: { value: null }, uSzum: { value: null }, uSl: { value: SLONCE }, uPokS: { value: new THREE.Vector4(1.7, 0.17, 1.8, 3.1) } };      // uPokS: środek pokoju i połowy boków
 
 // drobna skóra z bliska: kafelek z łuskami (R, G – nachylenie, B – wysokość)
 function detal() {
@@ -39,7 +39,7 @@ export function otoczenie(renderer, scene, widoczne, p) {
 }
 
 const GLOWICA = `
-  uniform samplerCube uOt; uniform sampler2D uSzum; uniform vec3 uSl; uniform vec3 uSH[9]; uniform float uAmb, uOdb, uDach; varying vec3 vSw;
+  uniform samplerCube uOt; uniform sampler2D uSzum; uniform vec3 uSl; uniform vec4 uPokS; uniform vec3 uSH[9]; uniform float uAmb, uOdb, uDach; varying vec3 vSw;
   #ifdef SKORA
   uniform sampler2D uDet; uniform float uDetSk;
   #endif
@@ -53,7 +53,7 @@ const SWIATLO = `
         if (receiveShadow && dot(gN, L) > -0.08) { DirectionalLightShadow cs = directionalLightShadows[0]; ci = getShadow(directionalShadowMap[0], cs.shadowMapSize, cs.shadowIntensity, cs.shadowBias, cs.shadowRadius, vDirectionalShadowCoord[0]); }
       #endif
       // plamy słońca spod koron: ten sam wzór co na ziemi i roślinach, więc przesuwają się po idącym zwierzęciu
-      float odl = length(max(abs(vSw.xz - vec2(1.7, 0.17)) - vec2(1.8, 3.1), 0.0)); if (odl > 1.0) { vec2 cs = (vSw.xz - uSl.xz / uSl.y * vSw.y) * 0.052; float ko = smoothstep(0.40, 0.60, textureLod(uSzum, cs, 0.5).r * 0.7 + textureLod(uSzum, cs * 3.1, 1.0).b * 0.3); ci *= mix(1.0, 0.22 + 0.78 * mix(ko, 1.0, smoothstep(7.0, 15.0, vSw.y) * 0.8), smoothstep(1.0, 5.0, odl)); }
+      float odl = length(max(abs(vSw.xz - uPokS.xy) - uPokS.zw, 0.0)); if (odl > 1.0) { vec2 cs = (vSw.xz - uSl.xz / uSl.y * vSw.y) * 0.052; float ko = smoothstep(0.40, 0.60, textureLod(uSzum, cs, 0.5).r * 0.7 + textureLod(uSzum, cs * 3.1, 1.0).b * 0.3); ci *= mix(1.0, 0.22 + 0.78 * mix(ko, 1.0, smoothstep(7.0, 15.0, vSw.y) * 0.8), smoothstep(1.0, 5.0, odl)); }
       ci *= smoothstep(-0.08, 0.12, dot(gN, L)); vec3 owi = vec3(0.26, 0.10, 0.05) * (1.0 + mok), cz = mix(vec3(pow(ci, 0.72), ci, ci * ci * 0.3 + ci * 0.7), vec3(ci), abs(2.0 * ci - 1.0));
       reflectedLight.directDiffuse = Lc * cz * saturate((NL + owi) / (1.0 + owi)) * BRDF_Lambert(material.diffuseColor);
       reflectedLight.directSpecular = Lc * ci * saturate(NL) * BRDF_GGX(L, Vk, normal, material) * mix(0.55, 1.0, ao);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// Głosy zwierząt i kroki są w małych plikach mp3, policzonych modelem gardła (narzedzia/dzwieki.mjs); mur, szkło, drewno i dżungla powstają w kodzie.
-const PLIKI = { ryk: ['ryk1', 'ryk2'], rykKr: ['rykKr'], warkot: ['warkot1', 'warkot2'], oddech: ['oddech'], fuk: ['fuk'], klap: ['klap'], zew: ['zew1', 'zew2'], krok: ['krok1', 'krok2', 'krok3'], skrzek: ['skrzek'] };
+// Głos tyranozaura to prawdziwe nagrania złożone w osobne odgłosy (narzedzia/ryki.py); diplodok, kroki i skrzeki są policzone modelem gardła (narzedzia/dzwieki.mjs); mur, szkło, drewno i dżungla powstają w kodzie.
+const PLIKI = { ryk: ['ryk1', 'ryk2'], rykW: ['rykW'], rykD: ['rykD1', 'rykD2'], rykKr: ['rykKr'], atak: ['atak1', 'atak2'], warkot: ['warkot1', 'warkot2', 'warkot3'], pomruk: ['pomruk1', 'pomruk2'], oddech: ['oddech'], fuk: ['fuk'], fukT: ['fuk2', 'fuk'], klap: ['klap'], zew: ['zew1', 'zew2'], krok: ['krok1', 'krok2', 'krok3'], skrzek: ['skrzek'] };
 const PI2 = Math.PI * 2;
 export class Dzwieki {
   constructor(kamera, scena) { this.kamera = kamera; this.scena = scena; this.gotowe = false; }
@@ -36,9 +36,12 @@ export class Dzwieki {
   // ref: odległość, do której słychać w pełni; przerwa: najkrótszy odstęp tego samego dźwięku
   graj(n, p, vol = 1, { tempo = 1, ref = 3, przerwa = 0.05, za } = {}) {
     if (!this.ok || vol < 0.01 || !this.b[n]) return null; const t = this.ctx.currentTime; if (t - (this.ost[n] ?? -9) < przerwa) return null; this.ost[n] = t; let a = this.pula.find((x) => !x.isPlaying); if (!a) { a = this.pula[this.nr = (this.nr + 1) % this.pula.length]; a.stop(); }
-    let b = this.b[n]; if (Array.isArray(b)) { this.kol ||= {}; b = b[this.kol[n] = ((this.kol[n] ?? Math.floor(Math.random() * b.length)) + 1) % b.length]; } a.setBuffer(b); a.setRefDistance(ref); a.setVolume(vol); a.playbackRate = tempo * (0.94 + Math.random() * 0.12); a.position.copy(p); a.za = za || null; a.updateMatrixWorld(true); a.play(); return a;
+    let b = this.b[n]; if (Array.isArray(b)) { this.kol ||= {}; b = b[this.kol[n] = ((this.kol[n] ?? Math.floor(Math.random() * b.length)) + 1) % b.length]; } a.setBuffer(b); a.setRefDistance(ref); a.setVolume(vol); a.playbackRate = tempo * (0.94 + Math.random() * 0.12); a.position.copy(p); a.za = za || null; a.updateMatrixWorld(true); a.play(); a.t0 = t; a.kon = t + b.duration / a.playbackRate; return a;
   }
   petla(klucz, n, vol) { if (!this.ok) return; let a = this.petle[klucz]; if (!a) { a = this.petle[klucz] = new THREE.Audio(this.sl); a.setBuffer(this.b[n]); a.setLoop(true); a.setVolume(0); } a.setVolume(vol); if (vol > 0.002 && !a.isPlaying) a.play(); if (vol <= 0.002 && a.isPlaying) a.pause(); }
+  // głośność głosu w tej chwili (0–1), żeby paszcza i gardło ruszały się razem z nagraniem
+  obwiednia(b) { if (b.obw) return b.obw; const d = b.getChannelData(0), k = Math.floor(b.sampleRate / 40), n = Math.ceil(d.length / k), o = new Float32Array(n); let m = 1e-6; for (let i = 0; i < n; i++) { let s = 0; for (let j = i * k; j < Math.min(d.length, (i + 1) * k); j += 3) s += d[j] * d[j]; o[i] = Math.sqrt(s / (k / 3)); m = Math.max(m, o[i]); } for (let i = 0; i < n; i++) o[i] = Math.min(1, o[i] / m * 1.25); return b.obw = o; }
+  glosno(a) { if (!a || !a.isPlaying) return 0; const t = this.ctx.currentTime; if (t >= a.kon) return 0; const o = this.obwiednia(a.buffer); return o[Math.min(o.length - 1, Math.floor((t - a.t0) * a.playbackRate * 40))] || 0; }
   krok() { if (this.gotowe) for (const a of this.pula) if (a.za && a.isPlaying) a.position.copy(a.za); }
   cisza() { if (!this.gotowe) return; for (const a of this.pula) if (a.isPlaying) a.stop(); for (const a of Object.values(this.petle)) if (a.isPlaying) a.pause(); }
 }

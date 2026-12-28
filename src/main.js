@@ -5,7 +5,7 @@ import { V, clamp } from './matma.js';
 import { Pokoj, SW } from './pokoj.js';
 import { Trex } from './trex.js';
 import { Diplodok } from './diplodok.js';
-import { Dzungla, mgla, SLONCE } from './dzungla.js';
+import { Dzungla, mgla, SLONCE, ustawObszar } from './dzungla.js';
 import { Pyl } from './pyl.js';
 import { Dzwieki } from './dzwieki.js';
 import { Scenariusz } from './scenariusz.js';
@@ -14,6 +14,8 @@ import { Podstawy } from './drgania.js';
 import { otoczenie, SK } from './skora.js';
 import { Ustawienie } from './skan.js';
 import { Panel } from './panel.js';
+import { pokojTu } from './tryby.js';
+import { POKOJE } from './miejsca_dino.js';
 import { J } from './jezyk.js';
 
 const $ = (id) => document.getElementById(id), par = new URLSearchParams(location.search), info = (t) => { $('stan').textContent = t; };
@@ -27,15 +29,16 @@ const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x7a7448, 2.3), sl = new THREE.
 
 const G = { gotowe: false, scenariusz: null, xr: false, ar: false, faza: 'menu', reczne: false }; const dzw = new Dzwieki(kamera, scene), panel = new Panel(); scene.add(panel.mesh); const czarne = tlo(scene);
 let pokoj, dzungla, sc, straz, ust;
-const glowa = V(1.2, 1.65, 0.55), widok = { yaw: 0, pitch: -0.02 };
+const MI = POKOJE[par.has('salon') ? 'salon' : par.get('pokoj') || pokojTu('dino')] || POKOJE.salon; { const [a, b, c, d] = MI.obszar; ustawObszar(MI.obszar); SK.uPokS.value.set((a + b) / 2, (c + d) / 2, (b - a) / 2 - 0.07, (d - c) / 2 - 0.04); if (MI.tekst) { $('opis').textContent = MI.tekst.opis; } }
+const glowa = V(...MI.start), widok = { yaw: 0, pitch: -0.02 };
 
 async function wczytaj() {
   const ld = new GLTFLoader(); info(J('Wczytuję pokój i dinozaury…', 'Loading the room and the dinosaurs…')); let n = 0; const licz = (p) => p.then((x) => { info(`${J('Wczytuję…', 'Loading…')} ${Math.round((++n / 4) * 100)}%`); return x; });
   // odbicia dżungli i Słońca w podłodze i meblach oraz zielony odblask liści wpadający przez wyrwę
   Object.assign(SW, { uBok: { value: [V(0.93, -0.22, 0.2).normalize(), V(0, 1, 0)] }, uBokK: { value: [new THREE.Color(0.10, 0.17, 0.06), new THREE.Color(0, 0, 0)] }, uTv: { value: new THREE.Color(0, 0, 0) }, uTvP: { value: V(3.2, 1.2, -0.385) }, uOdbG: { value: new THREE.Color(0.62, 0.80, 0.72) }, uOdbD: { value: new THREE.Color(0.15, 0.24, 0.09) }, uSlKier: { value: SLONCE }, uSlKol: { value: new THREE.Color(1, 0.90, 0.70) } });
-  dzw.pobierz(); pokoj = new Pokoj(scene, { gruz: { mur: 12, meble: 10, dwor: 34 }, polysk: { sciany_podloga_sufit: -0.8, szafki_okna_drzwi: 0.45, wozek_biurko_drobiazgi: 0.3, kanapa_stol_dywan: 0.12, kolory: 0.8, szklo: 0.9, szklo_kolor: 0.9 } }); const [gT, gD, gJ] = await Promise.all([licz(ld.loadAsync('./assets/tyranozaur.glb')), licz(ld.loadAsync('./assets/diplodok.glb')), licz(ld.loadAsync('./assets/dzungla.glb')), licz(pokoj.wczytaj('./assets/salon_na_skan.glb'))]);
+  dzw.pobierz(); pokoj = new Pokoj(scene, MI.pokoj); const [gT, gD, gJ] = await Promise.all([licz(ld.loadAsync('./assets/tyranozaur.glb')), licz(ld.loadAsync('./assets/diplodok.glb')), licz(ld.loadAsync('./assets/dzungla.glb')), licz(pokoj.wczytaj(MI.glb))]);
   dzungla = new Dzungla(scene).zbuduj(gJ, renderer); const trex = new Trex(gT), dip = new Diplodok(gD); scene.add(trex.g, dip.g); const pyl = new Pyl(scene);
-  sc = G.scenariusz = new Scenariusz({ pokoj, dzungla, trex, dip, dzw, pyl, wibracja, podst: new Podstawy(scene) }); straz = new Straz(scene, pokoj); ust = new Ustawienie(renderer, pokoj.dane); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = J('Jeszcze raz', 'Play again'); document.body.classList.remove('gra'); };
+  sc = G.scenariusz = new Scenariusz({ pokoj, dzungla, trex, dip, dzw, pyl, wibracja, podst: new Podstawy(scene) }); straz = new Straz(scene, pokoj); ust = new Ustawienie(renderer, pokoj.dane, MI.miejsce, MI.opcje); sc.naKoniec = () => { G.faza = 'menu'; pokazPanel(); $('start').textContent = J('Jeszcze raz', 'Play again'); document.body.classList.remove('gra'); };
   // rozgrzewka: każda rzecz rysuje się raz teraz, żeby obraz nie przyciął w chwili uderzenia
   info(J('Przygotowuję obraz…', 'Preparing the picture…')); await new Promise((r) => setTimeout(r, 30)); sc.zakoncz(); dzungla.g.visible = trex.g.visible = dip.g.visible = true; trex.ustaw(9, -0.5, -Math.PI / 2); dip.ustaw(14, 4, -1); trex.update(0.016); dip.update(0.016); dzungla.krok?.(0.016); otoczenie(renderer, scene, [dzungla.g], V(8.5, 3.2, 0)); pyl.chmura(V(3, 1, 0), 0.3, 3); pyl.okruchy(V(3, 1, 0), 3); pyl.krok(0.05, 800, 1); sc.podst.zacznij(); sc.podst.dodaj(5, 0, 0, 0, 1, 1, 0.5); sc.podst.koniec(); straz.m.visible = panel.mesh.visible = true; const kul = []; scene.traverse((o) => { if (o.frustumCulled) { kul.push(o); o.frustumCulled = false; } });
   kamera.position.copy(glowa); renderer.shadowMap.needsUpdate = true; renderer.render(scene, kamera); for (const o of kul) o.frustumCulled = true; straz.m.visible = panel.mesh.visible = false; sc.zakoncz(); try { dzw.start(); } catch (e) { console.warn('dźwięk', e.message); } G.gotowe = true; info(''); $('start').disabled = false; document.body.classList.add('gotowe'); sprawdzXR(); if (par.has('t')) { start(); for (let t = +par.get('t'); t > 0; t -= 1 / 60) sc.krok(1 / 60, glowa); }
@@ -47,12 +50,12 @@ function przerwij() { sc.zakoncz(); G.faza = 'menu'; document.body.classList.rem
 function pokazPanel() { if (!G.xr) return; const f = V(0, 0, -1).applyQuaternion(kamera.quaternion).setY(0).normalize(); panel.mesh.position.copy(glowa).addScaledVector(f, 0.95).add(V(0, -0.12, 0)); panel.mesh.lookAt(glowa.x, glowa.y - 0.05, glowa.z); panel.mesh.visible = true; }
 function menu() {
   if (G.strona) { panel.rysuj(kartaMenu(G.strona, 'dino')); return; }
-  const L = []; if (!ust.ar) L.push([J('VR: usiądź albo stań w pustym miejscu.', 'VR: sit down or stand in a clear spot.')]); else if (ust.naSkan) { L.push([J('Pokój nałożony na skan. Sprawdź, czy ściany się pokrywają.', 'Room placed on the scan. Check that the walls line up.'), '#a6e08a']); L.push([ust.pewne ? J('Meble i drzwi też pasują.', 'Furniture and doors match too.') : J('Jeśli stoi tyłem do przodu, wybierz „Obróć o 180°”.', 'If it is back to front, choose “Turn 180°”.'), ust.pewne ? '#a6e08a' : '#ffcf8a']); } else { L.push([ust.t < 3 ? J('Szukam skanu tego pokoju…', 'Looking for the scan of this room…') : J('Nie widzę skanu tego pokoju – stoi swobodnie wokół Ciebie.', 'No scan of this room found; it stands freely around you.'), '#ffcf8a']); if (ust.t > 3) L.push([J('Nie chodź: prawdziwe ściany są gdzie indziej.', 'Do not walk: the real walls are elsewhere.'), '#ff9d7a']); }
+  const L = []; if (!ust.ar) L.push([MI.tekst?.siad || J('VR: usiądź albo stań w pustym miejscu.', 'VR: sit down or stand in a clear spot.')]); else if (ust.naSkan) { L.push([J('Pokój nałożony na skan. Sprawdź, czy ściany się pokrywają.', 'Room placed on the scan. Check that the walls line up.'), '#a6e08a']); L.push([ust.pewne ? J('Meble i drzwi też pasują.', 'Furniture and doors match too.') : J('Jeśli stoi tyłem do przodu, wybierz „Obróć o 180°”.', 'If it is back to front, choose “Turn 180°”.'), ust.pewne ? '#a6e08a' : '#ffcf8a']); } else { L.push([ust.t < 3 ? J('Szukam skanu tego pokoju…', 'Looking for the scan of this room…') : J('Nie widzę skanu tego pokoju – stoi swobodnie wokół Ciebie.', 'No scan of this room found; it stands freely around you.'), '#ffcf8a']); if (ust.t > 3) L.push([J('Nie chodź: prawdziwe ściany są gdzie indziej.', 'Do not walk: the real walls are elsewhere.'), '#ff9d7a']); }
   L.push([G.reczne ? J('Prawa gałka: przesuń · lewa gałka: obróć', 'Right stick: move · left stick: rotate') : J('Zostań w miejscu. Prawdziwe meble nadal stoją!', 'Stay where you are. The real furniture is still there!'), '#f2c566']);
   const P = [[{ t: '▶  START', act: 'start', duzy: 1, kol: '#7a3a14' }]]; if (ust.ar) { P.push([{ t: G.reczne ? J('Gotowe, zapisz', 'Done, save') : J('Dopasuj ręcznie', 'Adjust by hand'), act: 'reczne', kol: G.reczne ? '#8a6414' : 0 }, { t: J('Obróć o 180°', 'Turn 180°'), act: 'obroc' }]); P.push([{ t: J('Usuń poprawkę', 'Clear adjustment'), act: 'zero' }, { t: J('Zeskanuj pokój', 'Scan the room'), act: 'skan' }]); } P.push([...(G.przel ? [{ t: G.ar ? J('Przejdź do VR', 'Switch to VR') : J('Mój pokój', 'My room'), act: 'przelacz', kol: '#24506a' }] : []), { t: J('Wyjdź', 'Exit'), act: 'wyjdz', kol: '#3c2a26' }]); P.push([{ t: 'Menu', act: 'm:glowne' }]); panel.rysuj({ linie: L, przyciski: P });
 }
 function akcja(a) {
-  if (a === 'start') start(); else if (a === 'przelacz') przelacz(); else if (a.startsWith('m:')) G.strona = ruchMenu(a, 'dino', G.ar); else if (a === 'reczne') { G.reczne = !G.reczne; if (!G.reczne) ust.zapisz(); } else if (a === 'obroc') { if (ust.naSkan || ust.wolna) { ust.obroc(); if (!ust.skan && ust.wolna) ust.popraw(0, 0, Math.PI, V(1.7, 0, 0.17)); } } else if (a === 'zero') ust.bezPoprawek(); else if (a === 'wyjdz') renderer.xr.getSession()?.end();
+  if (a === 'start') start(); else if (a === 'przelacz') przelacz(); else if (a.startsWith('m:')) G.strona = ruchMenu(a, 'dino', G.ar); else if (a === 'reczne') { G.reczne = !G.reczne; if (!G.reczne) ust.zapisz(); } else if (a === 'obroc') { if (ust.naSkan || ust.wolna) { ust.obroc(); if (!ust.skan && ust.wolna) ust.popraw(0, 0, Math.PI, V(pokoj.dane.srodek[0], 0, pokoj.dane.srodek[1])); } } else if (a === 'zero') ust.bezPoprawek(); else if (a === 'wyjdz') renderer.xr.getSession()?.end();
   else if (a === 'skan') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); }
 }
 
@@ -73,7 +76,7 @@ async function wejdz(ar, gotowa) {
   if (!G.gotowe || G.xr) return;
   try {
     dzw.start(); const [s, przel] = await sesja(ar, gotowa); G.xr = true; G.sesja = s; G.przel = przel; G.ar = ar = ar && przel; sc.zakoncz(); G.faza = 'menu'; await ust.start(s, ar); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => {}); document.body.classList.add('xr'); G.klatki = 0;
-    s.addEventListener('end', () => { G.xr = G.ar = false; ust.koniec(); G.reczne = false; panel.mesh.visible = false; for (const o of pady) o.promien.visible = false; document.body.classList.remove('xr', 'gra'); sc.zakoncz(); G.faza = 'menu'; $('start').textContent = J('Start', 'Start'); SW.uKryj.value = 1; ustawOkno(); glowa.set(1.2, 1.65, 0.55); });
+    s.addEventListener('end', () => { G.xr = G.ar = false; ust.koniec(); G.reczne = false; panel.mesh.visible = false; for (const o of pady) o.promien.visible = false; document.body.classList.remove('xr', 'gra'); sc.zakoncz(); G.faza = 'menu'; $('start').textContent = J('Start', 'Start'); SW.uKryj.value = 1; ustawOkno(); glowa.set(...MI.start); });
   } catch (e) { console.error(e); info(J('Nie udało się wejść w tryb gogli: ', 'Could not enter headset mode: ') + e.message); }
 }
 async function sprawdzXR() { const x = navigator.xr, ma = async (t) => { try { return !!(await x?.isSessionSupported(t)); } catch { return false; } }; const [ar, vr] = await Promise.all([ma('immersive-ar'), ma('immersive-vr')]); $('ar').disabled = !ar; $('vr').disabled = !vr; if (!ar && !vr) info(isSecureContext ? J('Ta przeglądarka nie obsługuje gogli. Otwórz stronę w przeglądarce na Quest albo obejrzyj podgląd.', 'This browser does not support headsets. Open the page in the Quest browser or watch the preview.') : J('Gogle działają tylko na stronie z https://', 'Headsets only work on an https:// page')); }
@@ -83,7 +86,7 @@ const kl = new Set(); let mysz = null; const ustawOkno = () => { if (renderer.xr
 addEventListener('resize', ustawOkno); addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (G.faza !== 'gra') start(); } else if (e.code === 'Escape' && G.faza === 'gra') przerwij(); kl.add(e.code); }); addEventListener('keyup', (e) => kl.delete(e.code)); addEventListener('blur', () => kl.clear());
 renderer.domElement.addEventListener('pointerdown', (e) => { mysz = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); }); addEventListener('pointerup', () => { mysz = null; }); addEventListener('pointermove', (e) => { if (!mysz) return; widok.yaw += (e.clientX - mysz[0]) * 0.0032; widok.pitch = clamp(widok.pitch + (e.clientY - mysz[1]) * 0.0032, -1.4, 1.4); mysz = [e.clientX, e.clientY]; });
 widok.yaw = Math.atan2(-(3.42 - glowa.x), -(-0.385 - glowa.z));
-function biurko(dt) { const f = (kl.has('KeyW') || kl.has('ArrowUp') ? 1 : 0) - (kl.has('KeyS') || kl.has('ArrowDown') ? 1 : 0), b = (kl.has('KeyD') || kl.has('ArrowRight') ? 1 : 0) - (kl.has('KeyA') || kl.has('ArrowLeft') ? 1 : 0), s = Math.sin(widok.yaw), c = Math.cos(widok.yaw), v = 1.5 * dt; glowa.x = clamp(glowa.x + (-s * f + c * b) * v, 0.25, 3.0); glowa.z = clamp(glowa.z + (-c * f - s * b) * v, -2.4, 2.8); kamera.position.copy(glowa); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); }
+function biurko(dt) { const f = (kl.has('KeyW') || kl.has('ArrowUp') ? 1 : 0) - (kl.has('KeyS') || kl.has('ArrowDown') ? 1 : 0), b = (kl.has('KeyD') || kl.has('ArrowRight') ? 1 : 0) - (kl.has('KeyA') || kl.has('ArrowLeft') ? 1 : 0), s = Math.sin(widok.yaw), c = Math.cos(widok.yaw), v = 1.5 * dt; glowa.x = clamp(glowa.x + (-s * f + c * b) * v, MI.chodz[0], MI.chodz[1]); glowa.z = clamp(glowa.z + (-c * f - s * b) * v, MI.chodz[2], MI.chodz[3]); kamera.position.copy(glowa); kamera.rotation.set(widok.pitch, widok.yaw, 0, 'YXZ'); }
 
 $('start').onclick = start; $('ar').onclick = () => wejdz(true); $('vr').onclick = () => wejdz(false); $('stop').onclick = przerwij;
 // Płynność ponad wszystko: gdy gogle nie wyrabiają, po kolei rzadziej odświeżamy cienie i przerzedzamy najdalsze rośliny.

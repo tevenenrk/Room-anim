@@ -2,7 +2,7 @@ import { J } from './jezyk.js';
 import * as MAG from './skaner/magazyn.js';
 // Układ całej aplikacji: menu główne → makieta albo pokój → konkretne miasto albo pokój → animacja. Z tego korzystają strona menu (src/menu.js), przyciski „Menu” i tabliczki w goglach.
 export const TRYBY = {
-  dino: { n: J('Dinozaury', 'Dinosaurs'), u: './dinozaury.html', o: J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.'), tylko: ['salon'] },
+  dino: { n: J('Dinozaury', 'Dinosaurs'), u: './dinozaury.html', o: J('Ściana z telewizorem pada, a za nią jest dżungla.', 'The TV wall comes down and there is a jungle behind it.'), tylko: ['salon', 'biuro'], gdzie: { biuro: J('Ściana naprzeciwko lodówki pada, a za nią jest dżungla.', 'The wall opposite the fridge comes down and there is a jungle behind it.') } },
   rakieta: { n: J('Rakieta', 'Rocket'), u: './rakieta.html', o: J('Start z Kołobrzegu, orbita, Księżyc i podróż po granicę Wszechświata.', 'Launch from Kołobrzeg, orbit, the Moon and a trip to the edge of the Universe.'), tylko: ['salon', 'biuro'], gdzie: { biuro: J('Start z Prenzlau: rozpada się biuro i cały budynek, potem miasto z góry, orbita, Księżyc i granica Wszechświata.', 'Launch from Prenzlau: the office and the whole building fall apart, then the town from above, orbit, the Moon and the edge of the Universe.') } },
   magia: { n: J('Magiczny pokój', 'Magic room'), u: './magia.html', o: J('Krasnoludki, łoś, czołg, wróżki, powódź i latająca choinka.', 'Gnomes, a moose, a tank, fairies, a flood and a flying tree.') },
   gosc: { n: J('Gość', 'Visitor'), u: './gosc.html', o: J('Ktoś wchodzi drzwiami, siada na kanapie i rozmawia z Tobą.', 'Someone comes in through the door, sits on the sofa and talks with you.'), gdzie: { biuro: J('Ktoś wchodzi drzwiami, siada i rozmawia z Tobą.', 'Someone comes in through the door, sits down and talks with you.') } },
@@ -18,7 +18,7 @@ export async function wszystkiePokoje() {
   const [P, M] = await Promise.all([MAG.pokoje().catch(() => []), MAG.modele().catch(() => [])]);
   return [...WBUDOWANE, ...P.map((p) => { const m = M.find((x) => x.id === p.id); return { id: p.id, nazwa: p.nazwa, czas: p.czas, zdjec: p.zdjec, skan: true, model: !!m, zrodlo: m?.zrodlo }; }), ...M.filter((m) => !P.some((p) => p.id === m.id)).map((m) => ({ id: m.id, nazwa: m.nazwa, czas: m.czas, model: true, zrodlo: m.zrodlo }))];
 }
-// pokój, w którym dzieje się dany tryb: dinozaury są ułożone pod Salon, rakieta pod Salon i Biuro
+// pokój, w którym dzieje się dany tryb: dinozaury i rakieta są ułożone pod Salon i Biuro
 export const pokojTu = (k) => { const a = MAG.aktywny() || 'salon', t = TRYBY[k]?.tylko; return !t || t.includes(a) ? a : 'salon'; };
 export const wybierzPokoj = (id) => MAG.ustawAktywny(id === 'salon' ? null : id);
 const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => location.pathname.endsWith('/' + plik(TRYBY[k].u)));
