@@ -37,7 +37,7 @@ function zCialem(m, swiatlo, polysk, R) {
       vec3 dod = alb * uNiebo * min(o, 1.1) * 0.98 + reflectedLight.directDiffuse * uSlonce, tv = vec3(0.0); ${ma ? DOD : ''} outgoingLight = alb * uLampa + tv + uDzien * dod; outgoingLight = mix(outgoingLight, 1.0 - exp(-outgoingLight * 1.22), uDzien); }
       ${R ? R.swiatlo : ''}
       #include <opaque_fragment>`).replace('#include <dithering_fragment>', R ? R.koniec : 'gl_FragColor *= uKryj;');      // uKryj < 1: przez model widać obraz z kamer
-    if (R) { Object.assign(s.uniforms, R.uni); s.vertexShader = s.vertexShader.replace('void main() {', R.wDekl + 'void main() {' + R.wKod); s.fragmentShader = s.fragmentShader.replace('void main() {', R.dekl + 'void main() {' + R.poczatek + R.przed); }
+    if (R) { Object.assign(s.uniforms, R.uni); s.vertexShader = s.vertexShader.replace('void main() {', R.wDekl + 'void main() {' + R.wKod); s.fragmentShader = s.fragmentShader.replace('void main() {', R.dekl + 'void main() {' + R.poczatek + R.przed); R.dopisz?.(s); }
   };
   m.customProgramCacheKey = () => 'pokoj' + !!swiatlo + (polysk !== undefined) + !!R; return m;
 }

@@ -18,4 +18,4 @@ export const modele = async () => ((await tr('modele', 'readonly', (s) => s.getA
 const KL = 'room-anim-pokoj'; export const aktywny = () => { try { return localStorage.getItem(KL) || null; } catch { return null; } }; export const ustawAktywny = (id) => { try { if (id) localStorage.setItem(KL, id); else localStorage.removeItem(KL); } catch { /* prywatne okno */ } };
 // Biuro jest wbudowane tak jak Salon; dla trybów wygląda jak model wczytany z pliku
 export const BIURO = { id: 'biuro', nazwa: J('Biuro', 'Office'), plik: './assets/biuro_na_skan.glb' };
-export async function modelTrybu() { const id = aktywny(); if (!id) return null; if (id === BIURO.id) { const r = await fetch(BIURO.plik); return r.ok ? { ...BIURO, blob: await r.blob() } : null; } try { return (await wezModel(id)) || null; } catch { return null; } }
+export async function modelTrybu(id = aktywny()) { if (!id) return null; if (id === BIURO.id) { const r = await fetch(BIURO.plik); return r.ok ? { ...BIURO, blob: await r.blob() } : null; } try { return (await wezModel(id)) || null; } catch { return null; } }

@@ -47,6 +47,7 @@ export function dopasuj(dane, items) {
   return { opcje: op2, pewne: op2[0].waga > 0 && op2[0].blad < 0.6 && op2[1].blad - op2[0].blad > 0.15 };
 }
 
+// pochyl: dodatkowy obrót całego pokoju względem widza (tryb straszny), null = pokój stoi prosto
 const poza = (u) => new THREE.Matrix4().makeRotationY(u.rot).setPosition(u.x, u.y || 0, u.z);
 
 export class Ustawienie {
@@ -62,7 +63,7 @@ export class Ustawienie {
   // stojący gdzie indziej gracz trafia przed kanapę, twarzą do telewizora
   postaw(glowa, przod) { const [px, pz] = this.miejsce, cel = Math.atan2(this.cel[0] - px, this.cel[1] - pz), rot = Math.atan2(przod.x, przod.z) - cel, c = Math.cos(rot), s = Math.sin(rot); this.wolna = poza({ x: glowa.x - (px * c + pz * s), y: this.bezPodlogi ? glowa.y - 1.65 : 0, z: glowa.z - (-px * s + pz * c), rot }); this.zastosuj(); }
   zastosuj() {
-    if (!this.baza) return; const m = this.naSkan ? this.skan.clone().multiply(poza(this.kor)) : this.wolna; if (!m) return; this.poza = m; const p = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(p, q, new THREE.Vector3());
+    if (!this.baza) return; const m = this.naSkan ? this.skan.clone().multiply(poza(this.kor)) : this.wolna; if (!m) return; this.poza = m; const p = new THREE.Vector3(), q = new THREE.Quaternion(); (this.pochyl ? m.clone().multiply(this.pochyl) : m).decompose(p, q, new THREE.Vector3());
     this.r.xr.setReferenceSpace(this.baza.getOffsetReferenceSpace(new XRRigidTransform({ x: p.x, y: p.y, z: p.z }, { x: q.x, y: q.y, z: q.z, w: q.w })));
   }
   // co sekundę przed startem (i raz po przestawieniu układu): szukaj pokoju w skanie

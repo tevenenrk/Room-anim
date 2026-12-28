@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title data-en="Scary mode – VR animation">Tryb straszny – animacja VR</title><link rel="icon" href="data:,">
+<script>navigator.xr?.addEventListener?.('sessiongranted', () => { let c; try { c = JSON.parse(sessionStorage.getItem('room-anim-wejdz')); } catch {} window.xrDana = navigator.xr.requestSession(c?.sesja || 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }).then((s) => { s.addEventListener('end', () => { s.po = 1; }); return s; }).catch(() => null); dispatchEvent(new Event('xr-dana')); });</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="module" src="./src/jezyk.js"></script>
+<style>
+html, body { margin: 0; height: 100%; background: #070709; color: #f0e8e4; font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
+#app canvas { display: block; touch-action: none; }
+#karta { position: fixed; left: 24px; top: 24px; width: min(420px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto; box-sizing: border-box; padding: 22px 24px; border-radius: 18px; background: rgba(16, 13, 14, 0.94); }
+h1 { margin: 0 0 8px; font: 700 30px/1.1 Georgia, serif; color: #e9b9a4; } p { margin: 10px 0; font-size: 15px; line-height: 1.5; } .male { font-size: 13.5px; color: #c3b3ae; } #stan { color: #eab08c; min-height: 1.5em; }
+.rz { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 8px; } button, a.p { font: 600 16px system-ui, sans-serif; padding: 12px 16px; border: 0; border-radius: 12px; background: #3b2b2b; color: #f8f0ec; cursor: pointer; text-decoration: none; text-align: center; flex: 1 1 auto; } button#ar { background: #8d1f16; flex: 1 1 100%; font-size: 18px; padding: 15px; } #sceny button { font-size: 14px; padding: 9px 11px; background: #2f2324; }
+button:hover:not(:disabled), a.p:hover { filter: brightness(1.18); } button:focus-visible, a.p:focus-visible { outline: 3px solid #e9b9a4; outline-offset: 2px; } button:disabled, button#ar:disabled { background: #241d1e; color: #94827f; cursor: not-allowed; }
+#stop { position: fixed; right: 20px; top: 20px; display: none; background: rgba(16, 13, 14, 0.8); } body.gra #karta, body.xr #karta { display: none; } body.gra:not(.xr) #stop { display: block; }
+body:not(.gotowe) #sceny { opacity: 0.4; pointer-events: none; }
+#uwaga { padding: 12px 14px; border-radius: 12px; background: #35201c; font-size: 14px; }
+</style></head><body><div id="app"></div>
+<main id="karta"><h1 data-en="Scary mode">Tryb straszny</h1>
+<p data-en="Take a seat with your back to the fridge. At first it is just your ordinary office. Then the light starts to fail.">Usiądź tyłem do lodówki. Na początku to po prostu Twoje zwykłe biuro. Potem zaczyna nawalać światło.</p>
+<p id="uwaga" data-en="<b>Before you start:</b> the light flickers, there are sudden loud sounds, something jumps at you and the room tilts by 90°. Not for people with epilepsy, heart trouble or strong motion sickness, nor for children. Stay seated; B or Y stops it at any time."><b>Zanim zaczniesz:</b> światło mruga, są nagłe głośne dźwięki, coś na Ciebie skacze, a pokój przechyla się o 90°. Nie dla osób z padaczką, chorym sercem lub silną chorobą lokomocyjną ani dla dzieci. Siedź przez cały czas; B lub Y przerywa w każdej chwili.</p>
+<div id="stan" role="status" data-en="Loading…">Wczytuję…</div>
+<div class="rz"><button id="ar" disabled data-en="Your room on the scan">Twój pokój na skanie</button><button id="vr" disabled data-en="VR only">Samo VR</button><button id="start" disabled data-en="Preview on screen">Podgląd na ekranie</button></div>
+<p class="male" data-en="Or start from a chosen scene:">Albo od wybranej sceny:</p><div class="rz" id="sceny"></div>
+<p class="male" data-en="Headset: trigger chooses, B or Y stops. Computer: drag to look around, WASD to walk, 1–8 scenes, Esc stops.">Gogle: spust wybiera, B lub Y przerywa. Komputer: przeciągnij, żeby się rozejrzeć, WASD chodzi, 1–8 sceny, Esc przerywa.</p>
+<div class="rz"><button data-tryby data-en="‹ Menu">‹ Menu</button><button data-jezyk>English</button></div></main>
+<button id="stop" data-en="Stop">Przerwij</button>
+<script type="module" src="./src/strach/main.js"></script></body></html>

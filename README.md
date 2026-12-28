@@ -12,7 +12,7 @@ Everything is available in English: use the *English* button or add `?lang=en` t
 - **Makieta**: Kołobrzeg (`kolobrzeg.html`) albo Prenzlau (`makieta.html`).
 - **Pokój**: lista pokoi.
   - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`).
-  - **Biuro** też jest wbudowane i ma te same animacje. Rakieta startuje stamtąd z Prenzlau (widz siedzi obok flipcharta), a w pozostałych trybach widz siedzi tyłem do lodówki (`src/widz.js`).
+  - **Biuro** też jest wbudowane i ma te same animacje, a do tego **Tryb straszny** (`strach.html`), na razie tylko tutaj. Rakieta startuje stamtąd z Prenzlau (widz siedzi obok flipcharta), a w pozostałych trybach widz siedzi tyłem do lodówki (`src/widz.js`).
   - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury i rakieta są ułożone pod Salon i Biuro.
   - **Nowy pokój** otwiera przygotowanie (`skaner.html`): skan i zdjęcia, paczka dla AI, model. Pokój bez modelu wraca z listy w to samo miejsce.
 
@@ -272,6 +272,31 @@ i z miejsca, w którym siedzisz, więc tryb działa też z pokojem ze skanera. B
 - `krasnale.js`, `los.js`, `czolg.js`, `wrozki.js`, `woda.js`, `las.js`, `rzeczy.js`, `dzwiek.js`: postacie, woda, zimowy las za ścianą, drobiazgi i dźwięk
 - `narzedzia/magia/`: skrypty Pythona (Blender jako biblioteka `bpy`), którymi powstały modele, oraz muzyka i głosy. Krasnoludki mówią zmyślonym językiem.
 
+## Tryb straszny
+
+`strach.html`, na razie tylko **Biuro**. Siedzisz tyłem do lodówki. Zaczyna się zwykłym obrazem z kamer, na którym mruga światło; przy jednym z dłuższych zgaśnięć obraz z kamer
+zmienia się w model pokoju, więc przejścia nie widać. Między scenami światło gaśnie i w tej ciemności pokój wraca do porządku.
+
+| Czas | Scena |
+|---|---|
+| 0:00 | **Światło** nawala, około 0:16 kamery zmieniają się w model |
+| 0:24 | **Pająki** wychodzą spod szaf, z drzwi, z sufitu i na blaty, jeden zjeżdża na nitce przed twarz |
+| 0:59 | **Pożar** od iskry przy regale: front ognia zwęgla ściany i meble, pokój wypełnia dym |
+| 1:37 | **Potwór**: drzwi się otwierają, wchodzi kostucha, bierze zamach i rozpada się w żar tuż przed ciosem |
+| 2:02 | **Topnienie**: ściany, sufit i meble spływają |
+| 2:34 | **Przepaść**: pokój przechyla się o 90°, meble spadają, ściana naprzeciwko otwiera się jak wrota, a za nią jest szyb z żarem na dnie |
+| 3:15 | **Ściany** zjeżdżają się aż do zgniecenia |
+| 3:48 | **W ciemności** działa jedna mrugająca świetlówka. Po każdym dłuższym zgaśnięciu postać stoi bliżej, potem znika i pojawia się na suficie z boku, poza polem widzenia. Z sufitu zaczyna kapać. Gdy na nią spojrzysz, po 2 s skacze, obraz gaśnie i wraca zwykły widok z kamer |
+
+Jeśli widz w ogóle nie spojrzy na sufit, postać chichocze, a po 48 s i tak skacze. Scenę można wybrać na stronie, na tabliczce albo klawiszami 1–8; B lub Y przerywa.
+
+**Uwaga:** migające światło (celowo najwyżej 3 mrugnięcia na sekundę), nagłe głośne dźwięki, coś skacze na twarz, pokój się przechyla. Ostrzeżenie jest na stronie i na tabliczce. W czasie przechyłu siatka ostrzegawcza jest wyłączona, więc trzeba siedzieć.
+
+- `src/strach/scenariusz.js`: przebieg i czasy scen; `swiat.js`: światło, cienie, zwęglanie, topnienie i zaciskanie ścian (shader pokoju)
+- `pajaki.js`, `ogien.js`, `kostucha.js`, `kosa.js`, `upior.js` (postać z ciemności, jej uśmiech, krople), `przepasc.js`, `dzwieki.js`
+- Pokój przechyla się przez obrót układu odniesienia gogli (`pochyl` w `src/skan.js`) wokół głowy; w fizyce obraca się w tym czasie kierunek ciążenia.
+- `narzedzia/strach/dzwieki.py` liczy wszystkie dźwięki oprócz głosu kostuchy
+
 ## Gość
 
 `gosc.html`: jesteś w swoim pokoju, a model pokoju jest niewidoczny (albo ledwo widoczny, do wyboru w menu). Ktoś puka, wchodzi drzwiami, zamyka je za sobą, wita się,
@@ -346,6 +371,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
   dalszy teren: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Dinozaury i dżungla powstały w tym repozytorium. Głosy tyranozaura są złożone z nagrań z Freesound: CaveboyTup „T-Rex calls” (529462), CGEffex „dinosaur loud roar2” (89550)
   i bolkmar „tyrannosaurus-rex-fight-roar-02” (607940); według właściciela repozytorium wszystkie są na licencji ogólnodostępnej, szczegóły są na stronie każdego nagrania. Pozostałe dźwięki dinozaurów są policzone.
+- Tryb straszny: modele kostuchy i upiora (`assets/strach`), kosa, ruchy kostuchy i jej głos pochodzą z `vr-brainstorm`; uśmiech, pozy, pająki, ogień, przepaść i pozostałe dźwięki powstały tutaj.
 - Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
 - Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
