@@ -236,6 +236,8 @@ Kod: `src/rozmowa/` (`gemini.js` połączenie, `dzwiek.js` mikrofon i głos, `ro
 ## Skaner pokoju
 
 `skaner.html` (w menu **Pokój → Nowy pokój**): robi z pokoju model do „Magicznego pokoju” i „Gościa”. Działa w całości w przeglądarce gogli, nic nie jest wysyłane.
+Skaner prosi gogle o układ `unbounded`, który w przeglądarce Questa zdejmuje granicę (także strefę stacjonarną), żeby przy zdjęciach dało się chodzić po całym pokoju.
+Jeśli przeglądarka go nie da, tabliczka podpowiada, żeby w goglach ustawić granicę na cały pokój.
 
 1. **Skan**: gogle podają ściany, drzwi, okna i bryły mebli. Można poprawić stary skan albo zrobić nowy.
 2. **Zdjęcia**: chodzisz powoli po pokoju, a kamera gogli robi zdjęcia sama, gdy widzi coś nowego i głowa jest spokojna. Spust robi zdjęcie ręcznie.
