@@ -5,6 +5,7 @@ import { Pokoj, SW } from '../pokoj.js';
 import { Ustawienie } from '../skan.js';
 import { Panel } from '../panel.js';
 import { modelTrybu } from '../skaner/magazyn.js';
+import { widz, tvBiura } from '../widz.js';
 import { J } from '../jezyk.js';
 import { CienLampy, U } from '../magia/swiatlo.js';
 import { GOSCIE } from '../rozmowa/osoby.js';
@@ -29,12 +30,12 @@ let nast = null; const losowy = () => { const L = KTO.filter((n) => n !== G.osta
 async function szykujGoscia() { const n = OPC.kto === 'los' ? (nast && OPC.kto === nast.z ? nast.n : losowy()) : OPC.kto; nast = { n, z: OPC.kto, p: gosc.przygotuj(n) }; try { await nast.p; } catch (e) { console.warn(e); nast = null; } }
 
 async function wczytaj() {
-  info(J('Wczytuję pokój…', 'Loading the room…')); const m = par.has('salon') ? null : await modelTrybu(), url = m ? URL.createObjectURL(m.blob) : './assets/salon_na_skan.glb'; G.model = m?.nazwa || null; pokoj = new Pokoj(scene, { dodatki: POKOJ_G }); await pokoj.wczytaj(url); pokoj.zapiszPozy(true);
+  info(J('Wczytuję pokój…', 'Loading the room…')); const m = par.has('salon') ? null : await modelTrybu(), url = m ? URL.createObjectURL(m.blob) : './assets/salon_na_skan.glb'; G.model = m?.nazwa || null; pokoj = new Pokoj(scene, { dodatki: POKOJ_G, ...tvBiura(m?.id) }); await pokoj.wczytaj(url); pokoj.zapiszPozy(true);
   const { x0, x1, z0, z1, H } = pokoj, l = pokoj.ciala.find((k) => k.nazwa === 'Lampa'); lampa = l ? V(l.p0.x, l.p0.y - 0.12, l.p0.z) : V((x0 + x1) / 2, H - 0.3, (z0 + z1) / 2); cien = new CienLampy(); cien.ustaw(lampa); cien.byl = 1; cien.krok(renderer); ms = new Miejsca(pokoj); dz = new Drzwi(scene, renderer, pokoj, cien);
-  ust = new Ustawienie(renderer, pokoj.dane, [x0 + (x1 - x0) * 0.36, clamp(pokoj.tv.z + 0.9, z0 + 0.6, z1 - 0.6)]); glowa.set(ust.miejsce[0], 1.22, ust.miejsce[1]); G.start0 = glowa.clone();
+  const wi = widz(m?.id, pokoj); ust = new Ustawienie(renderer, pokoj.dane, wi.miejsce, wi.opcje); glowa.set(ust.miejsce[0], 1.22, ust.miejsce[1]); G.start0 = glowa.clone();
   gosc = new Gosc({ scene, miejsca: ms, drzwi: dz, cien, koniec: wizytaKoniec, zmiana: () => { panel.last = ''; } }); choinka(); swiatlo();
   // które drzwi da się przejść; domyślnie te z najluźniejszym dojściem
-  G.drzwi = dz.L.map((d, i) => ({ i, luz: przejscie(d) })).filter((d) => d.luz > 0.12); if (!G.drzwi.some((d) => d.i === OPC.drzwi)) OPC.drzwi = G.drzwi.slice().sort((a, b) => b.luz - a.luz)[0]?.i ?? 0; if (dz.L.length) dz.wybierz(OPC.drzwi); widok.yaw = Math.atan2(-(dz.d.p.x - glowa.x), -(dz.d.p.z - glowa.z));
+  G.drzwi = dz.L.map((d, i) => ({ i, luz: przejscie(d) })).filter((d) => d.luz > 0.12); if (!G.drzwi.some((d) => d.i === OPC.drzwi)) OPC.drzwi = G.drzwi.slice().sort((a, b) => b.luz - a.luz)[0]?.i ?? 0; if (dz.L.length) dz.wybierz(OPC.drzwi); { const [cx, cz] = wi.patrz || [dz.d.p.x, dz.d.p.z]; widok.yaw = Math.atan2(-(cx - glowa.x), -(cz - glowa.z)); }
   info(J('Wczytuję gościa…', 'Loading the visitor…')); await szykujGoscia();
   // rozgrzewka: wszystko rysuje się raz teraz, żeby nic nie przycięło w trakcie
   info(J('Przygotowuję obraz…', 'Preparing the picture…')); await new Promise((r) => setTimeout(r, 30)); kamera.position.copy(glowa); gosc.start(nast.n, glowa); gosc.o.widac = true; gosc.c.poz.copy(dz.pkt(0.8)); gosc.c.krok(0.02, 0); gosc.tl.zapisz(); dz.ustaw(0.5); cien.stale = true; cien.krok(renderer); renderer.compile(scene, kamera); renderer.render(scene, kamera); gosc.odejdz(); dz.ustaw(0); cien.krok(renderer);

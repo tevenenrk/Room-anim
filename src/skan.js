@@ -50,7 +50,9 @@ export function dopasuj(dane, items) {
 const poza = (u) => new THREE.Matrix4().makeRotationY(u.rot).setPosition(u.x, u.y || 0, u.z);
 
 export class Ustawienie {
-  constructor(renderer, dane, miejsce = [1.2, 0.55], { cel = [3.42, -0.385], kK = 'room-anim-korekta', kO = 'room-anim-obrot' } = {}) { this.cel = cel; this.kK = kK; this.kO = kO; this.r = renderer; this.dane = dane; this.miejsce = miejsce; this.kor = { x: 0, z: 0, rot: 0, ...odczyt(kK, {}) }; this.obrot = odczyt(kO, 0); this.koniec(); }
+  constructor(renderer, dane, miejsce = [1.2, 0.55], { cel = [3.42, -0.385], kK = 'room-anim-korekta', kO = 'room-anim-obrot', uklad = null } = {}) { this.cel = cel; this.uklad = uklad && poza(uklad); this.kK = kK; this.kO = kO; this.r = renderer; this.dane = dane; this.miejsce = miejsce; this.kor = this.przelicz({ x: 0, z: 0, rot: 0, ...odczyt(kK, {}) }); this.obrot = odczyt(kO, 0); this.koniec(); }
+  // poprawka zapisana w innym układzie tego samego pokoju (uklad: gdzie leży tamten układ); wstecz = do zapisu
+  przelicz(k, wstecz) { if (!this.uklad) return k; const A = this.uklad, B = A.clone().invert(), e = (wstecz ? B.clone().multiply(poza(k)).multiply(A) : A.clone().multiply(poza(k)).multiply(B)).elements; return { x: e[12], z: e[14], rot: Math.atan2(e[8], e[10]) }; }
   koniec() { this.sesja = null; this.baza = null; this.naSkan = this.pewne = false; this.poza = null; this.wolna = null; this.zegar = 0; this.t = 0; }
   async start(sesja, ar) {
     this.koniec(); this.sesja = sesja; this.ar = ar; try { this.baza = await sesja.requestReferenceSpace('local-floor'); } catch { this.baza = await sesja.requestReferenceSpace('local'); this.bezPodlogi = true; }
@@ -72,7 +74,7 @@ export class Ustawienie {
   obroc() { this.obrot = this.obrot ? 0 : 1; zapis(this.kO, this.obrot); this.skan = null; this.naSkan = false; this.zegar = 0; }
   // ręczna poprawka: przesunięcie i obrót wokół gracza, w układzie pokoju
   popraw(dx, dz, dr, gracz) { const kr = poza({ x: gracz.x, y: 0, z: gracz.z, rot: 0 }), m = new THREE.Matrix4().makeTranslation(-dx, 0, -dz).multiply(kr).multiply(new THREE.Matrix4().makeRotationY(-dr)).multiply(kr.clone().invert()).invert(); if (this.naSkan) { const k = poza(this.kor).multiply(m), e = k.elements; this.kor = { x: e[12], z: e[14], rot: Math.atan2(e[8], e[10]) }; } else if (this.wolna) this.wolna = this.wolna.clone().multiply(m); this.zastosuj(); }
-  zapisz() { if (this.naSkan) zapis(this.kK, this.kor); }
+  zapisz() { if (this.naSkan) zapis(this.kK, this.przelicz(this.kor, true)); }
   bezPoprawek() { this.kor = { x: 0, z: 0, rot: 0 }; zapis(this.kK, this.kor); this.zastosuj(); }
 }
 function rozne(a, b) { return !b || Math.hypot(a.elements[12] - b.elements[12], a.elements[13] - b.elements[13], a.elements[14] - b.elements[14]) > 0.012 || Math.abs(a.elements[8] - b.elements[8]) > 0.006; }
