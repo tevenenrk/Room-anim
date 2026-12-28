@@ -25,3 +25,16 @@ for i in range(4):
     hh = wys[R] * np.clip((e - .25) / .7, 0, 1) * np.clip((zi - .15) / .5, 0, 1) * (o > .12); hh = np.where((R == 7) & (hh < 2.2), 0, hh); hh = np.round(np.clip(hh, 0, 15)).astype(np.uint8); G = np.where(hh > 0, R * 16 + hh, 0).astype(np.uint8); gzip.GzipFile(f'{K}zielen.bin.gz', 'wb', 9, mtime=0).write(G.tobytes()); print(i, 'zieleń', (G > 0).mean().round(3), 'dachy', len(t), flush=True)
 # pełne: dach nad miejscem, do którego nie da się wejść, i to samo w całej komórce 2 m
 peln = np.where(np.kron(od, np.ones((2, 2), np.int8)) < 0, TOP, 0); mn = peln.reshape(H // 4, 4, W // 4, 4).min((1, 3)); mn = np.where(mn > 16, mn - .4, 0); Image.fromarray(np.clip(mn / .4, 0, 255).astype(np.uint8)).save(f'{WY}/zaslona.webp', lossless=True, method=6); print('zasłona', mn.shape, (mn > 0).mean().round(3))
+# zycie.json.gz: place zabaw i boiska [x, z, kierunek, pół długości, pół szerokości, rodzaj], tory (łamane), altany działek: miejsca, w których coś się dzieje
+import shapely, shapely.ops
+PL, BO, TO = [], [], []
+for i in range(4):
+    sx, sz = AR.SRODKI[i]; d = json.load(open(f'{D}/a{i}/plan.json')); wew = lambda x, z: abs(x) <= SX / 2 and abs(z) <= SZ / 2
+    for b_ in d['boiska']:
+        g = shapely.Polygon(b_['ob'][0]).buffer(0); r = np.array(g.minimum_rotated_rectangle.exterior.coords)[:4] if g.area > 5 else None
+        if r is None: continue
+        a, c = np.linalg.norm(r[1] - r[0]), np.linalg.norm(r[2] - r[1]); e = (r[1] - r[0]) if a >= c else (r[2] - r[1]); m = r.mean(0)
+        if wew(*m): (PL if b_['k'] == 'playground' else BO).append([round(float(m[0] + sx), 1), round(float(m[1] + sz), 1), round(float(np.arctan2(e[1], e[0])), 2), round(float(max(a, c) / 2), 1), round(float(min(a, c) / 2), 1), b_.get('sport') or b_['k']])
+    TO += [shapely.LineString([(x + sx, z + sz) for x, z in s]) for s in d['szyny'] if len(s) > 1]
+t = shapely.ops.linemerge(shapely.unary_union([shapely.set_precision(g, .1) for g in TO])); t = list(t.geoms) if hasattr(t, 'geoms') else [t]; t = sorted((g.simplify(.15) for g in t if g.length > 60), key=lambda g: -g.length)
+json_ = json.dumps(dict(place=PL, boiska=BO, tory=[[[round(x, 1), round(z, 1)] for x, z in g.coords] for g in t]), separators=(',', ':')); gzip.GzipFile(f'{WY}/zycie.json.gz', 'wb', 9, mtime=0).write(json_.encode()); print('place zabaw', len(PL), 'boiska', len(BO), 'tory', [(round(g.length), [round(v) for v in g.coords[0]], [round(v) for v in g.coords[-1]]) for g in t[:12]])
