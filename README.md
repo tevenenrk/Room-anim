@@ -282,7 +282,8 @@ albo spusty. Kamerę (z tyłu albo z oczu) przełącza C, w goglach A/X. „Wysi
 może popchnąć następne, ma wgniecenie i migające światła awaryjne. Potrącone auto z ruchu po chwili wraca na swoją trasę, zaparkowane zostaje tam, gdzie stanęło, dopóki gracz nie odjedzie. Budynek nie zatrzymuje auta:
 kieruje je wzdłuż ściany, a po uderzeniu prosto w mur auto się odbija i z wciśniętym gazem samo się wykręca. To celowo łagodniejsze od prawdziwej fizyki. Kod: `src/makieta/zderzenia.js`, a w `auto.js` metoda `odbij`.
 
-**Ustawienia** (przycisk na górze ekranu, w goglach na tablicy). Kamera „z tyłu” albo „z oczu” obowiązuje tak samo pieszo, w aucie i w śmigłowcu; gogle mają osobny wybór i zaczynają „z oczu”. „Ludzie przed autem: zawsze zdążą uciec”
+**Ustawienia** (przycisk na górze ekranu, w goglach na tablicy). Kamera „z tyłu” albo „z oczu” obowiązuje tak samo pieszo, w aucie i w śmigłowcu; gogle mają osobny wybór i zaczynają „z oczu”. Drzewa między kamerą z tyłu a postacią,
+autem albo śmigłowcem rozstępują się w shaderze (`ROZSTAP` w `src/makieta/drzewa.js`), a kamerę do gracza dosuwają tylko ściany. „Ludzie przed autem: zawsze zdążą uciec”
 sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
 
 **Kierownica na telefonie.** Na ekranie dotykowym w aucie jest kierownica (kręci się palcem, po puszczeniu wraca) i dwa pedały: przód i tył, czyli hamulec. Wiersz „Sterowanie autem” w Ustawieniach przełącza na dwa krążki i z powrotem,

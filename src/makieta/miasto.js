@@ -4,7 +4,7 @@ import { SX, SZ, SRODKI, KAT, O, ktory, wysokosc } from './arkusze.js';
 import { MI, WST, bin } from './miasta.js';
 import { GRUNT, BRYLY } from './kolobrzeg.js';
 import { Widok, wStozku } from './widok.js';
-import { drzewoG, drzewoMat, GATUNKI, WIATR, BARWY } from './drzewa.js';
+import { drzewoG, drzewoMat, GATUNKI, WIATR, BARWY, ROZSTAP } from './drzewa.js';
 
 // Miasto: podłoże, budynki, drzewa, latarnie, auta, łódki. Dane z assets/makieta albo assets/kolobrzeg (tworzą je skrypty w narzedzia/makieta i narzedzia/kolobrzeg).
 const los = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -158,8 +158,8 @@ export class Drzewa {
     this.g = new THREE.Group(); this.L = [[korona(4, 5), Math.min(n, bliskie >> 1)], [korona(2, 5), Math.min(n, bliskie)], [korona(1, 9), n], [korona(0, 3), n], [korona(-1, 3), n]].map(([G, m]) => { for (const k of ['iP', 'iQ']) G.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(m * 4), 4).setUsage(THREE.DynamicDrawUsage)); return { G, m, ile: 0 }; });
     // z bliska korona ma jeszcze dwie rzadsze skorupy liści (sk: powiększenie, pr: próg wycinania), żeby nie wyglądała jak ulepiona z jednej bryły
     const drzMat = (sk, pr) => mat({ ark, uni: { uLisc: { value: liscieTex() }, uSk: { value: sk }, uPr: { value: pr } }, v: `${DRZ_V} uniform float uCzas; ${WIATR} varying vec3 vN; varying vec4 vI; varying float vW; void main(){ vec3 n; vec3 p = drzewo(n); p += wiatr(iP.xyz, p.y - iP.y, iQ.z * 6.0); vN = n; vI = vec4(iQ.y, iQ.z, iP.w, pk.w); vW = p.y - iP.y; rzut(p); }`,
-      f: `uniform sampler2D uLisc; uniform float uPr; varying vec3 vN; varying vec4 vI; varying float vW; ${BARWY}
-        void main(){
+      f: `uniform sampler2D uLisc; uniform float uPr; varying vec3 vN; varying vec4 vI; varying float vW; ${BARWY} ${ROZSTAP}
+        void main(){ if (rozstap()) discard;
           vec3 n = normalize(vN), oko = normalize(vOko - vM); float g = vI.x, s = vI.y, od = distance(vOko, vM), bl = smoothstep(800.0, 120.0, od), al = 1.0, kep = 1.0; vec3 a;
           if (vI.w > 0.5) {
             vec3 an = abs(n); bool bx = an.x > an.z; vec2 ub = bx ? vM.zy : vM.xy; vec4 lb = texture2D(uLisc, ub * 0.23 + s * 7.0), lg = texture2D(uLisc, vM.xz * 0.23 + s * 5.0); float gw = smoothstep(0.40, 0.75, an.y); vec4 l = mix(lb, lg, gw);
