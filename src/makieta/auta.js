@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, KONIEC } from './swiatlo.js';
+import { GRAF, mat, KONIEC } from './swiatlo.js';
 import { ktory } from './arkusze.js';
 
 // Auta z bliska: trzy nadwozia rozpięte na przekrojach, reszta (szyby, drzwi, światła, felgi) rysowana w shaderze. Zastępują proste auta makiety tylko wokół patrzącego. Marki i tablice są zmyślone.
@@ -54,7 +54,7 @@ const matAuta = (T, ark, van) => mat({ ark, v: `${WIERZ} varying vec3 vN, vL, vC
       } else if (k == 1) { vec2 q = vC.yz; float r = length(q), f = atan(q.y, q.x) - vR.y; a = vec3(0.020); gl = 0.15; if (r < 0.70) { float ra = abs(fract(f * 0.7957747 + 0.5) - 0.5) * 2.0, spr = smoothstep(0.52, 0.44, ra + r * 0.28); float m = max(max(spr, smoothstep(0.60, 0.63, r)), smoothstep(0.20, 0.17, r)); a = mix(vec3(0.012), mix(vec3(0.42, 0.43, 0.45), vec3(0.10, 0.10, 0.11), step(0.72, fract(vR.x * 7.0))), m); met = m; gl = mix(0.1, 0.9, m); n = normalize(n + vec3(0.0, 0.25 * cos(f * 5.0) * m, 0.0)); } }
       else if (k == 2) { a = vec3(0.016); gl = 0.08; } else if (k == 4) { a = vec3(0.006); gl = 0.0; } else if (k == 5) { sz = 1.0; }
       vec2 uv = naMape(vM.xz); float ao = mix(0.35, 1.0, texture2D(uNiebo, uv).r) * mix(0.38, 1.0, smoothstep(0.05, 0.75, y + max(n.y, 0.0) * 0.5)) * (k == 4 || k == 2 ? 0.45 : 1.0), sl = cien(vM + uSl * max(2.3 - y, 0.0), n), nv = max(dot(n, oko), 0.0), fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 r = reflect(-oko, n), lam = LAMPA * texture2D(uMapa, uv).g * uNoc * 1.4; float s0 = max(dot(r, uSl), 0.0);
-      vec3 c = a * swiatlo(n, ao, sl, lam) * (1.0 - met * 0.5) + sw, od2 = oto(r, ao); c += od2 * (fr * 1.1 + met * a * 1.6 + 0.012) * gl + uSlK * sl * gl * (pow(s0, 700.0) * 5.0 + pow(s0, 40.0) * 0.07 * (0.4 + a)) * step(0.0, dot(n, uSl));
+      vec3 c = a * swiatlo(n, ao, sl, lam) * (1.0 - met * 0.5) + sw, od2 = ${GRAF ? 'oto(r, oto(r, ao), distance(vOko, vM))' : 'oto(r, ao)'}; c += od2 * (fr * 1.1 + met * a * 1.6 + 0.012) * gl + uSlK * sl * gl * (pow(s0, 700.0) * 5.0 + pow(s0, 40.0) * 0.07 * (0.4 + a)) * step(0.0, dot(n, uSl));
       if (sz > 0.0) { vec3 wn = mix(vec3(0.010, 0.012, 0.014), vec3(0.060, 0.058, 0.055), smoothstep(0.35, 0.0, abs(fract(x * 1.05 + 0.15) - 0.5)) * smoothstep(1.30, 1.05, y) * 0.8) * (uNieb * ao + uSlK * 0.12 * sl); c = mix(c, wn + od2 * (0.05 + 0.95 * pow(1.0 - nv, 4.0)) * 1.05 + uSlK * sl * pow(s0, 900.0) * 6.0, sz); }
       gl_FragColor = wyjscie(c); ${KONIEC} }` });
 const matCienA = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: `${WIERZ} void main(){ gl_Position = projectionMatrix * viewMatrix * vec4(autoP(), 1.0); }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }' });

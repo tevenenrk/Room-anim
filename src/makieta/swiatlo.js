@@ -6,11 +6,13 @@ import { MI, WST } from './miasta.js';
 // Światło makiety. Wszystko liczone w metrach miasta (1 m = 1 mm na stole), więc makietę można przesuwać i skalować bez ruszania cieni.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = (r, g, b) => new THREE.Color(r, g, b);
 export { SX, SZ };
+// Lepsza grafika na ekranie (telefon, komputer): włącza ją strona przez <html data-graf="1">. W przeglądarce gogli i w innych trybach shadery zostają takie, jak były.
+export const GRAF = MI.morze && document.documentElement.dataset.graf === '1' && !/Quest|OculusBrowser|Pico/i.test(navigator.userAgent) && !new URLSearchParams(location.search).has('bezgraf');
 function pusty() { const t = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); t.compareFunction = THREE.LessEqualCompare; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }      // zanim powstanie prawdziwa mapa cieni
 export const U = {
   uInv: { value: new THREE.Matrix4() }, uSl: { value: V(0.4, 0.8, 0.3) }, uSlK: { value: K(2.6, 2.4, 2.1) }, uNieb: { value: K(0.6, 0.75, 1) }, uZiem: { value: K(0.3, 0.27, 0.22) }, uHor: { value: K(0.8, 0.85, 0.9) }, uNoc: { value: 0 }, uOkna: { value: 0 },
   uCien: { value: null }, uCienM: { value: new THREE.Matrix4() }, uNiebo: { value: null }, uMapa: { value: null }, uSzum: { value: null }, uDet: { value: null }, uCzas: { value: 0 }, uPx: { value: 1 },
-  uObj: { value: null }, uMgla: { value: 0 }, uHel: { value: new THREE.Vector4() }, uHelK: { value: V(0, 0, -1) }, uArk: { value: new THREE.Vector2() }, uGrunt: { value: null }, uRuch: { value: pusty() }, uRuchM: { value: new THREE.Matrix4() }, uRuchW: { value: 0 },      // światło w objętości, mgła dali, śmigłowiec (miejsce, włączony) i jego oś do cienia
+  uObj: { value: null }, uMgla: { value: 0 }, uHel: { value: new THREE.Vector4() }, uHelK: { value: V(0, 0, -1) }, uArk: { value: new THREE.Vector2() }, uGrunt: { value: null }, uRuch: { value: pusty() }, uRuchM: { value: new THREE.Matrix4() }, uRuchW: { value: 0 }, ...(GRAF ? { uGra: { value: 0 }, uBli: { value: pusty() }, uBliM: { value: new THREE.Matrix4() }, uBliW: { value: 0 }, uLam: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uOto: { value: null }, uOtoC: { value: new THREE.Vector3() }, uOtoW: { value: 0 } } : {}),      // światło w objętości, mgła dali, śmigłowiec (miejsce, włączony) i jego oś do cienia
 };
 // własne mapy arkusza: jasność nieba, światło w objętości, kolor gruntu, cień. Arkusz 0 używa wspólnych.
 export const arkuszU = (i) => i === 0 ? {} : { uArk: { value: new THREE.Vector2(...SRODKI[i]) }, uNiebo: { value: null }, uMapa: { value: null }, uObj: { value: null }, uGrunt: { value: null }, uCien: { value: null }, uCienM: { value: new THREE.Matrix4() } };
@@ -32,7 +34,7 @@ export function pora(h) {
 }
 export const GLSL_V = `uniform mat4 uInv; varying vec3 vM, vOko;
   void rzut(vec3 m){ vM = m; vOko = (uInv * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * (modelViewMatrix * vec4(m, 1.0)); }`;
-export const GLSL_F = `uniform vec2 uArk; precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D uObj; uniform float uMgla; uniform vec4 uHel; uniform vec3 uHelK; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien, uRuch; uniform mat4 uCienM, uRuchM; uniform float uRuchW; uniform sampler2D uNiebo, uMapa, uSzum, uDet; varying vec3 vM, vOko;
+const GLSL_F0 = `uniform vec2 uArk; precision highp sampler2DShadow; precision highp sampler3D; uniform sampler3D uObj; uniform float uMgla; uniform vec4 uHel; uniform vec3 uHelK; uniform vec3 uSl, uSlK, uNieb, uZiem, uHor; uniform float uNoc, uOkna, uCzas; uniform sampler2DShadow uCien, uRuch; uniform mat4 uCienM, uRuchM; uniform float uRuchW; uniform sampler2D uNiebo, uMapa, uSzum, uDet; varying vec3 vM, vOko;
   vec2 naMape(vec2 p){ p -= uArk; return vec2(p.x / ${SX.toFixed(1)} + 0.5, 0.5 - p.y / ${SZ.toFixed(1)}); }
   vec3 lin(vec3 c){ return c * c * (c * 0.305306 + 0.682171) + c * 0.012522878; }
   float cienM(vec3 p, vec3 n){ if (dot(n, uSl) <= 0.0) return 0.0; vec4 q = uCienM * vec4(p + n * 0.45, 1.0); vec3 s = q.xyz; if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.4995) return 1.0; float d = 0.00030; return (texture(uCien, s + vec3(-d, -d * 0.4, 0.0)) + texture(uCien, s + vec3(d * 0.4, -d, 0.0)) + texture(uCien, s + vec3(d, d * 0.4, 0.0)) + texture(uCien, s + vec3(-d * 0.4, d, 0.0))) * 0.25; }
@@ -49,6 +51,22 @@ export const GLSL_F = `uniform vec2 uArk; precision highp sampler2DShadow; preci
   vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK * max(dot(n, uSl), 0.0) * sl + mix(uZiem, uNieb, n.y * 0.5 + 0.5) * ao + uSlK * (max(uSl.y, 0.0) * (1.0 - ao) * 0.075) * vec3(1.0, 0.90, 0.72) + lamp; }
   const vec3 LAMPA = vec3(1.0, 0.60, 0.27);
   vec4 wyjscie(vec3 c){ return vec4(max(mgla(c), 0.0), 1.0); }`;
+// Dodatki lepszej grafiki: ostre cienie blisko patrzącego, najbliższe latarnie, faktura i połysk powierzchni, odbicie ulicy w szybach. uGra = 0 wyłącza wszystko (gogle, „Grafika: szybka”).
+const DODATKI = `
+  uniform float uGra, uBliW, uOtoW; uniform mat4 uBliM; uniform highp sampler2DShadow uBli; uniform vec4 uLam[8]; uniform highp samplerCube uOto; uniform vec3 uOtoC;
+  float cienG(vec3 p, vec3 n){ float nl = dot(n, uSl); if (uBliW <= 0.0) return cienM(p, n); if (nl <= 0.0) return 0.0; vec3 s = (uBliM * vec4(p + n * 0.075, 1.0)).xyz; float e = max(abs(s.x - 0.5), abs(s.y - 0.5)); if (e > 0.495 || s.z > 1.0) return cienM(p, n);
+    const float d = 0.00046; float c = (texture(uBli, s + vec3(-d, -d * 0.4, 0.0)) + texture(uBli, s + vec3(d * 0.4, -d, 0.0)) + texture(uBli, s + vec3(d, d * 0.4, 0.0)) + texture(uBli, s + vec3(-d * 0.4, d, 0.0))) * 0.25 * smoothstep(0.0, 0.06, nl); return e > 0.42 ? mix(c, cienM(p, n), smoothstep(0.42, 0.495, e)) : c; }
+  // jasność rysunku na powierzchni potraktowana jak wysokość: fugi i ziarno łapią światło
+  vec3 relief(vec3 n, float h, float k){ vec3 a = dFdx(vM), b = dFdy(vM), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1); vec3 g = (dFdx(h) * r1 + dFdy(h) * r2) * (k / (abs(d) + 1e-9)) * (d < 0.0 ? -1.0 : 1.0); g *= min(1.0, 0.55 / (length(g) + 1e-5)); return normalize(n - g); }
+  vec3 oto(vec3 r, vec3 zap, float od){ float w = uOtoW * smoothstep(95.0, 55.0, od); return w > 0.0 ? mix(zap, textureLod(uOto, vM - uOtoC + r * 16.0, 0.6).rgb, w) : zap; }
+  vec3 polysk(vec3 n, vec3 oko, float g, float sl, float ao){ vec3 h = normalize(oko + uSl), r = reflect(-oko, n); r.y = abs(r.y); float nh = max(dot(n, h), 0.0), nv = max(dot(n, oko), 0.0); return (uSlK * (max(dot(n, uSl), 0.0) * sl * 0.16 * (pow(nh, 14.0) + 1.6 * g * pow(nh, 60.0))) + mix(uHor, uNieb, sqrt(clamp(r.y, 0.0, 1.0))) * (ao * 0.24 * pow(1.0 - nv, 4.0))) * g; }
+  vec3 otocz(vec3 n, vec3 lamp){ if (uGra < 0.5) return lamp; vec3 w = vec3(0.0); if (uNoc > 0.02) for (int i = 0; i < 8; i++) { vec4 q = uLam[i]; vec3 d = q.xyz - vM; float r2 = dot(d, d); if (q.w <= 0.0 || r2 > 900.0) continue; float l = inversesqrt(r2 + 0.01), z = 1.0 - r2 / 900.0; w += vec3(1.0, 0.64, 0.33) * (q.w * z * z / (1.0 + r2 * 0.085) * smoothstep(-0.55, 0.30, d.y * l) * max(dot(n, d) * l * 0.88 + 0.12, 0.0)); } return lamp * mix(1.0, 0.6, uNoc) + w * uNoc * 1.7; }
+`;
+export const GLSL_F = !GRAF ? GLSL_F0 : ((L) => L.reduce((s, [a, b]) => { if (s.split(a).length !== 2) throw new Error('grafika: ' + a); return s.replace(a, () => b); }, GLSL_F0))([
+  ['  // cień ludzi i aut w pobliżu', DODATKI + '  // cień ludzi i aut w pobliżu'], ['float cien(vec3 p, vec3 n){ float c = cienM(p, n);', 'float cien(vec3 p, vec3 n){ float c = cienG(p, n);'],
+  // niebo od strony Słońca jest jaśniejsze i cieplejsze, od ziemi odbija się więcej światła tam, gdzie jest otwarta
+  ['vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK', 'vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ lamp = otocz(n, lamp); if (uGra > 0.5) { float az = dot(n.xz, uSl.xz); lamp += ao * (uNieb * 0.20 * az + uSlK * (0.030 * max(az, 0.0) + 0.022 * max(uSl.y, 0.0) * (1.0 - n.y))); } return uSlK'],
+]);
 export const WODA = `
   // br: metry od brzegu
   vec3 woda(vec2 p, float br, vec3 oko, float od, float ao, vec3 lampy, float szr){

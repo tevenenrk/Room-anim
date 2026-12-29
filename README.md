@@ -269,6 +269,11 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 przycisku „W moim pokoju” ani menu pokoi w goglach, a „‹ Menu” wraca do `gra.html`. Strona ma manifest (`gra.webmanifest`, ikony w `assets/gra`), więc na Androidzie da się ją dodać do ekranu głównego
 i otwiera się wtedy na pełnym ekranie, poziomo. Nie działa bez sieci: makiety są za duże, żeby je trzymać w pamięci telefonu.
 
+**Ładniejsza grafika na ekranie** (tylko Kołobrzeg, w locie, na spacerze i w aucie; telefon i komputer, bez gogli). Przycisk „Grafika: ładna / szybka” przełącza ją i zapamiętuje wybór. Składa się z czterech części:
+ostra mapa cieni ok. 50 m wokół gracza (liczona od nowa po przejściu ok. 8 m, po zmianie pory dnia i po rozbiciu czegoś), wypukłość i połysk bruku i ścian, odbicia ulicy w szybach i na autach (mały sześcian 96–160 px,
+jedna ściana na klatkę) oraz osiem najbliższych latarni jako źródła światła z poświatą. Na końcu obraz dostaje przyciemnienie zakamarków, poświatę nocą i lekkie wyostrzenie. Gdy klatki trwają średnio ponad 23 ms, strona
+sama po kolei zmniejsza rozdzielczość, wyłącza przyciemnienie, odbicia i obróbkę obrazu. Adres z `?bezgraf` wyłącza całość do porównań. Kod: `src/makieta/grafika.js` i `src/makieta/swiatlo.js` (`GRAF`).
+
 **Auto na wezwanie** (obie makiety, także bez `?gra`). Na spacerze „Przywołaj auto” (klawisz J) wyznacza drogę po jezdni do miejsca 4–8 m od Ciebie; auto startuje do 75 m dalej, podjeżdża i hamuje,
 także przed Tobą, gdy staniesz mu na drodze. Gdy stoi, „Wsiądź do auta” (F) sadza Cię za kierownicą. Jazda: W/S i A/D, na telefonie lewy krążek to gaz i hamulec, prawy to skręt, w goglach prawa gałka
 albo spusty. „Zmień widok” (C, w goglach A/X) przełącza kabinę i widok zza auta, „Wysiądź z auta” (F) stawia Cię przy drzwiach. Auto zatrzymują budynki, murki, drzewa, zaparkowane samochody i woda według mapy chodzenia.
@@ -279,7 +284,7 @@ a wybór zostaje w pamięci przeglądarki. Na telefonie jazda zaczyna się od wi
 
 **Rozjeżdżanie.** Auto przewraca lampy, znaki, słupki, kosze, ławki, donice, rowery, potykacze, skrzynki, wiaty przystanków i inne drobne rzeczy. Trafiony przedmiot znika z siatki miasta, a jego własne trójkąty
 rozpadają się na luźne bryły (do czterech, na telefonie i w goglach do trzech), które lecą, odbijają się i zostają na ulicy. Naraz leży najwyżej 26 kawałków, na telefonie i w goglach 16. Przedmiot wraca na miejsce,
-gdy gracz oddali się o ponad 190 m. Pomniki i rzeźby w Kołobrzegu są z tego wyłączone. Cień przewróconej lampy może zostać na ziemi do zmiany pory dnia. Kod: `src/makieta/rozbite.js`, a listę przedmiotów
+gdy gracz oddali się o ponad 190 m. Pomniki i rzeźby w Kołobrzegu są z tego wyłączone. Przy szybkiej grafice i w goglach cień przewróconej lampy może zostać na ziemi do zmiany pory dnia. Kod: `src/makieta/rozbite.js`, a listę przedmiotów
 wbudowanych w bryły miasta (`rozbijane.json.gz`) liczy `narzedzia/kolobrzeg/rozbijane.mjs`; trzeba ją policzyć ponownie po każdej zmianie `bryly.bin`.
 
 **Przechodnie i auto.** Potrąceni przewracają się jak lalki, bez krwi; po lekkim potrąceniu wstają i uciekają, po mocnym leżą, aż gracz odjedzie. Ludzie do 34 m od zdarzenia uciekają biegiem od auta,
