@@ -10,7 +10,7 @@ export const GARDA = {
   fL: [0.11, KOSTKA, 0.21, 0, 0.12], fR: [-0.15, KOSTKA + 0.02, -0.23, 0.16, -0.75], kL: [0.12, 0, 1], kR: [-0.55, 0, 1], aL: [0, 0], aR: [0, 0], zw: 0, b: [0, 1, 0.3],
 };
 const g = (z = 0) => ({ ...GARDA, h: [0, 0.875, -0.01 + z], fL: [0.11, KOSTKA, 0.21 + z, 0, 0.12], fR: [-0.15, KOSTKA + 0.02, -0.23 + z, 0.16, -0.75] });
-const obrot = (o, r) => ({ ...o, hr: [o.hr[0], o.hr[1] + r, o.hr[2]], c: [o.c[0], o.c[1] + r, o.c[2]], g: [o.g[0], o.g[1] + r, o.g[2]], fL: [...o.fL.slice(0, 4), o.fL[4] + r], fR: [...o.fR.slice(0, 4), o.fR[4] + r] });
+
 
 export const RUCHY = {
   prosty_l: { T: 0.52, cios: [0.1, 0.24, 'LeftHand', 0.5], klatki: [[0, g()],

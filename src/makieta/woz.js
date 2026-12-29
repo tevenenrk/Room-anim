@@ -15,6 +15,13 @@ export class Woz {
   get jest() { return !!this.stan; }
   get p() { return this.A.p; }
   schowaj() { this.stan = null; this.w = false; this.droga = null; this.A.g.visible = false; this.A.napraw(); this.A.uloz(); }
+  // lakier: kolor z listy aut na ulicy (sRGB) albo własny czerwony
+  // ukradzione auto zachowuje swój wygląd: z zewnątrz rysuje je lista aut z ulicy, a w kabinie widać wnętrze auta gracza
+  skorupa(a, W) { const b = this.A.b; this.skor = a ? { typ: a.typ, kol: a.kol0 || a.kol, z0: a.z0, zb: 'gracz', cia: b, wgn: null } : null; b.hl = W?.hl ?? 2.12; b.hw = W?.hw ?? 0.90; }
+  wyglad(auta) {
+    const s = this.skor, A = this.A, jest = !!s && A.g.visible, z = jest && (!this.w || this.widok === 'tyl'); if (z !== this.zewn) { this.zewn = z; A.nad.visible = A.cien.visible = !z; for (const k of A.kola) k.o.visible = !z; } if (A.cm && z) A.cm.visible = false; if (auta) auta.gracz = z ? s : null; if (!z) return; s.x = A.p.x; s.y = A.p.y; s.z = A.p.z; s.k = -A.kurs - Math.PI / 2; s.vv = A.v; s.awar = this.alarm > 0 && this.w ? 1 : 0; let w = null; for (const q of A.wgn) if (!w || q.gl > w.gl) w = q; s.wgn = w ? { x: -w.z, z: w.x, gl: w.gl, k: Math.atan2(w.kx, -w.kz) } : null;
+  }
+  lakier(kol) { if (!kol) this.skorupa(null); this.kol = kol || null; const l = this.A.M.W.uLak.value; this.lak0 ??= l.clone(); if (kol) l.set(...kol.map((c) => c ** 2.2)); else l.copy(this.lak0); }
   // czy auto może stać w tym miejscu w którymś kierunku
   miesci(x, z, kurs) { return this.A.wolne(x, z, kurs, this.grunt, this.stoi, WODA); }
   // droga pod gracza: fala po kratce 2 m od miejsca postoju, po jezdni (blisko celu także po placu); auto startuje 45–75 m dalej, za rogiem, jeśli się da
@@ -26,7 +33,7 @@ export class Woz {
     const P = []; for (let i = start; i >= 0; i = Rd[i]) P.push(poz(i));
     // wygładzenie łamanej (dwa razy ścinanie rogów)
     let L = P; for (let k = 0; k < 2 && L.length > 2; k++) { const M = [L[0]]; for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1]; M.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } M.push(L[L.length - 1]); L = M; }
-    const A = this.A; A.napraw(); const k0 = L.length > 1 ? Math.atan2(-(L[1][0] - L[0][0]), -(L[1][1] - L[0][1])) : 0; A.ustaw(L[0][0], this.grunt(L[0][0], L[0][1]), L[0][1], k0); this.droga = { L, i: 0, v: 0 }; this.stan = L.length > 3 ? 'jedzie' : 'stoi'; this.w = false; this.dl = najd; return true;
+    const A = this.A; A.napraw(); this.lakier(null); this.alarm = 0; const k0 = L.length > 1 ? Math.atan2(-(L[1][0] - L[0][0]), -(L[1][1] - L[0][1])) : 0; A.ustaw(L[0][0], this.grunt(L[0][0], L[0][1]), L[0][1], k0); this.droga = { L, i: 0, v: 0 }; this.stan = L.length > 3 ? 'jedzie' : 'stoi'; this.w = false; this.dl = najd; return true;
   }
   fala(cel, N, n, wolna) {
     const u = this.ul, D = new Float32Array(n * n).fill(-1), Rd = new Int32Array(n * n).fill(-1), K = new Int32Array(n * n), poz = (i) => [cel[0] + (i % n - N) * KR, cel[1] + (Math.floor(i / n) - N) * KR]; let g = 0, o = 0; const i0 = N * n + N; D[i0] = 0; K[o++] = i0; let start = i0, najd = 0;

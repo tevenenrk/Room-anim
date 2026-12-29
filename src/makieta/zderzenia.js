@@ -21,7 +21,7 @@ export class Zderzenia {
   // stan bryły z auta, które jeszcze jedzie albo stoi zwyczajnie
   wczytaj(a) { const b = this.cialo(a), v = a.stoi ? 0 : a.vv ?? a.v; b.x = a.x; b.y = a.y; b.z = a.z; b.f = a.k; b.vx = Math.cos(a.k) * v; b.vz = Math.sin(a.k) * v; b.w = b.po = b.pr = b.un = b.vpo = b.vpr = b.vun = 0; return b; }
   // auta w pobliżu punktu
-  obok(x, z, r, L = []) { for (const a of this.auta.St) if (Math.abs(a.x - x) < r && Math.abs(a.z - z) < r) L.push(a); for (const j of this.miasto.ruch.jada) if (j.x !== undefined && Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.abs(j.y - this.woz.A.p.y) < 3) L.push(j); return L; }
+  obok(x, z, r, L = [], y = this.woz.A.p.y) { for (const a of this.auta.St) if (Math.abs(a.x - x) < r && Math.abs(a.z - z) < r) L.push(a); for (const j of this.miasto.ruch.jada) if (j.x !== undefined && Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.abs(j.y - y) < 3) L.push(j); return L; }
   budz(a) {
     a.cisza = 0; if (a.zb === 'leci') return; const nowe = !a.zb; a.zb = 'leci'; a.lezy = false; a.t = 0; if (!nowe) { if (a.stoi) this.kartaP(a, -60); return; } this.L.push(a); a.dy = a.stoi ? a.y - this.grunt(a.x, a.z, a.y) : 0; if (a.stoi) { this.kartaP(a, -60); this.zwolnij(a); }
   }
@@ -29,7 +29,7 @@ export class Zderzenia {
   kartaP(a, y) { a.iP.array.set([a.x, y ?? a.y, a.z, a.k], a.i * 4); a.iP.needsUpdate = true; this.brudne = true; }
   // po ruszonym aucie zostaje wolne miejsce także dla pieszych
   zwolnij(a) { const u = this.ul, o = a.org; a.mapa = []; for (let i = Math.floor(o.x - u.X - 3.2); i <= o.x - u.X + 3.2; i++) for (let j = Math.floor(o.z - u.Z - 3.2); j <= o.z - u.Z + 3.2; j++) { if (i < 0 || j < 0 || i >= u.w || j >= u.h) continue; const dx = u.X + i + 0.5 - o.x, dz = u.Z + j + 0.5 - o.z, q = j * u.w + i; if (Math.abs(dx * o.c + dz * o.s) < 2.7 && Math.abs(-dx * o.s + dz * o.c) < 1.55 && u.od[q] < 16) { a.mapa.push([q, u.od[q]]); u.od[q] = 16; } } }
-  oddaj(a) { const i = this.L.indexOf(a); if (i >= 0) this.L.splice(i, 1); a.zb = null; a.lezy = false; a.wgn = null; a.awar = 0; if (a.stoi) { Object.assign(a, { x: a.org.x, y: a.org.y, z: a.org.z, k: a.org.k }); this.kartaP(a); for (const [q, v] of a.mapa || []) this.ul.od[q] = v; a.mapa = null; } }
+  oddaj(a) { const i = this.L.indexOf(a); if (i >= 0) this.L.splice(i, 1); a.zb = null; a.lezy = false; a.wgn = null; a.awar = 0; if (a.kol0) { a.kol = a.kol0; a.kol0 = null; } if (a.typ0 !== undefined) { a.typ = a.typ0; a.typ0 = undefined; } a.spal = a.skradz = false; a.zyc = undefined; a.zapal = 0; if (a.stoi) { Object.assign(a, { x: a.org.x, y: a.org.y, z: a.org.z, k: a.org.k }); this.kartaP(a); for (const [q, v] of a.mapa || []) this.ul.od[q] = v; a.mapa = null; } }
   wszystko() { for (const a of [...this.L]) this.oddaj(a); }
   // wgniecenie auta a w punkcie (x, z), siła działa w stronę (nx, nz)
   wgniec(a, x, z, nx, nz, v) { if (v < 3) return; const b = a.cia, c = Math.cos(b.f), s = Math.sin(b.f), dx = x - b.x, dz = z - b.z, gl = zak((v - 2.2) * 0.015, 0.02, 0.24), w = a.wgn; if (w && w.gl > gl * 1.4) { w.gl = Math.min(0.26, w.gl + gl * 0.3); return; } a.wgn = { x: zak(dx * c + dz * s, -b.hl, b.hl), z: zak(-dx * s + dz * c, -b.hw, b.hw), gl: Math.max(gl, w?.gl || 0), k: Math.atan2(-nx * s + nz * c, nx * c + nz * s) }; }
@@ -51,9 +51,9 @@ export class Zderzenia {
         if (gr) { const r = zderz(b, gr.b); if (r && r.v > 0.1) { gr.luz = 1.5; gr.p.x = gr.b.x; gr.p.z = gr.b.z; gr.wgniec(r.x, r.z, r.nx, r.nz, r.v); this.wgniec(a, r.x, r.z, -r.nx, -r.nz, r.v); this.zdarzenie(r.v, r.x, b.y, r.z, r.nx, r.nz, false); } }
       } }
     for (const a of [...this.L]) {
-      const b = a.cia; a.t += dt; if (a.zb === 'leci') { const v = Math.hypot(b.vx, b.vz); b.zawieszenie(dt); a.cisza = v < 0.06 && Math.abs(b.w) < 0.05 ? (a.cisza || 0) + dt : 0; if (a.cisza > 1.2) { if (a.stoi) { if (!a.lezy && Math.abs(b.un) + Math.abs(b.po) + Math.abs(b.pr) < 0.012) { a.lezy = true; this.kartaP(a); } } else if (a.cisza > 1.4 + (a.szok || 1)) { a.zb = 'wraca'; a.t = 0; a.cel = null; a.wst = 0; a.stal = 0; } } } else if (a.zb === 'wraca') { this.wracaj(a, dt); if (!a.zb) continue; }
+      if (a.skradz) { if (Math.hypot(a.org.x - oko.x, a.org.z - oko.z) > 260) this.oddaj(a); continue; } const b = a.cia; a.t += dt; if (a.zb === 'leci') { const v = Math.hypot(b.vx, b.vz); b.zawieszenie(dt); a.cisza = v < 0.06 && Math.abs(b.w) < 0.05 ? (a.cisza || 0) + dt : 0; if (a.cisza > 1.2) { if (a.stoi) { if (!a.lezy && Math.abs(b.un) + Math.abs(b.po) + Math.abs(b.pr) < 0.012) { a.lezy = true; this.kartaP(a); } } else if (a.spal) { if (!a.lezy) a.cisza = 1.3; } else if (a.cisza > 1.4 + (a.szok || 1)) { a.zb = 'wraca'; a.t = 0; a.cel = null; a.wst = 0; a.stal = 0; } } } else if (a.zb === 'wraca') { this.wracaj(a, dt); if (!a.zb) continue; }
       if (!a.lezy || a.zb === 'wraca') { a.x = b.x; a.z = b.z; a.k = b.f; const c = Math.cos(b.f), s = Math.sin(b.f), q = this.grunt(b.x, b.z, a.y), g = isFinite(q) ? q : a.y; a.y += (g + a.dy - a.y) * (1 - Math.exp(-dt / 0.06)); void c; void s; if (a.vv !== undefined) a.vv = Math.max(0, b.wzdl); }
-      if (a.alarm > 0) a.alarm -= dt; a.awar = a.alarm > 0 || !a.stoi ? (a.t * 1.5 + a.z0) % 1 < 0.5 ? 1 : 0 : 0;
+      if (a.alarm > 0) a.alarm -= dt; a.awar = a.spal ? 0 : a.alarm > 0 || !a.stoi ? (a.t * 1.5 + a.z0) % 1 < 0.5 ? 1 : 0 : 0;
       // daleko albo poza widokiem wszystko wraca do zwykłego stanu
       const dx = a.x - oko.x, dz = a.z - oko.z, d = Math.hypot(dx, dz), tyl = kier && (dx * kier.x + dz * kier.z) < d * 0.2; if (a.stoi ? d > 260 || d > 170 && tyl : d > 150 || d > 45 && tyl && a.t > 3) { if (!a.stoi) { const w = this.naTrasie(a); a.u = w.u; a.k = undefined; a.ex = 0; a.vv = a.v; } this.oddaj(a); }
     }
