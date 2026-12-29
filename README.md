@@ -283,8 +283,31 @@ może popchnąć następne, ma wgniecenie i migające światła awaryjne. Potrą
 kieruje je wzdłuż ściany, a po uderzeniu prosto w mur auto się odbija i z wciśniętym gazem samo się wykręca. To celowo łagodniejsze od prawdziwej fizyki. Kod: `src/makieta/zderzenia.js`, a w `auto.js` metoda `odbij`.
 
 **Ustawienia** (przycisk na górze ekranu, w goglach na tablicy). Kamera „z tyłu” albo „z oczu” obowiązuje tak samo pieszo, w aucie i w śmigłowcu; gogle mają osobny wybór i zaczynają „z oczu”. Drzewa między kamerą z tyłu a postacią,
-autem albo śmigłowcem rozstępują się w shaderze (`ROZSTAP` w `src/makieta/drzewa.js`), a kamerę do gracza dosuwają tylko ściany. „Ludzie przed autem: zawsze zdążą uciec”
-sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
+autem albo śmigłowcem rozstępują się w shaderze (`ROZSTAP` w `src/makieta/drzewa.js`), a kamerę do gracza dosuwają tylko ściany. Na górze jest wybór trybu: Zwiedzanie albo Rozwałka.
+W Rozwałce „Ludzie przed autem: zawsze zdążą uciec” sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
+
+**Dwa tryby** (przycisk „Tryb” na górze ekranu, w Ustawieniach, na tablicy w goglach i na stronie `gra.html`; wybór zostaje w pamięci przeglądarki, a `?tryb=rozwalka` w adresie go nadpisuje).
+*Zwiedzanie* jest domyślne i bez przemocy: nie ma broni, bójek ani kradzieży, a ludzie zawsze zdążą uciec przed autem. *Rozwałka* włącza wszystko poniżej. Bez krwi: ludzie przewracają się jak lalki.
+
+| Rozwałka | Komputer | Telefon | Gogle |
+|---|---|---|---|
+| celowanie | klik w obraz, potem mysz (Esc oddaje kursor), prawy przycisk przybliża | samo, najbliższy człowiek albo auto | lufą w dłoni; kropka pokazuje trafienie, druga dłoń zaciśnięta przy lufie uspokaja broń |
+| strzał, cios | lewy przycisk albo X | OGIEŃ | spust; pięścią uderza się naprawdę |
+| zmiana broni | 1–4 albo kółko | okrągły przycisk obok | wciśnięta prawa gałka |
+| przeładowanie | R | samo | lufa w dół |
+| blok w bójce | prawy przycisk albo V | przycisk bloku | obie dłonie przy twarzy |
+| kradzież auta | F | „Ukradnij auto” | przycisk na tablicy |
+
+**Broń.** Pięści, pistolet, pistolet maszynowy i karabin, a w śmigłowcu działko pod kadłubem. Strzał idzie z lufy w punkt pod celownikiem i zatrzymuje się na ścianach. Auta mają dziury i dym, a po kilku trafieniach wybuchają
+i zostają spalone, dopóki gracz nie odjedzie. Strzały płoszą ludzi. Kod: `src/makieta/bron.js`, `src/bron/modele.js`, `src/bron/efekty.js`.
+
+**Kradzież.** Można zabrać auto zaparkowane albo jadące. Jadące hamuje przed graczem, a wyciągnięty kierowca ucieka albo się bije. Skradzione auto zachowuje swój wygląd, a jeździ jak auto gracza. Kod: `ukradnij` w `src/makieta/main.js`.
+
+**Bójki.** Zaatakowany przechodzień ucieka albo walczy: zasłania się, oddaje i po nokaucie wstaje. Gracz też może upaść, po chwili wstaje zdrowy. Kod: `src/makieta/bojka.js`, pozy w `src/ludzie/ruchy.js`.
+
+**Bieg.** Postać domyślnie biega. Shift albo lekko wychylony krążek czy gałka to chód.
+
+**Przejezdne ulice.** Auto ma osobną mapę przeszkód co 0,5 m (`jazda.bin.gz`, skrypt `narzedzia/kolobrzeg/jezdnie.py`). Drzewa błędnie rozpoznane na jezdni są usunięte, a drobne przedmioty na ulicy da się przewrócić.
 
 **Kierownica na telefonie.** Na ekranie dotykowym w aucie jest kierownica (kręci się palcem, po puszczeniu wraca) i dwa pedały: przód i tył, czyli hamulec. Wiersz „Sterowanie autem” w Ustawieniach przełącza na dwa krążki i z powrotem,
 a wybór zostaje w pamięci przeglądarki. Na telefonie jazda zaczyna się od widoku zza auta. Kod: `src/makieta/kierownica.js`.
@@ -462,6 +485,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 - Dinozaury i dżungla powstały w tym repozytorium. Głosy tyranozaura są złożone z nagrań z Freesound: CaveboyTup „T-Rex calls” (529462), CGEffex „dinosaur loud roar2” (89550)
   i bolkmar „tyrannosaurus-rex-fight-roar-02” (607940); według właściciela repozytorium wszystkie są na licencji ogólnodostępnej, szczegóły są na stronie każdego nagrania. Pozostałe dźwięki dinozaurów są policzone.
 - Tryb straszny: modele kostuchy i upiora (`assets/strach`), kosa, ruchy kostuchy i jej głos pochodzą z `vr-brainstorm`; uśmiech, pozy, pająki, ogień, olbrzym, przepaść i pozostałe dźwięki powstały tutaj; miasto pod pokojem to dane makiet Prenzlau i Kołobrzegu (źródła niżej i w ich rozdziałach).
+- Tryb Rozwałka w makietach: modele broni oraz ruchy i decyzje w bójkach pochodzą z `vr-brainstorm` (`src/trench`, `src/arena`).
 - Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
 - Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
