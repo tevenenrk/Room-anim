@@ -11,9 +11,9 @@ Everything is available in English: use the *English* button or add `?lang=en` t
 
 - **Makieta**: Kołobrzeg (`kolobrzeg.html`) albo Prenzlau (`makieta.html`).
 - **Pokój**: lista pokoi.
-  - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`), Tryb straszny (`strach.html`).
+  - **Salon** jest wbudowany i ma wszystkie animacje: Dinozaury (`dinozaury.html`), Rakieta (`rakieta.html`), Magiczny pokój (`magia.html`), Gość (`gosc.html`), Tryb straszny (`strach.html`), Superbohater (`bohater.html`).
   - **Biuro** też jest wbudowane i ma te same animacje. Rakieta startuje stamtąd z Prenzlau (widz siedzi obok flipcharta), a w pozostałych trybach widz siedzi tyłem do lodówki (`src/widz.js`).
-  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury, rakieta i tryb straszny są ułożone pod Salon i Biuro.
+  - **Własny pokój** ma Magiczny pokój i Gościa. Dinozaury, rakieta, tryb straszny i Superbohater są ułożone pod Salon i Biuro.
   - **Nowy pokój** otwiera przygotowanie (`skaner.html`): skan i zdjęcia, paczka dla AI, model. Pokój bez modelu wraca z listy w to samo miejsce.
 
 Pokoje są zapisane tylko w przeglądarce, w której powstały. To samo menu jest na tabliczce w goglach pod przyciskiem *Menu*.
@@ -318,6 +318,32 @@ Jeśli widz w ogóle nie spojrzy na sufit, postać chichocze, a po 48 s i tak sk
 - Wygląd pokoju: meble i ściany rzucają cień od lampy (jedna mapa cieni wspólna z postaciami), z bliska dochodzi drobne ziarno, a ciemne gładkie rzeczy (ekrany, plastik) odbijają lampy. Kąty pokoju są lekko przyciemnione we wszystkich trybach (`src/pokoj.js`).
 - Pokój przechyla się przez obrót układu odniesienia gogli (`pochyl` w `src/skan.js`) wokół głowy; w fizyce obraca się w tym czasie kierunek ciążenia.
 - `narzedzia/strach/dzwieki.py` liczy wszystkie dźwięki oprócz głosu kostuchy
+
+## Superbohater
+
+`bohater.html`, w **Salonie** i w **Biurze**. Siedzisz w pokoju tak jak w pozostałych trybach. Po około 3,5 s coś unosi Cię z fotela, niesie do okna, ściana z oknem pęka na zewnątrz
+i wylatujesz nad ulicę. Pokój stoi wtedy na ostatnim piętrze bloku na starówce Kołobrzegu (okno w elewacji, wieża bazyliki na wprost okna), jest wczesne popołudnie, a miasto ma skalę 1:1.
+Biuro też startuje nad Kołobrzegiem, bo tak było w zamówieniu, chociaż naprawdę jest w Prenzlau.
+
+**Lot.** W goglach spust niesie tam, gdzie wskazuje ręka (oba spusty naraz: ponad dwa razy szybciej, do około 95 m/s). Prawa gałka to lot tam, gdzie patrzysz, i ruch w bok, lewa obraca
+i zmienia wysokość. Na komputerze: przeciąganie rozgląda, W/S lot w stronę spojrzenia, A/D obrót, Q/E w bok, Spacja/C góra i dół, Shift szybciej. Bez sterów bohater zawisa w miejscu.
+Przez wysokie ściany nie da się przelecieć, na dachach i na ziemi można stanąć (wtedy chodzisz, a start to lot w górę), nad wodą zostaje się tuż nad powierzchnią.
+Granice to 1,7 km od środka okolicy i 430 m wysokości. Gdy odlecisz ponad 28 m od pokoju, pokój znika i zostaje sam blok.
+
+**Auto.** Po wylądowaniu A albo X (na komputerze F) przywołuje czerwone auto: staje na najbliższej jezdni w promieniu około 45 m, wzdłuż ulicy, a Ty od razu siedzisz za kierownicą
+(krótkie mrugnięcie zakrywa przesiadkę). Jeśli w pobliżu nie ma jezdni, auto staje obok, o ile jest miejsce; inaczej tabliczka prosi o lądowanie na ulicy, placu albo trawniku.
+Gaz to prawy spust albo prawa gałka do przodu, hamulec i cofanie to lewy spust albo gałka do tyłu, skręt to gałka w bok (komputer: W/S i A/D). Uchwyt (grip) albo wciśnięcie gałki
+(komputer: V) przełącza widok z kabiny i zza auta. Auto nie przejedzie przez budynki, słupki, drzewa ani wodę; tam, gdzie sięga mapa chodzenia makiety, przeszkody pochodzą z niej,
+więc da się jechać pod koronami drzew i przez bramy. A/X (F) jeszcze raz: wysiadasz i możesz lecieć dalej; auto zostaje i przyjedzie na następne wezwanie. B lub Y (Esc) kończy.
+
+- Strona korzysta z silnika trybu strasznego (`src/strach/main.js` i `scenariusz.js` rozpoznają ją po `data-tryb="bohater"`): to samo dopasowanie pokoju do skanu, ten sam panel
+  i to samo przenoszenie widza przez `ustawRig()`. Scena jest jedna i nie kończy się sama.
+- `src/bohater/scena.js`: wylot przez okno (wybiera okno najbliżej widza, ale nie za plecami; bez okna leci przez ścianę naprzeciwko), lot z przeszkodami, wsiadanie i wysiadanie,
+  tabliczka z podpowiedzią (w goglach wisi przed fotelem, na komputerze jest na dole ekranu).
+- `src/bohater/auto.js`: bryła auta liczona w kodzie (nadwozie, kabina, fotele, kierownica, koła) i prosta fizyka jazdy: gaz, hamulec, skręt malejący z prędkością, pochylenia od gruntu.
+- `src/strach/miasto.js`: `poziomo()` potrafi ustawić pokój oknem w elewacji bloku; dla tej strony doczytują się wszystkie arkusze Kołobrzegu i mapa ulic (`src/makieta/ulice.js`),
+  a zakres głębi zaczyna się od 12 cm, żeby dało się stać przy ścianie i siedzieć w aucie.
+- Czego nie ma: przechodniów i ruchu ulicznego (są w makiecie Kołobrzegu), dźwięku silnika z prawdziwego zdarzenia (jest szum wiatru i niski pomruk) oraz widocznej postaci bohatera.
 
 ## Gość
 
