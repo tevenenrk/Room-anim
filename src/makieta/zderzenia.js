@@ -9,8 +9,8 @@ const zak = (x, a, b) => Math.max(a, Math.min(b, x)), WODA = 14.25, KR = 8;
 export class Zderzenia {
   constructor({ miasto, ulice, auta, woz }) {
     Object.assign(this, { miasto, ul: ulice, auta, woz }); this.L = []; this.K = []; this.siatka = new Map(); this.n = 0; this.ud = []; this.tarcie = 0; this.brudne = false; this.rozb = null; this.ludzie = [];
-    this.grunt = (x, z) => this.ul.podl(x, z); const u = ulice, poza = (x, z) => x < u.X + 1 || z < u.Z + 1 || x > u.X + u.w - 1 || z > u.Z + u.h - 1;      // za mapą chodzenia nie ma ścian do sprawdzenia
-    this.T = { odl: (x, z) => u.odl(x, z), blok: (x, z, y) => { if (poza(x, z)) return false; const d = u.odl(x, z); if (d < 0.2 && !this.parkowane(x, z) && !this.rozb?.przejezdne(x, z, d, true)) return true; const g = u.podl(x, z); return g < WODA || Math.abs(g - y) > 1.15; } };
+    this.jz = null; this.grunt = (x, z, y) => this.jz ? this.jz.grunt(x, z, y) : this.ul.podl(x, z); const u = ulice, poza = (x, z) => x < u.X + 1 || z < u.Z + 1 || x > u.X + u.w - 1 || z > u.Z + u.h - 1;      // za mapą chodzenia nie ma ścian do sprawdzenia
+    this.T = { odl: (x, z, y) => this.jz ? this.jz.odl(x, z, y) : u.odl(x, z), blok: (x, z, y) => { if (poza(x, z)) return false; if (this.jz) { if (this.jz.blok(x, z, y, true)) return true; } else { const d = u.odl(x, z); if (d < 0.2 && !this.parkowane(x, z) && !this.rozb?.przejezdne(x, z, d, true)) return true; } const g = this.grunt(x, z, y); return g < WODA || Math.abs(g - y) > 2.1; } };
   }
   // miejsca, w których mapa chodzenia ma wpisane zaparkowane auto
   spis() { const S = this.auta.St; for (; this.n < S.length; this.n++) { const a = S[this.n], o = a.org; o.c = Math.cos(o.k); o.s = Math.sin(o.k); for (let i = Math.floor((o.x - 3) / KR); i <= Math.floor((o.x + 3) / KR); i++) for (let j = Math.floor((o.z - 3) / KR); j <= Math.floor((o.z + 3) / KR); j++) { const k = i * 4096 + j; if (!this.siatka.has(k)) this.siatka.set(k, []); this.siatka.get(k).push(a); } } }
@@ -23,7 +23,7 @@ export class Zderzenia {
   // auta w pobliżu punktu
   obok(x, z, r, L = []) { for (const a of this.auta.St) if (Math.abs(a.x - x) < r && Math.abs(a.z - z) < r) L.push(a); for (const j of this.miasto.ruch.jada) if (j.x !== undefined && Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.abs(j.y - this.woz.A.p.y) < 3) L.push(j); return L; }
   budz(a) {
-    a.cisza = 0; if (a.zb === 'leci') return; const nowe = !a.zb; a.zb = 'leci'; a.lezy = false; a.t = 0; if (!nowe) { if (a.stoi) this.kartaP(a, -60); return; } this.L.push(a); a.dy = a.stoi ? a.y - this.grunt(a.x, a.z) : 0; if (a.stoi) { this.kartaP(a, -60); this.zwolnij(a); }
+    a.cisza = 0; if (a.zb === 'leci') return; const nowe = !a.zb; a.zb = 'leci'; a.lezy = false; a.t = 0; if (!nowe) { if (a.stoi) this.kartaP(a, -60); return; } this.L.push(a); a.dy = a.stoi ? a.y - this.grunt(a.x, a.z, a.y) : 0; if (a.stoi) { this.kartaP(a, -60); this.zwolnij(a); }
   }
   // daleki model auta (i jego cień na mapie cieni): miejsce po przesunięciu, a w ruchu schowany pod ziemią
   kartaP(a, y) { a.iP.array.set([a.x, y ?? a.y, a.z, a.k], a.i * 4); a.iP.needsUpdate = true; this.brudne = true; }
@@ -43,7 +43,7 @@ export class Zderzenia {
   // po ruchu gracza: lot i toczenie uderzonych, zderzenia łańcuchowe, powroty. oko, kier: skąd i dokąd patrzy gracz
   krok(dt, oko, kier) {
     if (!this.L.length) return; const A = this.woz.A, n = Math.max(1, Math.min(8, Math.ceil(dt / 0.0125))), h = dt / n, R = this.L.filter((a) => a.zb === 'leci' && !(a.cisza > 0.5)); if (R.length) {
-      for (const a of R) { a.ob = this.obok(a.cia.x, a.cia.z, 6.5).filter((q) => q !== a); for (const q of a.ob) if (!q.zb) this.wczytaj(q); a.cia.y = this.grunt(a.cia.x, a.cia.z); }
+      for (const a of R) { a.ob = this.obok(a.cia.x, a.cia.z, 6.5).filter((q) => q !== a); for (const q of a.ob) if (!q.zb) this.wczytaj(q); a.cia.y = this.grunt(a.cia.x, a.cia.z, a.cia.y); }
       const gr = this.woz.stan && !this.woz.w ? A : null; if (gr) { gr.b.x = gr.p.x; gr.b.z = gr.p.z; gr.b.y = gr.p.y; gr.b.f = -gr.kurs - Math.PI / 2; }
       for (let i = 0; i < n; i++) for (const a of R) {
         const b = a.cia; if (a.cisza > 0.3 && Math.hypot(b.vx, b.vz) < 0.05) continue; toczy(b, h, a.stoi ? 5.5 : a.t > 0.5 ? 6.5 : 3); const s = sciany(b, this.T, 0.25); if (s && s.v > 0.5) { this.wgniec(a, s.x, s.z, s.nx, s.nz, s.v); this.zdarzenie(s.v, s.x, b.y, s.z, s.nx, s.nz, false); }
@@ -52,7 +52,7 @@ export class Zderzenia {
       } }
     for (const a of [...this.L]) {
       const b = a.cia; a.t += dt; if (a.zb === 'leci') { const v = Math.hypot(b.vx, b.vz); b.zawieszenie(dt); a.cisza = v < 0.06 && Math.abs(b.w) < 0.05 ? (a.cisza || 0) + dt : 0; if (a.cisza > 1.2) { if (a.stoi) { if (!a.lezy && Math.abs(b.un) + Math.abs(b.po) + Math.abs(b.pr) < 0.012) { a.lezy = true; this.kartaP(a); } } else if (a.cisza > 1.4 + (a.szok || 1)) { a.zb = 'wraca'; a.t = 0; a.cel = null; a.wst = 0; a.stal = 0; } } } else if (a.zb === 'wraca') { this.wracaj(a, dt); if (!a.zb) continue; }
-      if (!a.lezy || a.zb === 'wraca') { a.x = b.x; a.z = b.z; a.k = b.f; const c = Math.cos(b.f), s = Math.sin(b.f), q = this.grunt(b.x, b.z), g = isFinite(q) ? q : a.y; a.y += (g + a.dy - a.y) * (1 - Math.exp(-dt / 0.06)); void c; void s; if (a.vv !== undefined) a.vv = Math.max(0, b.wzdl); }
+      if (!a.lezy || a.zb === 'wraca') { a.x = b.x; a.z = b.z; a.k = b.f; const c = Math.cos(b.f), s = Math.sin(b.f), q = this.grunt(b.x, b.z, a.y), g = isFinite(q) ? q : a.y; a.y += (g + a.dy - a.y) * (1 - Math.exp(-dt / 0.06)); void c; void s; if (a.vv !== undefined) a.vv = Math.max(0, b.wzdl); }
       if (a.alarm > 0) a.alarm -= dt; a.awar = a.alarm > 0 || !a.stoi ? (a.t * 1.5 + a.z0) % 1 < 0.5 ? 1 : 0 : 0;
       // daleko albo poza widokiem wszystko wraca do zwykłego stanu
       const dx = a.x - oko.x, dz = a.z - oko.z, d = Math.hypot(dx, dz), tyl = kier && (dx * kier.x + dz * kier.z) < d * 0.2; if (a.stoi ? d > 260 || d > 170 && tyl : d > 150 || d > 45 && tyl && a.t > 3) { if (!a.stoi) { const w = this.naTrasie(a); a.u = w.u; a.k = undefined; a.ex = 0; a.vv = a.v; } this.oddaj(a); }
@@ -63,7 +63,7 @@ export class Zderzenia {
   wracaj(a, dt) {
     const b = a.cia, w = this.naTrasie(a), c = Math.cos(b.f), s = Math.sin(b.f), cel = this.miasto.ruch.poz(a, w.u + a.s * zak(3.5 + w.q * 1.2, 4, 9)), dk = katr(Math.atan2(cel.z - b.z, cel.x - b.x) - b.f); if (w.q < 0.7 && Math.abs(katr(w.k - b.f)) < 0.28) { a.u = w.u; a.ex = b.x - w.x; a.ez = b.z - w.z; a.k = b.f; a.x = b.x; a.z = b.z; a.vv = Math.abs(b.wzdl); this.zdejmij(a); return; }
     if (a.wst > 0) { a.wst -= dt; if (Math.abs(dk) < 0.55) a.wst = 0; } else if (Math.abs(dk) > 1.15) a.wst = 2.6; const zn = a.wst > 0 ? -1 : 1, P = [[zn * (b.hl + 0.9), 0], [zn * (b.hl + 0.7), 0.8], [zn * (b.hl + 0.7), -0.8]].map(([l, q]) => [b.x + c * l - s * q, b.z + s * l + c * q]), sc = P.some(([x, z]) => this.T.blok(x, z, b.y)), ludz = P.some(([x, z]) => this.ludzie.some((p) => Math.abs(p.x - x) < 1.1 && Math.abs(p.z - z) < 1.1)) || P.some(([x, z]) => this.L.some((q) => q !== a && Math.hypot(q.cia.x - x, q.cia.z - z) < 2));
-    if (sc) { a.stal += dt; if (a.stal > 0.5) { a.wst = a.wst > 0 ? 0 : 2.2; a.stal = 0; } } let v = b.wzdl; const vc = sc || ludz ? 0 : zn > 0 ? 3.6 : -2.0; v += zak(vc - v, -6 * dt, 2.4 * dt); b.f += zak(dk * 1.8, -1, 1) * Math.abs(v) / 4.4 * dt; b.vx = Math.cos(b.f) * v; b.vz = Math.sin(b.f) * v; b.w = 0; b.x += b.vx * dt; b.z += b.vz * dt; b.y = this.grunt(b.x, b.z); sciany(b, this.T); b.zawieszenie(dt); a.obr = (a.obr || 0) + v * dt / 0.33;
+    if (sc) { a.stal += dt; if (a.stal > 0.5) { a.wst = a.wst > 0 ? 0 : 2.2; a.stal = 0; } } let v = b.wzdl; const vc = sc || ludz ? 0 : zn > 0 ? 3.6 : -2.0; v += zak(vc - v, -6 * dt, 2.4 * dt); b.f += zak(dk * 1.8, -1, 1) * Math.abs(v) / 4.4 * dt; b.vx = Math.cos(b.f) * v; b.vz = Math.sin(b.f) * v; b.w = 0; b.x += b.vx * dt; b.z += b.vz * dt; b.y = this.grunt(b.x, b.z, b.y); sciany(b, this.T); b.zawieszenie(dt); a.obr = (a.obr || 0) + v * dt / 0.33;
   }
   zdejmij(a) { this.L.splice(this.L.indexOf(a), 1); a.zb = null; a.awar = 0; }
   // punkty zajęte przez przesunięte auta, dla ruchu ulicznego
