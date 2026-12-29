@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from './swiatlo.js';
 import { SRODKI } from './arkusze.js';
+import { MI } from './miasta.js';
 import { matCienDrobne } from './miasto.js';
 import { drzewoG, drzewoCien } from './drzewa.js';
 
@@ -66,7 +67,7 @@ class Lampy {
   constructor(miasto, rozb) {
     this.g = new THREE.Group(); this.ost = V(1e9); const L = this.L = []; for (const a of miasto.L) for (const [x, y, z, k, h] of a.plan.latarnie) { const s = h / 7.5; L.push([x + Math.cos(k) * 1.45 * s, y + 7.3 * s, z + Math.sin(k) * 1.45 * s, 1.5, 1]); }
     // latarnie starówki i bulwaru są częścią brył; poznać je po wysokości i grubości słupa
-    for (const o of rozb.L) { if (o.r !== 'bryla') continue; const h = o.y1 - o.y0, w = 2 * Math.max(o.hx, o.hz), y = o.y0; if (o.nr === 0 && h > 4.2 && h < 4.34) { if (w > 0.9) for (const q of [-0.55, 0.55]) L.push([o.x + Math.cos(0.6) * q, y + 3.72, o.z + Math.sin(0.6) * q, 0.62, 0.8, o]); else L.push([o.x, y + 3.75, o.z, 1, 0.8, o]); } else if ((o.nr === 1 || o.nr === 2) && h > 4.4 && h < 4.7) L.push([o.x, y + h - 0.3, o.z, 1.1, 0.9, o]); }
+    if (MI.morze) for (const o of rozb.L) { if (o.r !== 'bryla') continue; const h = o.y1 - o.y0, w = 2 * Math.max(o.hx, o.hz), y = o.y0; if (o.nr === 0 && h > 4.2 && h < 4.34) { if (w > 0.9) for (const q of [-0.55, 0.55]) L.push([o.x + Math.cos(0.6) * q, y + 3.72, o.z + Math.sin(0.6) * q, 0.62, 0.8, o]); else L.push([o.x, y + 3.75, o.z, 1, 0.8, o]); } else if ((o.nr === 1 || o.nr === 2) && h > 4.4 && h < 4.7) L.push([o.x, y + h - 0.3, o.z, 1.1, 0.9, o]); }
     const n = L.length, P = new Float32Array(n * 4); L.forEach((l, i) => P.set([l[0], l[1], l[2], l[4]], i * 4)); this.P = new THREE.InstancedBufferAttribute(P, 4); const G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); G.setIndex([0, 1, 2, 0, 2, 3]); G.setAttribute('iP', this.P); G.instanceCount = n;
     this.m = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uNoc: U.uNoc, uMgla: U.uMgla }, vertexShader: 'attribute vec4 iP; uniform float uNoc; varying vec2 vU; varying float vS; void main(){ vU = position.xy; vec4 v = modelViewMatrix * vec4(iP.xyz, 1.0); float d = -v.z; vS = smoothstep(0.05, 0.5, uNoc) * step(0.01, iP.w) * smoothstep(1200.0, 300.0, d) * smoothstep(0.6, 2.5, d); float r = 1.15 * iP.w + d * 0.011; v.z += min(0.6, d * 0.1); v.xy += position.xy * r; gl_Position = vS > 0.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0); }', fragmentShader: 'varying vec2 vU; varying float vS; void main(){ float r = length(vU), a = max(1.0 - r, 0.0); gl_FragColor = vec4(vec3(1.0, 0.66, 0.34) * (a * a * a * 0.55 + pow(a, 9.0) * 0.7) * vS, 0.0); }' })); this.m.frustumCulled = false; this.m.renderOrder = 9; this.g.add(this.m); this.zn = -1;
   }

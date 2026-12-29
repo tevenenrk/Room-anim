@@ -34,8 +34,8 @@ export const BOHATER = {
   // miasto wokół pokoju: okno w elewacji bloku na starówce, wieża bazyliki na wprost okna, wczesne popołudnie
   bohMiasto() {
     const b = this.bh, mi = this.mi, S = this.bhS; if (b.jest) return true; if (!mi?.cale) return false; mi.blisko = 0.12; mi.detW = [330, 130]; mi.poziomo(b.G0, 15.3, { p: b.o, n: b.n }); mi.widac = true; b.jest = true; b.y0 = mi.inv.elements[13];
-    if (!S.auto) { S.auto = new Auto(); mi.g.add(S.auto.g); S.sl = new THREE.DirectionalLight(0xffffff, 1.9); S.hem = new THREE.HemisphereLight(0xffffff, 0x444444, 1.5); mi.scena.add(S.sl, S.hem); }
-    const U = mi.S.U; S.sl.color.copy(U.uSlK.value); S.sl.position.copy(U.uSl.value).transformDirection(mi.M).multiplyScalar(200); S.hem.color.copy(U.uNieb.value); S.hem.groundColor.copy(U.uZiem.value); return true;
+    if (!S.auto) { S.auto = new Auto(mi.S); S.auto.g.traverse((o) => { o.frustumCulled = false; }); mi.g.add(S.auto.g); mi.r?.compileAsync(S.auto.g, new THREE.PerspectiveCamera(), mi.scena).catch(() => {}); }      // shadery auta gotowe, zanim gracz do niego wsiądzie
+    return true;
   },
   // wysokości w układzie pokoju: grunt i to, co na nim stoi
   bohMapa(x, z, out) { const e = this.mi.inv.elements; return out.set(e[0] * x + e[8] * z + e[12], 0, e[2] * x + e[10] * z + e[14]); },
@@ -97,7 +97,7 @@ export const BOHATER = {
     A.ustaw(cel[0], gr(cel[0], cel[1]), cel[1], cel[2] ?? kurs); b.wAucie = true; b.ziemia = false; b.v.set(0, 0, 0); b.blysk = 0.22; b.widok = 'srodek'; this.patrzPoch = -0.06; this.patrzProsto = (this.patrzProsto || 0) + 1; this.dzw.graj('zaplon', b.p, 0.5, { tempo: 0.7 }); this.bohPodp('auto', w.xr);
   },
   bohAuto(dt, w) {
-    const b = this.bh, mi = this.mi, A = this.bhS.auto, gr = (x, z) => this.bohJezdnia(x, z), nad = (x, z) => this.bohBlok(x, z); A.krok(dt, { gaz: clamp(w.przod + (w.gazP || 0) - w.hamulec, -1, 1), skret: clamp(w.obrot + w.bok, -1, 1) }, gr, nad, WODA);
+    const b = this.bh, mi = this.mi, A = this.bhS.auto, gr = (x, z) => this.bohJezdnia(x, z), nad = (x, z) => this.bohBlok(x, z); A.krok(dt, { gaz: clamp(w.przod + (w.gazP || 0) - w.hamulec, -1, 1), skret: clamp(w.obrot + w.bok, -1, 1) }, gr, nad, WODA, { odl: mi.ulice ? (x, z) => mi.ulice.odl(x, z) : null }); A.arkusz(mi.miasto.L[Math.max(0, mi.A.ktory(A.p.x, A.p.z))]?.ark);
     if (A.uderzyl > 2.5) { this.wibracja(0.8, 140); this.dzw.graj('drewno', b.p, clamp(A.uderzyl / 14, 0.25, 0.9)); } A.uderzyl = 0; if (w.widok) { b.widok = b.widok === 'srodek' ? 'tyl' : 'srodek'; b.blysk = 0.14; this.patrzPoch = b.widok === 'tyl' ? -0.24 : -0.06; this.patrzProsto = (this.patrzProsto || 0) + 1; }
     const kv = A.oko(b.widok, _a), M = mi.M.elements, fx = -Math.sin(kv), fz = -Math.cos(kv); b.p.copy(_a).applyMatrix4(mi.M); b.yaw = Math.atan2(-(M[2] * fx + M[10] * fz), M[0] * fx + M[8] * fz); this.ustawRig(b.G0, b.p, _q.setFromAxisAngle(Y, b.yaw));
     const sp = Math.abs(A.v); this.dzw.petla('wiatr', clamp(sp / 70, 0, 0.5), null, 0.7 + sp / 50); this.dzw.petla('brum', clamp(0.10 + sp / 60, 0, 0.5), null, 0.8 + sp / 22);

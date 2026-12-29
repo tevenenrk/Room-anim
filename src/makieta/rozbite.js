@@ -50,7 +50,7 @@ export class Rozbite {
   // czy stoi tu coś drobnego (auto na wezwanie nie parkuje w koszu na śmieci)
   blisko(x, z, r) { for (const o of this.wokol(x, z, r)) if (!o.stan && Rozbite.odl(o, x, z) < r) return true; return false; }
   // przeszkoda na mapie chodzenia pochodzi tylko od drobnego przedmiotu, więc auto przez nią przejedzie
-  przejezdne(x, z, d) { for (const o of this.wokol(x, z, 1)) { const e = Rozbite.odl(o, x, z); if (e < 0.95 && d >= e - 0.8) return true; } return false; }
+  przejezdne(x, z, d, zbite = false) { for (const o of this.wokol(x, z, 1)) { if (zbite && !o.stan) continue; const e = Rozbite.odl(o, x, z); if (e < 0.95 && d >= e - 0.8) return true; } return false; }
 
   // --- wycinanie z siatki
   wytnij(mesh, box, ok, czytaj) {      // mozaika kafli: indeksy trójkątów przedmiotu na zero, wierzchołki do nowej bryły
@@ -79,7 +79,7 @@ export class Rozbite {
     const m = new THREE.Mesh(g, matLuzna(this.miasto.L[nr].ark || {})); m.frustumCulled = false; m.material.uniforms.uB.value = b.M = new THREE.Matrix4(); if (tex) m.material.uniforms.uOb.value = tex; const cm = this.wzC.clone(); cm.uniforms.uB.value = b.M; b.cien = new THREE.Mesh(g, cm); b.cien.frustumCulled = false; this.cien?.add(b.cien); this.g.add(m); b.m = m; b.t = 0; b.s = 1; b.r = Math.max(...b.h); this.B.push(b); return b;
   }
   zdejmij(b) { this.g.remove(b.m); this.cien?.remove(b.cien); b.m.geometry.dispose(); b.m.material.dispose(); b.cien.material.dispose(); const i = this.B.indexOf(b); if (i >= 0) this.B.splice(i, 1); }
-  odpryski(x, y, z, n, vx, vz, kol) { for (let i = 0; i < n; i++) { const o = this.od[this.oi++ % this.NO]; o.t = 0; o.p.set(x + (los() - 0.5) * 0.4, y + los() * 0.5, z + (los() - 0.5) * 0.4); o.v.set(vx * (0.3 + los() * 0.8) + (los() - 0.5) * 4, 1.5 + los() * 4, vz * (0.3 + los() * 0.8) + (los() - 0.5) * 4); o.k = los() * 6; o.w = (los() - 0.5) * 20; o.s = 0.5 + los() * 1.1; o.kol = kol; } this.oR = true; }
+  odpryski(x, y, z, n, vx, vz, kol, sk = 1) { for (let i = 0; i < n; i++) { const o = this.od[this.oi++ % this.NO]; o.t = 0; o.p.set(x + (los() - 0.5) * 0.4, y + los() * 0.5, z + (los() - 0.5) * 0.4); o.v.set(vx * (0.3 + los() * 0.8) + (los() - 0.5) * 4, 1.5 + los() * 4, vz * (0.3 + los() * 0.8) + (los() - 0.5) * 4); o.k = los() * 6; o.w = (los() - 0.5) * 20; o.s = (0.5 + los() * 1.1) * sk; o.kol = kol; } this.oR = true; }
 
   // auto o prędkości (vx, vz) trafia w przedmiot
   uderz(o, vx, vz) {

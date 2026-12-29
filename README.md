@@ -269,17 +269,23 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 przycisku „W moim pokoju” ani menu pokoi w goglach, a „‹ Menu” wraca do `gra.html`. Strona ma manifest (`gra.webmanifest`, ikony w `assets/gra`), więc na Androidzie da się ją dodać do ekranu głównego
 i otwiera się wtedy na pełnym ekranie, poziomo. Nie działa bez sieci: makiety są za duże, żeby je trzymać w pamięci telefonu.
 
-**Ładniejsza grafika na ekranie** (tylko Kołobrzeg, w locie, na spacerze i w aucie; telefon i komputer, bez gogli). Przycisk „Grafika: ładna / szybka” przełącza ją i zapamiętuje wybór. Składa się z czterech części:
+**Ładniejsza grafika na ekranie** (obie makiety, w locie, na spacerze i w aucie; telefon i komputer, bez gogli). Wiersz „Grafika: ładna / szybka” w Ustawieniach przełącza ją i zapamiętuje wybór. Składa się z czterech części:
 ostra mapa cieni ok. 50 m wokół gracza (liczona od nowa po przejściu ok. 8 m, po zmianie pory dnia i po rozbiciu czegoś), wypukłość i połysk bruku i ścian, odbicia ulicy w szybach i na autach (mały sześcian 96–160 px,
 jedna ściana na klatkę) oraz osiem najbliższych latarni jako źródła światła z poświatą. Na końcu obraz dostaje przyciemnienie zakamarków, poświatę nocą i lekkie wyostrzenie. Gdy klatki trwają średnio ponad 23 ms, strona
 sama po kolei zmniejsza rozdzielczość, wyłącza przyciemnienie, odbicia i obróbkę obrazu. Adres z `?bezgraf` wyłącza całość do porównań. Kod: `src/makieta/grafika.js` i `src/makieta/swiatlo.js` (`GRAF`).
 
 **Auto na wezwanie** (obie makiety, także bez `?gra`). Na spacerze „Przywołaj auto” (klawisz J) wyznacza drogę po jezdni do miejsca 4–8 m od Ciebie; auto startuje do 75 m dalej, podjeżdża i hamuje,
-także przed Tobą, gdy staniesz mu na drodze. Gdy stoi, „Wsiądź do auta” (F) sadza Cię za kierownicą. Jazda: W/S i A/D, na telefonie lewy krążek to gaz i hamulec, prawy to skręt, w goglach prawa gałka
-albo spusty. „Zmień widok” (C, w goglach A/X) przełącza kabinę i widok zza auta, „Wysiądź z auta” (F) stawia Cię przy drzwiach. Auto zatrzymują budynki, murki, drzewa, zaparkowane samochody i woda według mapy chodzenia.
-Ruch uliczny omija stojące auto, ale podjeżdżające i prowadzone auto przenika przez inne samochody. Kod: `src/makieta/woz.js`, bryła i fizyka jazdy z `src/bohater/auto.js`.
+także przed Tobą, gdy staniesz mu na drodze. Gdy stoi, „Wsiądź do auta” (F) sadza Cię za kierownicą. Jazda: W/S i A/D, Spacja to hamulec ręczny, na telefonie lewy krążek to gaz i hamulec, prawy to skręt, w goglach prawa gałka
+albo spusty. Kamerę (z tyłu albo z oczu) przełącza C, w goglach A/X. „Wysiądź z auta” (F) stawia Cię przy drzwiach. Kod: `src/makieta/woz.js` i `src/bohater/auto.js` (jazda), `auto_model.js` (bryła czerwonego coupé, zmyślona marka), `auto_mat.js` (lakier, szyby, wnętrze, światła, wgniecenia).
 
-**Kierownica na telefonie.** Na ekranie dotykowym w aucie jest kierownica (kręci się palcem, po puszczeniu wraca) i dwa pedały: przód i tył, czyli hamulec. Przycisk „Sterowanie” przełącza na dwa krążki i z powrotem,
+**Zderzenia.** Każde auto w pobliżu gracza jest bryłą z masą, prędkością i obrotem (`src/bohater/fizyka.js`). Uderzone auto, zaparkowane albo jadące, odskakuje i obraca się zależnie od miejsca i siły uderzenia,
+może popchnąć następne, ma wgniecenie i migające światła awaryjne. Potrącone auto z ruchu po chwili wraca na swoją trasę, zaparkowane zostaje tam, gdzie stanęło, dopóki gracz nie odjedzie. Budynek nie zatrzymuje auta:
+kieruje je wzdłuż ściany, a po uderzeniu prosto w mur auto się odbija i z wciśniętym gazem samo się wykręca. To celowo łagodniejsze od prawdziwej fizyki. Kod: `src/makieta/zderzenia.js`, a w `auto.js` metoda `odbij`.
+
+**Ustawienia** (przycisk na górze ekranu, w goglach na tablicy). Kamera „z tyłu” albo „z oczu” obowiązuje tak samo pieszo, w aucie i w śmigłowcu; gogle mają osobny wybór i zaczynają „z oczu”. „Ludzie przed autem: zawsze zdążą uciec”
+sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
+
+**Kierownica na telefonie.** Na ekranie dotykowym w aucie jest kierownica (kręci się palcem, po puszczeniu wraca) i dwa pedały: przód i tył, czyli hamulec. Wiersz „Sterowanie autem” w Ustawieniach przełącza na dwa krążki i z powrotem,
 a wybór zostaje w pamięci przeglądarki. Na telefonie jazda zaczyna się od widoku zza auta. Kod: `src/makieta/kierownica.js`.
 
 **Rozjeżdżanie.** Auto przewraca lampy, znaki, słupki, kosze, ławki, donice, rowery, potykacze, skrzynki, wiaty przystanków i inne drobne rzeczy. Trafiony przedmiot znika z siatki miasta, a jego własne trójkąty

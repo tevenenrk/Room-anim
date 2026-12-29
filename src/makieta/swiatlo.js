@@ -7,7 +7,7 @@ import { MI, WST } from './miasta.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = (r, g, b) => new THREE.Color(r, g, b);
 export { SX, SZ };
 // Lepsza grafika na ekranie (telefon, komputer): włącza ją strona przez <html data-graf="1">. W przeglądarce gogli i w innych trybach shadery zostają takie, jak były.
-export const GRAF = MI.morze && document.documentElement.dataset.graf === '1' && !/Quest|OculusBrowser|Pico/i.test(navigator.userAgent) && !new URLSearchParams(location.search).has('bezgraf');
+export const GRAF = document.documentElement.dataset.graf === '1' && !/Quest|OculusBrowser|Pico/i.test(navigator.userAgent) && !new URLSearchParams(location.search).has('bezgraf');
 function pusty() { const t = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); t.compareFunction = THREE.LessEqualCompare; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }      // zanim powstanie prawdziwa mapa cieni
 export const U = {
   uInv: { value: new THREE.Matrix4() }, uSl: { value: V(0.4, 0.8, 0.3) }, uSlK: { value: K(2.6, 2.4, 2.1) }, uNieb: { value: K(0.6, 0.75, 1) }, uZiem: { value: K(0.3, 0.27, 0.22) }, uHor: { value: K(0.8, 0.85, 0.9) }, uNoc: { value: 0 }, uOkna: { value: 0 },
@@ -65,7 +65,7 @@ const DODATKI = `
 export const GLSL_F = !GRAF ? GLSL_F0 : ((L) => L.reduce((s, [a, b]) => { if (s.split(a).length !== 2) throw new Error('grafika: ' + a); return s.replace(a, () => b); }, GLSL_F0))([
   ['  // cień ludzi i aut w pobliżu', DODATKI + '  // cień ludzi i aut w pobliżu'], ['float cien(vec3 p, vec3 n){ float c = cienM(p, n);', 'float cien(vec3 p, vec3 n){ float c = cienG(p, n);'],
   // niebo od strony Słońca jest jaśniejsze i cieplejsze, od ziemi odbija się więcej światła tam, gdzie jest otwarta
-  ['vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK', 'vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ lamp = otocz(n, lamp); if (uGra > 0.5) { float az = dot(n.xz, uSl.xz); lamp += ao * (uNieb * 0.20 * az + uSlK * (0.030 * max(az, 0.0) + 0.022 * max(uSl.y, 0.0) * (1.0 - n.y))); } return uSlK'],
+  ['vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ return uSlK', 'vec3 swiatlo(vec3 n, float ao, float sl, vec3 lamp){ lamp = otocz(n, lamp); if (uGra > 0.5) { ' + (MI.morze ? '' : 'ao = max(ao, 0.33); ') + 'float az = dot(n.xz, uSl.xz); lamp += ao * (uNieb * 0.20 * az + uSlK * (0.030 * max(az, 0.0) + 0.022 * max(uSl.y, 0.0) * (1.0 - n.y))); } return uSlK'],
 ]);
 export const WODA = `
   // br: metry od brzegu

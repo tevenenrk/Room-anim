@@ -21,6 +21,16 @@ export class Pieszo {
     const w = this.win; w.visible = xr && (w.material.uniforms.uA.value = zak(w.material.uniforms.uA.value + (this.sztuczny > 0.3 ? dt * 3 : -dt * 3), 0, 0.92)) > 0.01; if (w.visible) { w.position.copy(glowa); w.quaternion.copy(Q); } this.ustaw(xr);
   }
   ustaw(xr) { const K = this.korzen; K.scale.setScalar(1); K.quaternion.setFromAxisAngle(OY, -this.k); K.position.set(-this.p.x, -this.y, -this.p.z).applyQuaternion(K.quaternion); if (xr) K.position.add(this.H); K.updateMatrixWorld(true); U.uInv.value.copy(K.matrixWorld).invert(); this.oko.set(this.p.x, this.y + this.wys, this.p.z); }
+  // kamera za plecami na ekranie: krąży wokół głowy, a przed ścianą podjeżdża bliżej. zasl(x, y, z): czy coś tam stoi
+  zaPlecami(dt, kam, zasl) {
+    const s = Math.sin(this.k), c = Math.cos(this.k), po = zak(this.po - 0.10, -1.2, 0.75), cp = Math.cos(po), sp = Math.sin(po), H = this.wys - 0.12, bok = 0.38; let d = 3.3; for (let q = 0.4; q <= 3.5; q += 0.2) { const y = this.y + H - sp * q, x = this.p.x + s * cp * q + c * bok * Math.min(1, q), z = this.p.z + c * cp * q - s * bok * Math.min(1, q); if (y < this.ul.podl(x, z, this.p.pod) + 0.22 || zasl(x, y, z)) { d = Math.max(0.45, q - 0.35); break; } }
+    this.dk = d < (this.dk ?? d) ? d : (this.dk ?? d) + (d - (this.dk ?? d)) * (1 - Math.exp(-dt / 0.35)); const e = this.dk; kam.position.set(bok * Math.min(1, e), H - sp * e, cp * e); kam.rotation.set(po, 0, 0, 'YXZ');
+  }
+  // w goglach: patrzący stoi nieco wyżej za postacią; kierunek „za” idzie za głową powoli, żeby nie mdliło
+  zaPlecamiXR(dt, glowa, przod, zasl) {
+    const kg = Math.atan2(-przod.x, -przod.z); this.kt ??= kg; const r = Math.atan2(Math.sin(kg - this.kt), Math.cos(kg - this.kt)), ruch = this.v > 0.2; if (Math.abs(r) > 1.2 || ruch) this.kt += r * (1 - Math.exp(-dt / (Math.abs(r) > 1.2 ? 0.5 : 1.6))); const k = this.k + this.kt, s = Math.sin(k), c = Math.cos(k); let d = 2.6; for (let q = 0.5; q <= 2.8; q += 0.25) if (zasl(this.p.x + s * q, this.y + 1.9, this.p.z + c * q)) { d = Math.max(0.6, q - 0.4); break; } this.dx = (this.dx ?? d) + (d - (this.dx ?? d)) * (1 - Math.exp(-dt / 0.3));
+    const K = this.korzen; K.position.x -= Math.sin(this.kt) * this.dx; K.position.z -= Math.cos(this.kt) * this.dx; K.position.y -= 0.30; K.updateMatrixWorld(true); U.uInv.value.copy(K.matrixWorld).invert();
+  }
   // miejsce na chodniku najbliżej punktu (tam wychodzi się ze śmigłowca)
   wolne(x, z, r = 0.4) { for (let q = 0; q < 14; q += 0.4) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, u = x + Math.cos(a) * q, w = z + Math.sin(a) * q; if (this.ul.odl(u, w) > r) return [u, w]; } return null; }
 }
