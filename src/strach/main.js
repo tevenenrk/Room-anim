@@ -23,7 +23,7 @@ const G = { gotowe: false, xr: false, ar: false, faza: 'menu', reczne: false, st
 // zasłona na cały obraz: przyciemnia także widok z kamer, więc mruga „prawdziwe” światło
 const mrok = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { m: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform float m; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, m); }' })); mrok.frustumCulled = false; mrok.renderOrder = 900; mrok.visible = false; scene.add(mrok);
 let pokoj, sc, straz, ust;
-const glowa = V(1.2, 1.25, 0.25), glU = V(1.2, 1.25, 0.25), pochyl = new THREE.Matrix4(), odchyl = new THREE.Matrix4(), _mm = new THREE.Matrix4(), _qq = new THREE.Quaternion(), widok = { yaw: 0, pitch: -0.05 };
+const glowa = V(1.2, 1.25, 0.25), glU = V(1.2, 1.25, 0.25), pochyl = new THREE.Matrix4(), odchyl = new THREE.Matrix4(), _mm = new THREE.Matrix4(), _mr = new THREE.Matrix4(), _qq = new THREE.Quaternion(), widok = { yaw: 0, pitch: -0.05 };
 
 async function wczytaj() {
   const ld = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), N = ['kostucha', 'upior']; let n = 0; const licz = (p) => p.then((x) => { info(`${J('Wczytuję…', 'Loading…')} ${Math.round((++n / 3) * 100)}%`); return x; }); info(J('Wczytuję pokój…', 'Loading the room…')); dzw.pobierz();
@@ -39,7 +39,12 @@ async function wczytaj() {
 // ---------- start i koniec ----------
 function start(od = 0) { if (!G.gotowe) return; dzw.start(); if (G.reczne) { G.reczne = false; ust.zapisz(); } G.faza = 'gra'; G.strona = 0; panel.mesh.visible = false; document.body.classList.add('gra'); prosto(); sc.glowa.copy(glowa); sc.start(od); }
 function prosto() { if (!G.krzywo) return; G.krzywo = false; pochyl.identity(); odchyl.identity(); ust.pochyl = null; if (G.xr) ust.zastosuj(); glowa.copy(glU); }
-function przechyl() { const a = sc.kat, d = sc.spad || 0; if (!a && !d) return prosto(); if (G.krzywo && a === G.ka && d === G.kd) return; G.krzywo = true; G.ka = a; G.kd = d; const o = sc.os; pochyl.makeTranslation(o.x, o.y, o.z).multiply(_mm.makeRotationZ(-a)).multiply(_mm.makeTranslation(-o.x - d, -o.y, -o.z)); odchyl.copy(pochyl).invert(); if (G.xr) { ust.pochyl = pochyl; ust.zastosuj(); } }
+function przechyl() {
+  const a = sc.kat, d = sc.spad || 0, R = sc.rig; if (!a && !d && !R) return prosto();
+  if (R) { if (G.krzywo && G.kr && _mr.equals(R)) return; _mr.copy(R); G.kr = true; odchyl.copy(R); pochyl.copy(R).invert(); }      /* scena sama podaje, gdzie w pokoju jest przestrzeń widza */
+  else { if (G.krzywo && !G.kr && a === G.ka && d === G.kd) return; G.kr = false; G.ka = a; G.kd = d; const o = sc.os; pochyl.makeTranslation(o.x, o.y, o.z).multiply(_mm.makeRotationZ(-a)).multiply(_mm.makeTranslation(-o.x - d, -o.y, -o.z)); odchyl.copy(pochyl).invert(); }
+  G.krzywo = true; if (G.xr) { ust.pochyl = pochyl; ust.zastosuj(); }
+}
 function przerwij() { sc.zakoncz(); prosto(); G.faza = 'menu'; document.body.classList.remove('gra'); $('start').textContent = J('Start', 'Start'); pokazPanel(); }
 function pokazPanel() { if (!G.xr) return; const f = V(0, 0, -1).applyQuaternion(kamera.quaternion).setY(0).normalize(); panel.mesh.position.copy(glowa).addScaledVector(f, 0.95).add(V(0, -0.12, 0)); panel.mesh.lookAt(glowa.x, glowa.y - 0.05, glowa.z); panel.mesh.visible = true; }
 function menu() {
