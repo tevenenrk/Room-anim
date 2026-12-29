@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import RAPIER from '../vendor/rapier/rapier.mjs';
+const JEDN = { x: 0, y: 0, z: 0, w: 1 };
 import { V, Q, clamp, rnd } from './matma.js';
 
 // Prawdziwy pokój (salon_na_skan.glb), który da się rozwalić. Ściany i sufit są pocięte na komórki Woronoja razem ze wszystkim,
@@ -151,6 +152,16 @@ export class Pokoj {
   }
   // ruchoma część dinozaura: kapsuła między dwoma punktami, spycha meble i gruz
   kapsula(r, pol) { const rb = this.swiat.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -30, 0)); this.swiat.createCollider(RAPIER.ColliderDesc.capsule(pol, r).setFriction(0.6), rb); const o = { rb, r, pol, ustaw: (a, b) => { const c = a.clone().add(b).multiplyScalar(0.5), q = Q().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()), t = rb.translation(); if (Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z) > 1.2) { rb.setTranslation(c, true); rb.setRotation(q, true); } rb.setNextKinematicTranslation(c); rb.setNextKinematicRotation(q); } }; this.kin.push(o); return o; }
+  // co dotyka kuli o środku p i promieniu r: f(k) dla każdej bryły pokoju (mebel, kawałek ściany lub sufitu), której kształt ją przecina
+  wKuli(p, r, f) {
+    const m = this.poUchwycie ||= new Map(this.ciala.filter((k) => k.rb).map((k) => [k.rb.handle, k])), b = this._kula ||= new RAPIER.Ball(1); b.radius = r;
+    this.swiat.intersectionsWithShape(p, JEDN, b, (c) => { const k = m.get(c.parent()?.handle); if (k) f(k); return true; });
+  }
+  // to samo dla bryły ciała k w jej obecnym położeniu (każda z jej brył z osobna)
+  wBryle(k, f) {
+    const m = this.poUchwycie ||= new Map(this.ciala.filter((k) => k.rb).map((k) => [k.rb.handle, k]));
+    for (const c of k.kol) this.swiat.intersectionsWithShape(c.translation(), c.rotation(), c.shape, (d) => { const l = m.get(d.parent()?.handle); if (l && l !== k) f(l); return true; });
+  }
   sasiedzi() {
     const K = this.ciala.filter((k) => k.rodzaj === 'sciana' || k.rodzaj === 'sufit'), R = 0.045; const wierz = K.map((k) => { const w = []; for (let i = 0; i < k.pkt.length; i += 3) w.push(V(k.pkt[i], k.pkt[i + 1], k.pkt[i + 2]).divideScalar(0.96).add(k.p0)); return w; });
     K.forEach((k) => { k.sas = []; }); for (let i = 0; i < K.length; i++) for (let j = 0; j < i; j++) { if (K[i].p0.distanceTo(K[j].p0) > K[i].r + K[j].r + 0.12) continue; const lim = K[i].nazwa === K[j].nazwa ? R : 0.3; let ok = false; for (const a of wierz[i]) { for (const b of wierz[j]) if (a.distanceTo(b) < lim) { ok = true; break; } if (ok) break; } if (ok) { K[i].sas.push(K[j]); K[j].sas.push(K[i]); } } this.murK = K;
