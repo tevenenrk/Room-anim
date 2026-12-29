@@ -108,6 +108,8 @@ export const OLBRZYM = {
     }
     // styk: co dotyka ręki, odrywa się i leci dalej samo; cel chwytu tylko zatrzymuje palce
     const K = ol.K, tr = ob.tr; tr.clear(); for (const t of ob.dot) t[0] = t[1] = t[2] = false; ob.dotDlon = false; let nS = 0, nM = 0, gdzie = null;
+    // widz w dłoni: palce stają na pionowej płycie tej grubości co on, wszystkie na tej samej głębokości, więc żaden nie zagina się przed twarzą
+    if (ob.lalka) { const L = ob.lalka, nx = _a.set(0, 0, 1).applyQuaternion(ob.q), az = L.a.dot(nx); for (const k of K) if (k.i >= 0 && k.i < 4 && Math.abs(k.p.dot(nx) - az) < L.r + k.r && k.p.y > L.a.y - 0.25 && k.p.y < L.b.y + 0.3) ob.dot[k.i][k.j] = true; }
     for (const k of K) { if (k.p.y - k.r > H + 0.6) continue; P.wKuli(k.p, k.r, (b) => { if (ob.pomin.has(b)) { if (k.i >= 0) ob.dot[k.i][k.j] = true; else if (k.j >= 3) ob.dotDlon = true; } else if (!b.wolne && !b.trzymany && !b.ukryte && !tr.has(b)) tr.set(b, k); }); }
     if (ob.trzym) { const kp = ob.kP ||= { p: V(), v: vW, r: 0 }; for (const [k] of ob.trzym) { kp.p.copy(k.p); P.wBryle(k, (b) => { if (!b.wolne && !b.trzymany && !b.ukryte && (!b.pole || b.rodzaj === 'sufit') && !tr.has(b)) tr.set(b, kp); }); } }
     for (const [b, k] of tr) { _a.subVectors(b.p, k.p).normalize(); const sp = Math.min(k.v.length(), 9), pch = 0.5 + 0.25 * sp; if (P.odczep(b, V(k.v.x * 0.6 + _a.x * pch + rnd(-0.3, 0.3), k.v.y * 0.6 + _a.y * 0.4 + rnd(-0.5, 0.1), k.v.z * 0.6 + _a.z * pch + rnd(-0.3, 0.3)))) { gdzie = b.p; if (b.pole) { nS++; this.kurz(b.p.x, b.p.y - 0.05, b.p.z, 3, 0.25); } else nM++; } }
@@ -201,20 +203,38 @@ export const OLBRZYM = {
       if (mur) { const p = mur.p; ob.lot[3] = true; P.przebij(p, 0.8, _e.copy(v0).multiplyScalar(0.45)); for (const k of ob.lot[1]) k.rb.setLinvel({ x: v0.x * 0.35, y: k.rb.linvel().y, z: v0.z * 0.35 }, true); dzw.graj('huk', p, 1.2, { ref: 5 }); dzw.graj('drewno', p, 1.1, { tempo: 0.7, ref: 5 }); this.wibracja(1, 380); for (let n = 0; n < 6; n++) this.kurz(p.x + rnd(-0.4, 0.4), p.y + 0.3, p.z + rnd(-0.4, 0.4), 3, 0.35); }
     }
 
-    // ---- na koniec dłoń zawisa ukosem nad widzem, rozczapierza palce i zamyka się na nim
+    // ---- na koniec dłoń zawisa ukosem nad widzem, rozczapierza palce, nakrywa go od góry i wynosi przez dziurę nad dach.
+    // Tam olbrzym ogląda go z bliska, po czym obraca dłoń tak, że widz ma przed sobą wieżę kościoła nad miastem.
     if (u >= T2) {
-      const t = u - T2, ata = gl((t - 3.3) / 0.5);
+      const t = u - T2, mi = this.mi?.cale ? this.mi : null, T_L = 4.6, T_C = 8.2, T_O = 10.8, T_W = 14.6, T_K = 20.2;
       this.raz('f0', T2, () => { uklad(_a.set(-0.8, -0.6, 0), _b.set(-0.6, 0.8, 0), ob.qAt); this.ol_cel(null, ob.qAt, 2, 2.2); this.ol_palce('rozcap', 0.2, 2.5); ob.rozCel = 1.6; ob.patrz = false; });
-      ob.cel.W.copy(G).add(_a.set(0.92, 0.38, 0).multiplyScalar(lerp(1.5 * s + 0.75, 0, ata))).add(_a.set(0.1, 0.2, 0)).sub(_b.set(0, -0.30 * s, 0.78 * s).applyQuaternion(ob.qAt));
-      if (t < 3.3) for (let i = 0; i < 4; i++) { ob.kpCel[i][0] = -0.14 + 0.07 * Math.sin(t * 3 + i); ob.kpCel[i][1] = 0.14 + 0.08 * Math.sin(t * 3.4 + i * 1.7); }
-      this.raz('f1', T2 + 3.3, () => { ob.wolno = true; ob.om = 10; this.ol_palce('lapie', 0.8, 4.5); ob.rozCel = 1.1; dzw.graj('wrzask', null, 0.9, { rozrzut: 0, tempo: 0.6 }); this.wibracja(1, 600); });
-      this.raz('ryk', T2 + 2.2, () => dzw.graj('rzezi', ol.g.position, 1.4, { tempo: 0.3, ref: 5 })); dzw.petla('serce', 0.9, null, 1.7);
-      if (t > 3.82) { this.mrok = 1; if (t > 3.9 && !ob.koniec) { ob.koniec = true; ob.zywa = false; ol.zero(); this.ol_kapsuly(false); } } if (t > 6.2) return this.dalej();
+      if (t < 3.3) { ob.cel.W.copy(G).add(_a.set(0.92, 0.38, 0).multiplyScalar(1.5 * s + 0.75)).add(_a.set(0.1, 0.2, 0)).sub(_b.set(0, -0.30 * s, 0.78 * s).applyQuaternion(ob.qAt)); for (let i = 0; i < 4; i++) { ob.kpCel[i][0] = -0.14 + 0.07 * Math.sin(t * 3 + i); ob.kpCel[i][1] = 0.14 + 0.08 * Math.sin(t * 3.4 + i * 1.7); } }
+      this.raz('ryk', T2 + 2.2, () => dzw.graj('rzezi', ol.g.position, 1.4, { tempo: 0.3, ref: 5 })); dzw.petla('serce', t < T_C ? 0.9 : 0.5, null, 1.7);
+      // chwyt z góry: wnętrze dłoni nad głową, palce w lewo i w dół po boku widza, nadgarstek po prawej; przód zostaje odsłonięty
+      this.raz('f1', T2 + 3.3, () => { const G0 = ob.G0 = G.clone(); ob.qG = uklad(_a.set(0, 0, -1), _b.set(0, 1, 0), Q()); ob.WG = V(G0.x - 0.1 * s, G0.y + 0.32 + 0.21 * s, G0.z + 0.99 * s - 0.27); ob.wolno = true; this.ol_cel(ob.WG, ob.qG, 9, 9); ob.rozCel = 1.25; dzw.graj('wrzask', null, 0.9, { rozrzut: 0, tempo: 0.6 }); this.wibracja(1, 600); });
+      this.raz('f2', T2 + 3.62, () => { ob.lalka = { r: 0.27, a: V(), b: V() }; ob.owij = true; this.ol_palce('piesc', 0.9, 5); ob.rozCel = 1; dzw.graj('zgniot', null, 0.8, { rozrzut: 0 }); dzw.graj('huk', null, 0.7, { rozrzut: 0, tempo: 0.7 }); this.wibracja(1, 350); });
+      // w mgnieniu, gdy dłoń zasłania wszystko, noc nad dziurą zamienia się w prawdziwe miasto wokół pokoju
+      if (t > 3.74 && t < 3.9) this.mrok = 1; this.raz('f3', T2 + 3.8, () => { if (mi) { ob.wieza = mi.poziomo(ob.G0); mi.widac = true; } });
+      if (ob.G0 && t >= T_L) {
+        const G0 = ob.G0, e = clamp((t - T_L) / (T_C - T_L)), cx = c.x + R + 2.6 * s - (RH * s + 3.4), wz = gl((t - T_O) / (T_W - T_O)), cy = H + 3 * s + 0.3, p = ob.pW ||= V(), q = ob.qW ||= Q();
+        const ex = gl(e / 0.42), ey = 0.11 * gl(e / 0.2) + 0.89 * gl((e - 0.3) / 0.7), zh = c.z - 0.35 * s + 0.27;
+        p.set(lerp(G0.x, c.x - 0.25 * s, ex) + (cx - (c.x - 0.25 * s)) * gl((e - 0.55) / 0.45), lerp(G0.y, cy, ey) + 9 * wz, lerp(G0.z, zh, ex) + (c.z + 0.4 * s - zh) * gl((e - 0.55) / 0.45));
+        if (t > T_C) { p.y += 0.07 * Math.sin((t - T_C) * 1.3) * zak(T_C, T_C + 1.5, t); p.z += 0.05 * Math.sin((t - T_C) * 0.9) * zak(T_C, T_C + 1.5, t); }      /* dłoń żywej istoty nigdy nie stoi całkiem nieruchomo */
+        // obrót najkrótszą drogą: z twarzą w twarz z olbrzymem ku wieży
+        const W = ob.wieza, kat = W ? Math.atan2(-(W.z - p.z), W.x - p.x) : Math.PI / 2; q.setFromAxisAngle(GORA, kat * wz);
+        this.ustawRig(G0, p, q); ob.q.copy(q).multiply(ob.qG); ob.qm.copy(ob.q); ob.cel.q.copy(ob.q); ob.W.copy(ob.WG).sub(G0).applyQuaternion(q).add(p); ob.cel.W.copy(ob.W); ob.vW.set(0, 0, 0);
+        ob.czaszka.y = H + 3.0 * s + 5 * wz; dzw.petla('wiatr', 0.5 * zak(H, H + 2, p.y) + 0.3 * wz, null, 0.9);
+        (ob.uw ||= V()).copy(t < T_O + 0.8 || !W ? (t < T_O + 0.8 ? this.okoP : _a.set(p.x, p.y, p.z - 30)) : _a.set(W.x, p.y - 4, W.z));
+        this.raz('f4', T2 + T_L, () => { dzw.graj('zgrzyt', null, 0.6, { rozrzut: 0, tempo: 0.7 }); this.wibracja(0.7, 400); }); this.raz('f5', T2 + T_C + 0.4, () => dzw.graj('rzezi', this.okoP, 1.5, { tempo: 0.33, ref: 6 })); this.raz('f6', T2 + T_O, () => dzw.graj('jek', this.okoP, 0.8, { tempo: 0.6, ref: 6 }));
+        this.raz('f7', T2 + T_K - 0.9, () => { this.ol_palce('piesc', 1, 1.2); ob.lalka.r = 0.2; dzw.graj('zgniot', null, 1, { rozrzut: 0, tempo: 0.8 }); this.wibracja(1, 900); });
+      }
+      if (ob.lalka) { const G0 = ob.G0, q = ob.qW, p = ob.pW; ob.lalka.a.set(G0.x, 0.1, G0.z); ob.lalka.b.set(G0.x, G0.y + 0.1, G0.z); if (q && t >= T_L) for (const k of [ob.lalka.a, ob.lalka.b]) k.sub(G0).applyQuaternion(q).add(p); }
+      if (t > T_K) { this.mrok = 1; if (t > T_K + 0.1 && !ob.koniec) { ob.koniec = true; ob.zywa = false; ol.zero(); this.ol_kapsuly(false); dzw.petla('wiatr', 0); if (mi) mi.widac = false; } } if (t > T_K + 2.3) return this.dalej();
     }
     this.ol_glowa(dt, u); if (ob.zywa) this.ol_reka(dt);
 
     // światło: po wyrwaniu sufitu lampy ledwo świecą, a przez dziurę wpada zimna poświata, w której ręka rzuca cień
-    const l = 0.8 * j * (1 - 0.72 * wyrw) * (u > 13 ? 0.85 + 0.15 * Math.sin(u * 7) * Math.sin(u * 2.3) : 1); this.nb.visible = u > 12; SW.uLampa.value = 0.5 * l;
+    const l = 0.8 * j * (1 - 0.72 * wyrw) * (u > 13 ? 0.85 + 0.15 * Math.sin(u * 7) * Math.sin(u * 2.3) : 1); this.nb.visible = u > 12 && !this.mi?.widac; SW.uLampa.value = 0.5 * l;
     if (wyrw > 0) { const Lp = _a.set(c.x + 0.3, H + 1.5, c.z); swiatlo(0, Lp, 1.0 * wyrw, 1.3 * wyrw, 1.9 * wyrw, 0.05); U.uCienS.value = 0.94; this.cien.ustaw(Lp, _b.set(c.x - 0.2, 0, c.z), 118); swiatlo(1, this.L0, 1.25 * l, 1.2 * l, 1.1 * l, 0.17); swiatlo(2, _b.set(c.x, H - 0.7, c.z), 0.5 * wyrw, 0.42 * wyrw, 0.3 * wyrw, 0.5); U.uAmbS.value.setRGB(0.4, 0.46, 0.6); } else this.sufitowe(l);
   },
 };
