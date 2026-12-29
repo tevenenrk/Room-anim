@@ -9,7 +9,7 @@ export class Woz {
   constructor({ korzen, scene, ulice }) {
     this.ul = ulice; this.A = new Auto(); korzen.add(this.A.g); this.korzen = korzen; this.stan = null; this.w = false; this.widok = 'srodek'; this.ogl = { k: 0, p: 0 }; this.oko = V(); this.droga = null;
     this.sl = new THREE.DirectionalLight(0xffffff, 1.9); this.hem = new THREE.HemisphereLight(0xffffff, 0x444444, 1.5); this.sl.visible = this.hem.visible = false; scene.add(this.sl, this.hem);      // tylko auto ma materiały, które biorą światła sceny
-    this.grunt = (x, z) => this.ul.podl(x, z); this.blok = (x, z) => this.ul.odl(x, z) < 0.2;
+    this.grunt = (x, z) => this.ul.podl(x, z); this.blok = (x, z) => { const d = this.ul.odl(x, z); return d < 0.2 && !this.rozb?.przejezdne(x, z, d); };      // lampa czy słupek nie zatrzyma auta, ściana i drzewo tak
   }
   get jest() { return !!this.stan; }
   get p() { return this.A.p; }
@@ -18,7 +18,7 @@ export class Woz {
   miesci(x, z, kurs) { return this.A.wolne(x, z, kurs, this.grunt, this.blok, WODA); }
   // droga pod gracza: fala po kratce 2 m od miejsca postoju, po jezdni (blisko celu także po placu); auto startuje 45–75 m dalej, za rogiem, jeśli się da
   wezwij(px, pz) {
-    const u = this.ul, N = Math.floor(ZAS / KR), n = 2 * N + 1, wolna = (x, z) => u.odl(x, z) > 1.45 && u.podl(x, z) > WODA, C = [];
+    const u = this.ul, N = Math.floor(ZAS / KR), n = 2 * N + 1, wolna = (x, z) => u.odl(x, z) > 1.45 && u.podl(x, z) > WODA && !this.rozb?.blisko(x, z, 1.25), C = [];
     // kandydaci na miejsce postoju: najpierw cokolwiek wolnego 4–8 m od gracza, potem najbliższa jezdnia
     for (const jezd of [false, true]) { let jest = false; for (let r = 4; r <= (jezd ? 30 : 8) && !jest; r += 2) for (let i = 0; i < 16 && !jest; i++) { const a = i / 16 * 6.2832, x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r; if (wolna(x, z) && (!jezd || u.jezdnia(x, z))) { C.push([x, z]); jest = true; } } }
     let naj = null; for (const cel of C) { const w = this.fala(cel, N, n, wolna); if (!naj || w.najd > naj.najd) naj = w; if (w.najd >= 24) break; } if (!naj) return false; const { cel, Rd, start, najd } = naj, poz = (i) => [cel[0] + (i % n - N) * KR, cel[1] + (Math.floor(i / n) - N) * KR];

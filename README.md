@@ -271,8 +271,19 @@ i otwiera się wtedy na pełnym ekranie, poziomo. Nie działa bez sieci: makiety
 
 **Auto na wezwanie** (obie makiety, także bez `?gra`). Na spacerze „Przywołaj auto” (klawisz J) wyznacza drogę po jezdni do miejsca 4–8 m od Ciebie; auto startuje do 75 m dalej, podjeżdża i hamuje,
 także przed Tobą, gdy staniesz mu na drodze. Gdy stoi, „Wsiądź do auta” (F) sadza Cię za kierownicą. Jazda: W/S i A/D, na telefonie lewy krążek to gaz i hamulec, prawy to skręt, w goglach prawa gałka
-albo spusty. „Zmień widok” (C, w goglach A/X) przełącza kabinę i widok zza auta, „Wysiądź z auta” (F) stawia Cię przy drzwiach. Auto zatrzymują budynki, słupki, drzewa i woda według mapy chodzenia.
+albo spusty. „Zmień widok” (C, w goglach A/X) przełącza kabinę i widok zza auta, „Wysiądź z auta” (F) stawia Cię przy drzwiach. Auto zatrzymują budynki, murki, drzewa, zaparkowane samochody i woda według mapy chodzenia.
 Ruch uliczny omija stojące auto, ale podjeżdżające i prowadzone auto przenika przez inne samochody. Kod: `src/makieta/woz.js`, bryła i fizyka jazdy z `src/bohater/auto.js`.
+
+**Kierownica na telefonie.** Na ekranie dotykowym w aucie jest kierownica (kręci się palcem, po puszczeniu wraca) i dwa pedały: przód i tył, czyli hamulec. Przycisk „Sterowanie” przełącza na dwa krążki i z powrotem,
+a wybór zostaje w pamięci przeglądarki. Na telefonie jazda zaczyna się od widoku zza auta. Kod: `src/makieta/kierownica.js`.
+
+**Rozjeżdżanie.** Auto przewraca lampy, znaki, słupki, kosze, ławki, donice, rowery, potykacze, skrzynki, wiaty przystanków i inne drobne rzeczy. Trafiony przedmiot znika z siatki miasta, a jego własne trójkąty
+rozpadają się na luźne bryły (do czterech, na telefonie i w goglach do trzech), które lecą, odbijają się i zostają na ulicy. Naraz leży najwyżej 26 kawałków, na telefonie i w goglach 16. Przedmiot wraca na miejsce,
+gdy gracz oddali się o ponad 190 m. Pomniki i rzeźby w Kołobrzegu są z tego wyłączone. Cień przewróconej lampy może zostać na ziemi do zmiany pory dnia. Kod: `src/makieta/rozbite.js`, a listę przedmiotów
+wbudowanych w bryły miasta (`rozbijane.json.gz`) liczy `narzedzia/kolobrzeg/rozbijane.mjs`; trzeba ją policzyć ponownie po każdej zmianie `bryly.bin`.
+
+**Przechodnie i auto.** Potrąceni przewracają się jak lalki, bez krwi; po lekkim potrąceniu wstają i uciekają, po mocnym leżą, aż gracz odjedzie. Ludzie do 34 m od zdarzenia uciekają biegiem od auta,
+siedzący najpierw wstają. Gdy auto oddali się od nich o około 60 m, idą dalej normalnie, a nowi przechodnie znów się pojawiają. Jeśli auto zostaje na miejscu, spokój wraca po około 45 s. Kod: `wypadki`, `panika` i `krokU` w `src/makieta/ludzie.js`.
 
 **Śmigłowiec na wezwanie.** Pieszo albo z auta „Przywołaj śmigłowiec” (H): maszyna sama startuje, leci nad dachami i siada na najbliższym wolnym miejscu co najmniej 9 m od Ciebie
 (to samo szukanie lądowiska co przy „Wyląduj”). Podpowiedź mówi, ile metrów dalej wyląduje. Przycisk zastąpił dawne „Wróć do śmigłowca”, które przenosiło gracza.
