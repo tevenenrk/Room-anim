@@ -24,7 +24,7 @@ export async function wszystkiePokoje() {
 export const pokojTu = (k) => { const a = MAG.aktywny() || 'salon', t = TRYBY[k]?.tylko; return !t || t.includes(a) ? a : t[0]; };
 export const wybierzPokoj = (id) => MAG.ustawAktywny(id === 'salon' ? null : id);
 const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => location.pathname.endsWith('/' + plik(TRYBY[k].u)));
-export const adresMenu = () => MENU + (!tu ? '#pokoje' : TRYBY[tu].mak ? '#makiety' : '#pokoj=' + encodeURIComponent(pokojTu(tu)));
+export const adresMenu = () => new URLSearchParams(location.search).has('gra') ? './gra.html' : MENU + (!tu ? '#pokoje' : TRYBY[tu].mak ? '#makiety' : '#pokoj=' + encodeURIComponent(pokojTu(tu)));
 for (const b of document.querySelectorAll('[data-tryby]')) b.addEventListener('click', () => { location.href = adresMenu(); });
 
 // ---------- to samo menu na tabliczce w goglach ----------

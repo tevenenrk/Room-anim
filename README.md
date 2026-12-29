@@ -18,6 +18,8 @@ Everything is available in English: use the *English* button or add `?lang=en` t
 
 Pokoje są zapisane tylko w przeglądarce, w której powstały. To samo menu jest na tabliczce w goglach pod przyciskiem *Menu*.
 
+Same makiety, bez pokoi, mają osobny adres: `gra.html` (opis niżej, „Gra: same makiety”).
+
 ## Pokój w dżungli (dinozaury)
 
 Stoisz w swoim pokoju, a jego model leży dokładnie na prawdziwych ścianach.
@@ -260,6 +262,23 @@ Teren pod latarnią jest wyrównany w `podloze.py`: dane wysokościowe mają tam
 - Dane: © autorzy OpenStreetMap (ODbL), Overture Maps Foundation; teren: Mapterhorn z danych GUGiK; drzewa: Meta Canopy Height v2 (CC BY 4.0);
   wysokości: GlobalBuildingAtlas, TUM
 - Opisy miejsc: rowery.wzp.pl, eturystyka.wzp.pl, structurae.net, kolobrzeg.eu, lokopernik.pl, bryla.pl, Wikipedia (molo, latarnia, katedra); mosty: Wikimedia Commons (Bridges in Kołobrzeg), informacje.kolobrzeg.pl, ulica Zygmuntowska: fotopolska.eu (strona ulicy i jej obiektów), zabytki.kolobrzeg.eu (baza zabytków, domy mieszkalne); fotopolska.eu
+
+## Gra: same makiety
+
+`gra.html` to osobne wejście bez pokoi: dwie karty, Kołobrzeg i Prenzlau. Otwierają te same strony makiet z dopiskiem `?gra` (`kolobrzeg.html?gra`, `makieta.html?gra`): nie ma wtedy pokoju wokół stołu,
+przycisku „W moim pokoju” ani menu pokoi w goglach, a „‹ Menu” wraca do `gra.html`. Strona ma manifest (`gra.webmanifest`, ikony w `assets/gra`), więc na Androidzie da się ją dodać do ekranu głównego
+i otwiera się wtedy na pełnym ekranie, poziomo. Nie działa bez sieci: makiety są za duże, żeby je trzymać w pamięci telefonu.
+
+**Auto na wezwanie** (obie makiety, także bez `?gra`). Na spacerze „Przywołaj auto” (klawisz J) wyznacza drogę po jezdni do miejsca 4–8 m od Ciebie; auto startuje do 75 m dalej, podjeżdża i hamuje,
+także przed Tobą, gdy staniesz mu na drodze. Gdy stoi, „Wsiądź do auta” (F) sadza Cię za kierownicą. Jazda: W/S i A/D, na telefonie lewy krążek to gaz i hamulec, prawy to skręt, w goglach prawa gałka
+albo spusty. „Zmień widok” (C, w goglach A/X) przełącza kabinę i widok zza auta, „Wysiądź z auta” (F) stawia Cię przy drzwiach. Auto zatrzymują budynki, słupki, drzewa i woda według mapy chodzenia.
+Ruch uliczny omija stojące auto, ale podjeżdżające i prowadzone auto przenika przez inne samochody. Kod: `src/makieta/woz.js`, bryła i fizyka jazdy z `src/bohater/auto.js`.
+
+**Śmigłowiec na wezwanie.** Pieszo albo z auta „Przywołaj śmigłowiec” (H): maszyna sama startuje, leci nad dachami i siada na najbliższym wolnym miejscu co najmniej 9 m od Ciebie
+(to samo szukanie lądowiska co przy „Wyląduj”). Podpowiedź mówi, ile metrów dalej wyląduje. Przycisk zastąpił dawne „Wróć do śmigłowca”, które przenosiło gracza.
+
+**Telefon.** Na niskim ekranie (telefon poziomo) krążki są w dolnych rogach, panel jest węższy i bez suwaka godziny w czasie gry, przyciski są mniejsze. Jest przycisk „Pełny ekran”.
+Na ekranach dotykowych obraz liczy się najwyżej w 1,5 piksela na piksel CSS, a gdy klatki trwają ponad 27 ms, strona sama zmniejsza rozdzielczość, potem upraszcza miasto (`jakoscE()` w `src/makieta/main.js`).
 
 ## Magiczny pokój
 
