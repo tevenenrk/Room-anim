@@ -2,7 +2,7 @@
 import { J } from '../jezyk.js';
 const gl = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const PRENZLAU = {
-  id: 'makieta', nazwa: 'Prenzlau', podpis: 'Uckermark · 1 : 1000', kat: './assets/makieta/', SX: 1000, SZ: 1580, SRODKI: [[0, 0], [1000, 0], [1000, -1580], [2000, -1420]], okoC: [800, -380],
+  id: 'makieta', nowa: true, nazwa: 'Prenzlau', podpis: 'Uckermark · 1 : 1000', kat: './assets/makieta/', SX: 1000, SZ: 1580, SRODKI: [[0, 0], [1000, 0], [1000, -1580], [2000, -1420]], okoC: [800, -380],
   wieza: [19, 98, -135], cienY: [10, 45], cienN: 3072, ptaki: [10, -135], kafelG: (x, z) => (x < -260 ? 0 : x < 0 ? 1 : x < 260 ? 2 : 3) + 4 * Math.max(0, Math.min(5, Math.floor((z + 790) / 260))), bliskie: 160,
   cel: [60, 26, 60], celD: 1.9, calosc: { c: [760, 24, -640], k: [0.35, -0.30], d: [5.6, 4.0] }, przesun: [-490, 2260, -2080, 780], przod: [0, 0.79], celSkali: [40, 14, 20, 120],
   nogi: [[-0.47, 0.76], [0.47, 0.76], [0.60, 0.26], [1.00, -0.24], [1.70, -0.83], [2.18, -1.40], [2.25, -2.04], [1.56, -1.97], [1.03, -1.43], [0.59, -0.79], [-0.47, -0.76]], cienStolu: [-1100, -2700, 0.9, -0.7], tabl: [0, 790], ulice: [450, 740],

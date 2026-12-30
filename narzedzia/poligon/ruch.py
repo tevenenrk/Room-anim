@@ -1,6 +1,8 @@
 # Nagrania ruchu CMU (BVH) → baza klatek dla szkieletu postaci z gry: assets/ludzie/ruch.bin.gz
 # Użycie: python ruch.py <katalog cmu-mocap/data> <wyjście>. Nagrania: mocap.cs.cmu.edu (wolno używać i rozpowszechniać), BVH: B. Hahne.
 import sys, os, json, gzip, struct
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import skoki
 import numpy as np
 from multiprocessing import Pool
 from scipy.spatial.transform import Rotation as Rot
@@ -23,10 +25,13 @@ KLIPY = [
  ('16_37',0,0,99),('16_39',0,0,99),('16_41',0,0,99),('16_43',0,0,99),('16_51',0,0,99),('16_53',0,0,99),('16_57',0,0,99),
  # osobne klipy: wstawanie z pleców (1) i z brzucha (2), przycięte do chwili, w której człowiek zaczyna się podnosić; 3: utykanie, dobierane tylko rannym
  ('140_08',1,1.9,99),('140_09',1,1.2,99),('113_08',1,10.5,15.2),('140_01',2,1.3,99),('140_02',2,1.9,99),('139_16',2,1.35,99),('139_17',2,1.6,99),
+ # 5: skoki prowadzone przez grę (akro.js): w biegu, w miejscu, lądowanie po zeskoku, przewrót
+ ('127_28',5,.40,1.75),('118_01',5,3.22,4.75),('82_02',5,10.48,11.7),('128_10',5,.75,2.55),
  ('139_19',3,.8,8),('139_20',3,.7,12),('139_22',3,.8,11),('139_23',3,1.4,12.4),
 ]
 # równy bieg na wprost: jeden cykl (od klatki, długość) zapętlony bez szwu; KARA: nagrania, po które sięga się niechętnie (biegacz mocno ugięty w kolanach)
 CYKLE = {'104_37': (7, 23), '104_48': (2, 20), '143_01': (2, 15)}; KARA = {'127': 3, '104_53': 2, '104_54': 2}
+NAZWY = {'127_28': 'skokb', '118_01': 'skokm', '82_02': 'laduje', '128_10': 'przewrot'}; LOT = {'127_28': (.52, 1.20), '118_01': (3.42, 3.95)}      # lot: od, do; w tym czasie wysokość liczy gra
 def petla(A, a, T):
     out = []
     for nr, x in enumerate(A):
@@ -102,6 +107,8 @@ def klip(a):
     # stopy względem korzenia (do cech i przytrzymania), w długościach nogi
     fo = [];
     for q in st: a = kos[q]; dx = a[:, 0] - rp[:, 0]; dz = a[:, 2] - rp[:, 1]; fo.append(np.stack([(c * dx - s * dz) / L, (a[:, 1] - ziem) / L, (s * dx + c * dz) / L], 1))
+    if nz in LOT:
+        a, b = LOT[nz]; t = np.arange(1, F + 1) / 30; ar = np.where((t > a) & (t < b), .5 * 9.81 * (t - a) * (b - t), 0) / L; st0 = np.minimum(kos['Left'][:, 1], kos['Right'][:, 1]) - ziem - .10; hp[:, 1] -= ar; hp[:, 1] += gau(np.maximum(0, ar - np.maximum(0, st0) / L), 1.5)      # stopy nie schodzą poniżej poziomu, który liczy gra
     a0 = max(3, int(t0 * 30)); b0 = min(F - 3 * (typ in (0, 3)), int(t1 * 30)); sl = slice(a0, b0)
     return nz, typ, Q[sl], hp[sl], V[sl], st_[sl], np.concatenate(fo, 1)[sl], L
 def main():
@@ -112,6 +119,9 @@ def main():
     for nz, typ, Q, hp, V, st, fo, L in W:
         if typ in (1, 2): continue
     A = []
+    SK_, szk = skoki.klipy(G0); OKR = {}
+    for nz, F, okres in SK_:
+        n_ = len(F); Q = np.stack([np.stack([Rot.from_matrix(f[0][b]).as_quat() for b in KOSCI]) for f in F]); W.append((nz, 5, Q, np.stack([f[1] for f in F]), np.zeros((n_, 3)), np.zeros((n_, 2), np.uint8), np.zeros((n_, 6)), 1.)); OKR[nz] = okres
     for nz, typ, Q, hp, V, st, fo, L in W:
         if nz in CYKLE: Q, hp, V, st, fo = petla((Q, hp, V, st, fo), *CYKLE[nz])
         for b in (3, 4):
@@ -121,8 +131,8 @@ def main():
             q = Q[:, b]; 
             for i in range(1, len(q)):
                 if q[i] @ q[i - 1] < 0: q[i] = -q[i]
-            sg = 0.9 if b in (8, 12) else 0.6; q = gau(q, sg, axis=0, mode='nearest'); Q[:, b] = q / np.linalg.norm(q, axis=1, keepdims=True)
-        K.append(dict(n=nz, t=typ, a=n, f=len(Q), **({'p': CYKLE[nz][1]} if nz in CYKLE else {}), **{'w': w for p, w in KARA.items() if nz.startswith(p)})); n += len(Q); A.append((Q, hp, V, st, fo))
+            sg = 0.9 if b in (8, 12) else 0.6; tr = 'wrap' if OKR.get(nz) else 'nearest'; q = np.concatenate([w := gau(q[:-1] if tr == 'wrap' else q, sg, axis=0, mode=tr)] + ([w[:1] * np.sign(np.sum(w[0] * w[-1]))] if tr == 'wrap' else [])); Q[:, b] = q / np.linalg.norm(q, axis=1, keepdims=True)
+        K.append(dict(n=NAZWY.get(nz, nz), t=typ, a=n, f=len(Q), **({'p': CYKLE[nz][1]} if nz in CYKLE else {}), **{'w': w for p, w in KARA.items() if nz.startswith(p)})); n += len(Q); A.append((Q, hp, V, st, fo))
     c = [np.concatenate(x) for x in zip(*A)]; c[3] = c[3].astype(np.uint8); op = dict(kosci=KOSCI, fps=30, n=n, klipy=K, sq=8191, sp=8192, sv=2048); h = json.dumps(op).encode(); h += b' ' * ((4 - len(h) % 4) % 4)
     i16 = lambda x, s: np.clip(np.round(x * s), -32767, 32767).astype('<i2')
     # kanałami, a nie klatkami: lepiej się pakuje

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Co chwilę szukana jest w bazie klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma się ruszyć; przejście między klatkami wygasza się samo.
 // Na końcu stopy, które stoją, zostają przytrzymane w miejscu i dopasowane do krawężników oraz schodów.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), kat = (a) => a - Math.round(a / 6.283185307) * 6.283185307, OSY = V(0, 1, 0);
-const NC = 27, CZ = [10, 20, 30], BL = 16;
+const PETLE = new Set(['spada', 'lotc', 'spad', 'kraul', 'trzyma']), NC = 27, CZ = [10, 20, 30], BL = 16;
 export const NAG = { baza: null, wl: false, stopy: true, tempo: 1, sila: 1 };      // wl: ruch z nagrań włączony, stopy: przytrzymanie stóp
 
 class Baza {
@@ -31,6 +31,7 @@ class Baza {
     this.S = []; this.SU = []; for (const k of this.K) if (!k.t || k.t === 3) { const e = (k.b - 5) * 3, kon = k.p ? k.a + k.p : k.b - (Math.hypot(v[e], v[e + 1]) > 1 ? 7 : 26);      /* gdzie nagranie kończy się staniem, dalszy ciąg jest nieznany, więc tam się nie skacze */
       for (let a = k.a; a < kon; a += BL) { const b = Math.min(kon, a + BL), lo = new Float32Array(NC).fill(1e9), hi = new Float32Array(NC).fill(-1e9); for (let i = a; i < b; i++) for (let d = 0; d < NC; d++) { const x = C[i * NC + d]; if (x < lo[d]) lo[d] = x; if (x > hi[d]) hi[d] = x; } (k.t ? this.SU : this.S).push({ a, b, lo, hi, k: k.nr }); } }
   }
+  akro(n, lus = false) { const M = this.KA ||= new Map(), k = n + (lus ? '-' : ''); let e = M.get(k); if (e === undefined) { e = this.K.find((q) => q.t === 5 && q.n === n && q.lus === lus) || null; if (e) e.pet = PETLE.has(n); M.set(k, e); } return e; }
   koszt(z, i) { const C = this.c, o = i * NC; let s = 0; for (let d = 0; d < NC; d++) { const x = z[d] - C[o + d]; s += x * x; } return s; }
   // z: cechy szukane (już z wagami), kara(nr klipu): upodobania osoby, od: koszt, od którego warto przeskoczyć
   szukaj(z, kara, od, S = this.S) {
@@ -58,8 +59,14 @@ export class Ruchacz {
     for (let b = 0; b < T.length; b++) { _q.copy(this.R[b]).multiply(_q1.copy(T[b]).invert()); wek(_q, this.D[b]); _q.copy(T2[b]).multiply(_q1.copy(T[b]).invert()); wek(_q, _a).multiplyScalar(fps); if (this.start) { this.D[b].set(0, 0, 0); this.DV[b].set(0, 0, 0); } else this.DV[b].copy(this.WV?.[b] || _a).sub(_a).clampLength(0, 12); } if (this.start) { this.dh.set(0, 0, 0); this.dhv.set(0, 0, 0); } else { this.dh.copy(this.h).sub(h1); this.dhv.copy(this.hV || hv).sub(hv).clampLength(0, 2); } this.i = ni; this.u = 0; this.start = false; this.skokow = (this.skokow || 0) + 1;
   }
   // vx, vz: prędkość teraz, cx, cz: prędkość, do której dąży (świat, m/s), kc: dokąd ma być zwrócona, tau: jak szybko się rozpędza
+  // ruch prowadzony z zewnątrz (skoki, pływanie, spadochron: akro.js). a: { n: nazwa, t: sekundy, lus: odbicie, q: dodatkowy obrót wokół bioder }
+  prowadz(dt, c, a) {
+    const B = this.b, kl = B.akro(a.n, a.lus); if (!kl) return false; const d = kl.b - kl.a - 1; let f = Math.max(0, a.t * B.fps); if (kl.pet) f %= d; else f = Math.min(f, d - 0.001); const nowy = this.akr !== kl; if (nowy) { this.skocz(kl.a + Math.floor(f)); this.akr = kl; this.miekko = a.miekko ?? 0.35; }
+    this.i = kl.a + Math.floor(f); this.u = f - Math.floor(f); this.k = c.k; this.x = this.zz = 0; this.osobny = null; this.t = 0; for (const n of this.noga) { n.stoi = false; n.of.set(0, 0, 0); } this.dyS = 0; this.obn = 0; this.dalej(dt, c, 0);
+    const q = this.aq ||= Q(), h = this.ah ||= V(); if (a.q) { q.copy(a.q); for (const r of this.R) r.premultiply(q); h.set(this.h.x, this.h.y - 0.93 / this.L, this.h.z).applyQuaternion(q); this.h.set(h.x, h.y + 0.93 / this.L, h.z); } return true;
+  }
   krok(dt, c, vx, vz, cx, cz, kc, tau, co) {
-    const B = this.b, s1 = 1 / (this.L * c.skala), si = Math.sin(this.k), co_ = Math.cos(this.k); dt *= NAG.tempo; this.t -= dt; const kl = B.K[B.kl[this.i]]; let kon = !kl.p && this.i >= kl.b - (kl.t === 1 || kl.t === 2 ? 32 : 2);
+    const B = this.b, s1 = 1 / (this.L * c.skala), si = Math.sin(this.k), co_ = Math.cos(this.k); dt *= NAG.tempo; this.t -= dt; const kl = B.K[B.kl[this.i]]; let kon = !kl.p && this.i >= kl.b - (kl.t === 1 || kl.t === 2 ? 32 : 2); if (this.akr) { this.akr = null; this.osobny = null; this.miekko = 0.3; kon = true; }
     const zm = Math.hypot(cx - (this.cx ?? cx), cz - (this.cz ?? cz)) > 0.8 || Math.abs(kat(kc - (this.kc ?? kc))) > 0.6; if (this.osobny) { if (kon) { this.osobny = null; } else { const o = this.i * 3, w = this.szyb || 1; this.dalej(dt, c, w); this.k = kat(this.k + B.v[o + 2] * w * dt); this.wsx = (this.wsx || 0) + (co_ * B.v[o] + si * B.v[o + 1]) / s1 * w * dt; this.wsz = (this.wsz || 0) + (-si * B.v[o] + co_ * B.v[o + 1]) / s1 * w * dt; return; } }
     if (this.t <= 0 || kon || zm && this.t < co - 0.05 || this.start) {
       this.t = co; this.cx = cx; this.cz = cz; this.kc = kc; const z = this.z, C = B.c, o = this.i * NC, W = B.W; for (let d = 0; d < 15; d++) z[d] = C[o + d];
@@ -93,18 +100,18 @@ export function naloz(c, dt, dal) {
   const b = c.b, r = c.ruch ||= new Ruchacz(c, NAG.baza), P = c.P, R = c.R, i = b.i, wdo = c.poza ? c.poza.d : 0, wgr = c.poza ? c.poza.g : 0, wkl = c.poza ? c.poza.k ?? wgr : 0, sd = zak(c.siad * 1.0); const wN = (1 - sd) * NAG.sila; if (wN < 0.01) { c.dkN = c.dxN = c.dzN = 0; r.start = true; r.k = c.k; return; }
   // skąd i dokąd idzie
   let vx = c.vS?.x, vz = c.vS?.z; if (vx === undefined) { const k = c.k + (c.kn || 0); vx = Math.sin(k) * c.v; vz = Math.cos(k) * c.v; } const cel = c.celS, cx = cel ? cel.x : vx, cz = cel ? cel.z : vz, tau = c.tauS || 0.25; if (Math.abs(kat(r.k - c.k)) > 2.6 && Math.hypot(vx, vz) < 0.2 && !c.gracz) r.k = c.k;
-  r.krok(dt, c, vx, vz, cx, cz, c.kS ?? c.k, tau, c.gracz ? 0.10 : dal ? 0.42 : 0.26);
+  const ak = c.akro && r.prowadz(dt, c, c.akro); if (!ak) r.krok(dt, c, vx, vz, cx, cz, c.kS ?? c.k, tau, c.gracz ? 0.10 : dal ? 0.42 : 0.26);
   const wn = wN * (1 - wdo), wt = wN * (1 - wkl), H = r.h, L = r.L, mk = (n) => R[i[n]], nag = (n) => r.R[r.b.kosci.indexOf(n)]; const I = r.IX ||= Object.fromEntries(r.b.kosci.map((k, j) => [k, j])), N = (n) => r.R[I[n]];
   c.dkN = kat(r.k - c.k) * wn; { const s = Math.sin(c.k), q = Math.cos(c.k); c.dxN = r.x * wn; c.dzN = r.zz * wn; void s; void q; }
   const gl0 = _qk.copy(R[i.glowa]).invert().clone(), oczy = [i.okoL, i.okoP].map((e) => gl0.clone().multiply(R[e])), rece = [0, 1].map((j) => { const B = b.B[j], q = R[B.i.dlon].clone().invert(); return [B.i.palce, B.i.konce, B.i.wsk, B.i.wskk, B.i.kciuk].map((e) => [e, q.clone().multiply(R[e])]); }), szp = [0, 1].map((j) => { const B = b.B[j]; return V().copy(P[B.i.ramie]).sub(P[i.klatka]); }); void mk; void nag; void szp;
   // tułów, miednica
   const srU = b.srBiodro, udoSr = _a.copy(b.p0[i.udoL]).add(b.p0[i.udoP]).multiplyScalar(0.5).sub(b.p0[0]); _b.set(H.x * L, H.y * L + b.B[0].kostka, H.z * L); void srU; const q0 = _q2.copy(R[0]).slerp(N('miednica'), wn); _c.copy(udoSr).applyQuaternion(q0); _b.sub(_c); P[0].lerp(_b, wn); R[0].copy(q0);
-  const oba = (n, w) => R[i[n]].slerp(N(n), w); oba('brzuch', wt); oba('klatka', wt); const pat = c.patrz ? 0.25 : 0.72; oba('szyja', wt * (0.4 + 0.6 * pat)); oba('glowa', wt * pat);
+  const oba = (n, w) => R[i[n]].slerp(N(n), w); oba('brzuch', wt); oba('klatka', wt); const pat = ak ? 1 : c.patrz ? 0.25 : 0.72; oba('szyja', wt * (0.4 + 0.6 * pat)); oba('glowa', wt * pat);
   for (let j = 0; j < 2; j++) { const s = j ? 'P' : 'L', B = b.B[j], h = c.H[j], w = wN * (1 - Math.max(h.g, wgr, c.wskazW > 0.01 && j === (c.wskazJ ?? 1) ? c.wskazW : 0)); for (const n of ['bark', 'ramie', 'lokiec', 'dlon']) R[B.i[n]].slerp(N(n + s), n === 'bark' ? w * (1 - wkl) : w); for (const n of ['udo', 'kolano', 'stopa', 'noski']) R[B.i[n]].slerp(N(n + s), wn); }
   // z obrotów kości nowe miejsca stawów
   const fk = (j) => { const p = b.r[j]; P[j].copy(b.p0[j]).sub(b.p0[p]).applyQuaternion(R[p]).add(P[p]); }; fk(i.brzuch); fk(i.klatka); fk(i.szyja); fk(i.glowa); R[i.okoL].copy(R[i.glowa]).multiply(oczy[0]); R[i.okoP].copy(R[i.glowa]).multiply(oczy[1]); fk(i.okoL); fk(i.okoP);
   for (let j = 0; j < 2; j++) { const B = b.B[j]; for (const n of ['bark', 'ramie', 'lokiec', 'dlon', 'udo', 'kolano', 'stopa', 'noski']) fk(B.i[n]); for (const [e, q] of rece[j]) R[e].copy(R[B.i.dlon]).multiply(q); for (const [e] of rece[j]) fk(e); }
-  if (wn > 0.5 && dal < 2 && !c.M) stopy(c, r, dt, wn); else for (const n of r.noga) n.stoi = false;
+  if (wn > 0.5 && dal < 2 && !c.M && !ak) stopy(c, r, dt, wn); else for (const n of r.noga) n.stoi = false;
 }
 // stojąca stopa nie ślizga się, a pod każdą liczy się prawdziwa wysokość ziemi
 function stopy(c, r, dt, wn) {

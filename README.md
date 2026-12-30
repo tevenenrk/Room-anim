@@ -287,8 +287,15 @@ autem albo śmigłowcem rozstępują się w shaderze (`ROZSTAP` w `src/makieta/d
 W Rozwałce „Ludzie przed autem: zawsze zdążą uciec” sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Tam też wybiera się policję (*bez policji*, *łagodna*, *zwykła*, *zawzięta*) i nieśmiertelność: nic nie odbiera zdrowia, ale auto nadal może przewrócić gracza, a policja go zatrzymać. W goglach oba przełączniki są na tablicy.
 Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
 
-**Wersja gry** (Kołobrzeg; Ustawienia albo `gra.html`, a w adresie `?wersja=stara` lub `?wersja=nowa`). *Nowa*, domyślna, ma to, co wcześniej tylko Poligon: ruch z nagrań, upadki na prawach fizyki i dokładne auta. *Poprzednia* to ruch liczony i prostsze auta sprzed tych zmian.
+**Wersja gry** (Kołobrzeg i Prenzlau; Ustawienia albo `gra.html`, a w adresie `?wersja=stara` lub `?wersja=nowa`). *Nowa*, domyślna, ma to, co wcześniej tylko Poligon: ruch z nagrań, upadki na prawach fizyki i dokładne auta, a do tego skoki, pływanie i spadochron. *Poprzednia* to ruch liczony i prostsze auta sprzed tych zmian.
 Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamknie się nagle, następnym razem strona proponuje poprzednią wersję, a po drugim razie z rzędu włącza ją sama; tak samo, gdy błąd powtarza się klatka po klatce. Kod: `src/makieta/wersja.js`, miasto włącza się polem `nowa` w `src/makieta/miasta.js`.
+
+**Skoki, dachy, woda i spadochron** (tylko nowa wersja gry; `src/makieta/akro.js`). Skok: przycisk SKOK na telefonie, spacja na komputerze, X na lewym kontrolerze albo „Skok” na tablicy w goglach.
+- Przed barierką lub niskim murkiem postać przeskakuje na drugą stronę, a na mur, auto i inne rzeczy do ok. 2,7 m wspina się. Gdy nic nie stoi na drodze, zwyczajnie skacze.
+- Śmigłowiec ląduje na każdym płaskim dachu. Po dachu się chodzi i można z niego zeskoczyć: do ok. 3 m postać ląduje na nogach, wyżej robi przewrót, a z dużej wysokości pada i po chwili wstaje.
+- Do wody skacze się z brzegu (z rozbiegu na głowę) albo wchodzi z plaży. Postać pływa kraulem, a w miejscu utrzymuje się na wodzie. Na brzeg wychodzi sama, gdy się do niego podpłynie, albo po naciśnięciu skoku.
+- „Wyskocz” w locie (F na komputerze) to skok ze śmigłowca; maszyna sama szuka miejsca i siada. Skok otwiera spadochron, stery go skręcają, a cofnięcie hamuje przed ziemią. W trybie Zwiedzanie czasza w razie czego otwiera się sama.
+- Zderzenia liczą się z widocznych brył (`src/makieta/kolizje.js`), w kawałkach 32 × 32 m przygotowywanych po jednym przed graczem. Plusk i kręgi na wodzie: `src/makieta/plusk.js`; czasza, linki i dźwięki: `src/makieta/spadochron.js`.
 
 **Dwa tryby** (przycisk „Tryb” na górze ekranu, w Ustawieniach, na tablicy w goglach i na stronie `gra.html`; wybór zostaje w pamięci przeglądarki, a `?tryb=rozwalka` w adresie go nadpisuje).
 *Zwiedzanie* jest domyślne i bez przemocy: nie ma broni, bójek ani kradzieży, a ludzie zawsze zdążą uciec przed autem. *Rozwałka* włącza wszystko poniżej. Bez krwi: ludzie przewracają się jak lalki.
@@ -505,7 +512,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadki i wstawanie, wybuchy („Przede mną”, „Najbliższe auto”), poziom pościgu policji, cztery stałe pory dnia (rano, południe, wieczór, noc) i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
 
-**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,9 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; także w nowej wersji Kołobrzegu, a w Prenzlau ruch jest na razie dotychczasowy (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
+**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,9 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; także w nowej wersji Kołobrzegu i Prenzlau (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
 
 **Upadki na prawach fizyki** (`src/ludzie/bezwlad.js`): ciało to 17 punktów połączonych więzami. Trafienie popycha dokładnie to miejsce, w które uderzył pocisk, więc każdy upadek jest inny: człowiek zatacza się, podpiera i wiotczeje, a potem wstaje nagraniem pasującym do tego, jak leży.
 
@@ -515,7 +522,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Wybuchy** (`src/bron/efekty.js`): ogień i dym liczone w shaderze, fala, iskry z dymnym śladem i światło ognia na ulicy. Działają też w makietach miast.
 
-**Auta** (`src/makieta/auta_modele.js`, `auta_mat.js`): kompakt, sedan, kombi, SUV i furgon z jednego generatora, z wnętrzem, kierowcą, przezroczystymi szybami, reflektorami i felgami. Do ok. 18 m od gracza rysuje się wersja dokładna (ok. 15 tys. trójkątów), dalej prosta (ok. 4 tys.). Wgniecenia zdzierają lakier, a po wybuchu zostaje wypalony wrak bez szyb. Ma je też nowa wersja Kołobrzegu; Prenzlau ma na razie dotychczasowe auta. Marki i tablice są zmyślone.
+**Auta** (`src/makieta/auta_modele.js`, `auta_mat.js`): kompakt, sedan, kombi, SUV i furgon z jednego generatora, z wnętrzem, kierowcą, przezroczystymi szybami, reflektorami i felgami. Do ok. 18 m od gracza rysuje się wersja dokładna (ok. 15 tys. trójkątów), dalej prosta (ok. 4 tys.). Wgniecenia zdzierają lakier, a po wybuchu zostaje wypalony wrak bez szyb. Ma je też nowa wersja Kołobrzegu i Prenzlau. Marki i tablice są zmyślone.
 
 **Dokładna ulica** (`src/makieta/ulica.js`): kamienice mają prawdziwe wnęki okien, gzymsy, balkony i witryny, a za szybami widać pokoje i sklepy liczone w shaderze. Światło nieba, latarni i odbić słońca od ścian policzył wcześniej Blender dla każdego wierzchołka o sześciu godzinach; gra miesza dwie najbliższe, a na bieżąco liczy tylko samo słońce, cienie i połysk. Przełącznik „Obraz ulicy” wraca do dotychczasowych brył. Drobne części dalszych domów się nie rysują.
 
@@ -544,5 +551,5 @@ Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ pl
   zmieniony na brzmienie radiowe. Muzyka i pozostałe dźwięki rakiety powstały w tym repozytorium.
 - Ludzie w Kołobrzegu i „Gościu”: zbudowani skryptami `narzedzia/ludzie/` z zasobów MakeHuman (ciała, ubrania i włosy na licencji CC0); szkielet, chód, siadanie i gesty liczy `src/ludzie/cialo.js`.
 - Biblioteki: three.js (MIT) i Rapier (Apache 2.0), licencje w `vendor/`.
-- Ruch postaci na Poligonie (`assets/ludzie/ruch.bin.gz`): CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, wersja BVH Bruce'a Hahne'a, bez dodatkowych ograniczeń. „The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Dane wolno używać w projektach badawczych i komercyjnych.
+- Ruch postaci w nowej wersji gry i na Poligonie, także skoki, wspinanie i lądowania (`assets/ludzie/ruch.bin.gz`; pływanie, skok na głowę, spadanie i spadochron ułożone w `narzedzia/poligon/skoki.py`): CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, wersja BVH Bruce'a Hahne'a, bez dodatkowych ograniczeń. „The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Dane wolno używać w projektach badawczych i komercyjnych.
 - Pomysł na bezwładne ciało i wartości mas (`src/ludzie/bezwlad.js`): `src/character/upadek.js` z repozytorium vr-brainstorm.

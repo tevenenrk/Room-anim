@@ -2,7 +2,7 @@ import { J } from '../jezyk.js';
 import { MI } from './miasta.js';
 import { UST, zapiszUst } from './ustawienia.js';
 
-// Dwie wersje makiety (na razie Kołobrzeg). Nowa: ruch z nagrań, upadki na prawach fizyki i dokładne auta. Poprzednia: ruch liczony i prostsze auta, jak przed zmianami.
+// Dwie wersje makiety (Kołobrzeg i Prenzlau). Nowa: ruch z nagrań, upadki na prawach fizyki, dokładne auta, skoki, pływanie i spadochron. Poprzednia: ruch liczony i prostsze auta, jak przed zmianami.
 // Wybór jest w Ustawieniach i na stronie gra.html, a ?wersja=stara albo ?wersja=nowa w adresie ustawia go raz. Zmiana wczytuje stronę od nowa, dzięki czemu stara wersja nie niesie nic z nowej.
 // Bezpiecznik: w czasie gry w nowej wersji leży znacznik, który znika przy zwykłym wyjściu. Jeśli został, strona padła: za pierwszym razem pytamy, za drugim z rzędu sama włącza się poprzednia.
 const KP = 'makieta-proba', KW = 'makieta-wroc', czyt = (m, k) => { try { return JSON.parse(window[m].getItem(k)); } catch { return null; } }, pisz = (m, k, w) => { try { if (w == null) window[m].removeItem(k); else window[m].setItem(k, JSON.stringify(w)); } catch { /* bez pamięci */ } };

@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { mat, KONIEC } from './swiatlo.js';
+
+// Woda poruszona przez pływaka: krople lecące po łuku i kręgi piany na tafli. Wszystko w dwóch siatkach, ruch liczy karta graficzna.
+const NK = 700, NR = 26, WOD = 14, los = Math.random;
+export class Plusk {
+  constructor(korzen) { this.korzen = korzen; this.t = 0; this.do = 0; this.ik = this.ir = 0; }
+  zrob() {
+    const g = new THREE.BufferGeometry(), a = (n, w) => new THREE.BufferAttribute(new Float32Array(NK * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', a('p', 3)); g.setAttribute('vv', a('v', 3)); g.setAttribute('tt', a('t', 3)); this.gk = g; this.uni = { uT: { value: 0 }, uH: { value: 900 } };
+    g.attributes.tt.array.fill(-99); this.mk = new THREE.Points(g, mat({ transparent: true, depthWrite: false, uni: this.uni, v: `attribute vec3 vv, tt; uniform float uT, uH; varying float vA; void main(){ float t = uT - tt.x; vec3 p = position + vv * t + vec3(0.0, -5.2 * t * t, 0.0); vA = t < 0.0 || t > tt.y || p.y < ${WOD - 0.06} ? 0.0 : 1.0 - 0.6 * t / tt.y; rzut(p); gl_PointSize = vA > 0.0 ? clamp(tt.z * uH / gl_Position.w, 1.0, 26.0) : 0.0; if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+      f: `varying float vA; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; vec3 c = (uNieb * 0.75 + uSlK * 0.16) * vec3(0.86, 0.95, 1.0); c += uSlK * 0.5 * smoothstep(0.25, 0.0, length(q - vec2(-0.3, -0.35))); gl_FragColor = vec4(mgla(c), vA * smoothstep(1.0, 0.45, r) * 0.80); ${KONIEC} }` }));
+    const r = new THREE.InstancedBufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, -1, 0, 1, 1, 0, 1], 3)); r.setIndex([0, 2, 1, 1, 2, 3]); r.instanceCount = NR; r.setAttribute('ip', new THREE.InstancedBufferAttribute(new Float32Array(NR * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage)); r.setAttribute('iq', new THREE.InstancedBufferAttribute(new Float32Array(NR * 4), 4).setUsage(THREE.DynamicDrawUsage)); this.gr = r;
+    this.mr = new THREE.Mesh(r, mat({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uni: this.uni, v: `attribute vec4 ip, iq; uniform float uT; varying vec2 vQ; varying vec3 vW; void main(){ float t = uT - ip.z, u = clamp(t / iq.y, 0.0, 1.0), r = iq.x * (0.25 + 0.75 * sqrt(u)); vQ = position.xz; vW = vec3(u, iq.z, ip.x * 0.37 + ip.y); if (t < 0.0 || t > iq.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); else rzut(vec3(ip.x + position.x * r, ${WOD + 0.025}, ip.y + position.z * r)); }`,
+      f: `varying vec2 vQ; varying vec3 vW; void main(){ float r = length(vQ), u = vW.x, a = atan(vQ.y, vQ.x); if (r > 1.0) discard; float n = texture2D(uSzum, vec2(a * 0.47 + vW.z, r * 0.6 + vW.z)).r, m = texture2D(uSzum, vQ * 0.55 + vW.z).g; float k = smoothstep(0.62 - 0.1 * n, 0.86, r) * smoothstep(1.0, 0.90, r), k2 = smoothstep(0.30, 0.46, r) * smoothstep(0.66, 0.50, r) * 0.45, m2 = texture2D(uSzum, vQ * 2.3 + vW.z * 1.7).b, pi = smoothstep(0.40, 0.85, m * 0.55 + m2 * 0.6) * smoothstep(0.85, 0.1, r) * (1.0 - u) * 0.8; float al = ((k + k2) * (0.25 + 0.75 * n * m2 * 1.6) + pi * 0.9) * (1.0 - u) * (1.0 - u) * vW.y; vec3 c = uNieb * 0.70 + uSlK * max(uSl.y, 0.0) * 0.30 * cien(vM, vec3(0.0, 1.0, 0.0)); gl_FragColor = vec4(mgla(c), min(al, 0.75)); ${KONIEC} }` }));
+    for (const m of [this.mk, this.mr]) { m.frustumCulled = false; m.renderOrder = 3; this.korzen.add(m); }
+  }
+  krok(dt, H) { this.t += dt; if (!this.mk) return; const w = this.t < this.do; this.mk.visible = this.mr.visible = w; this.uni.uT.value = this.t; this.uni.uH.value = H; }
+  // n kropel z punktu: w górę vg, na boki vb, (kx, kz) dodatkowy pęd; roz: wielkość kropli w metrach
+  krople(x, z, n, vg, vb, roz = 0.03, r0 = 0.12, kx = 0, kz = 0) {
+    if (!this.mk) this.zrob(); const { position: P, vv: W, tt: T } = this.gk.attributes; for (let i = 0; i < n; i++) { const k = this.ik = (this.ik + 1) % NK, a = los() * 6.283, q = los(), r = r0 * (0.5 + 0.5 * los()), v = vg * (0.35 + 0.65 * los() ** 0.7); P.setXYZ(k, x + Math.cos(a) * r, WOD + 0.01, z + Math.sin(a) * r); W.setXYZ(k, Math.cos(a) * vb * (0.3 + q) + kx, v, Math.sin(a) * vb * (0.3 + q) + kz); T.setXYZ(k, this.t + los() * 0.06, v / 5.2 + 0.05, roz * (0.4 + los() ** 2)); } P.needsUpdate = W.needsUpdate = T.needsUpdate = true; this.do = Math.max(this.do, this.t + vg / 5.2 + 0.3);
+  }
+  krag(x, z, r, zycie = 1.6, sila = 1, op = 0) { if (!this.mk) this.zrob(); const k = this.ir = (this.ir + 1) % NR, { ip, iq } = this.gr.attributes; ip.setXYZW(k, x, z, this.t + op, 0); iq.setXYZW(k, r, zycie, sila, 0); ip.needsUpdate = iq.needsUpdate = true; this.do = Math.max(this.do, this.t + op + zycie); }
+  // wpadnięcie do wody
+  duzy(x, z, s) { const m = Math.round(60 + 200 * Math.min(1.4, s)); this.krople(x, z, m, 2.2 + s * 4.2, 0.5 + s * 0.7, 0.045, 0.22); this.krople(x, z, m >> 1, 1.2 + s * 1.8, 1.4 + s * 1.5, 0.035, 0.4); this.krag(x, z, 1.4 + s * 1.6, 2.2, 1); this.krag(x, z, 2.2 + s * 2.6, 3.0, 0.7, 0.25); this.krag(x, z, 1.1 + s, 2.6, 1, 0.5); }
+}
