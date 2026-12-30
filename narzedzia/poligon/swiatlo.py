@@ -1,9 +1,10 @@
-# Poligon, krok 3: światło ulicy liczone w Cyclesie dla każdego wierzchołka (niebo z odbiciami, latarnie i witryny, słońce odbite o sześciu godzinach).
-# blender-python swiatlo.py <roboczy.npz> <wynik.npz> [próbek] [części, np. niebo,lampy,0,1,2,3,4,5]
+# Poligon, krok 3: światło ulicy liczone w Cyclesie dla każdego wierzchołka (niebo z odbiciami, latarnie i witryny, słońce odbite o trzech stałych porach).
+# blender-python swiatlo.py <roboczy.npz> <wynik.npz> [próbek] [części, np. niebo,lampy,0,1,2]
 import sys, math, time, numpy as np, bpy
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); import uklad as U
-WE, WY = sys.argv[1:3]; SPP = int(sys.argv[3]) if len(sys.argv) > 3 else 384; CO = sys.argv[4].split(',') if len(sys.argv) > 4 else ['niebo', 'lampy', *'012345']
-GODZ = [7, 9.5, 12.5, 15, 17.5, 19.5]; PORY = [(5.0, (.86, .10, -.50)), (6.2, (.93, .13, -.34)), (8.5, (.80, .46, .10)), (12.5, (.22, .80, .56)), (16.5, (-.74, .50, .44)), (19.8, (-.93, .19, .16))]
+WE, WY = sys.argv[1:3]; SPP = int(sys.argv[3]) if len(sys.argv) > 3 else 384; CO = sys.argv[4].split(',') if len(sys.argv) > 4 else ['niebo', 'lampy', *'012']
+GODZ = [8, 13, 18.67]      # rano, południe, wieczór (noc: niebo i latarnie)
+PORY = [(5.0, (.86, .10, -.50)), (6.2, (.93, .13, -.34)), (8.5, (.80, .46, .10)), (12.5, (.22, .80, .56)), (16.5, (-.74, .50, .44)), (19.8, (-.93, .19, .16))]
 def slonce(h): i = max(j for j in range(len(PORY) - 1) if PORY[j][0] <= h); (a, p), (b, q) = PORY[i], PORY[i + 1]; t = (h - a) / (b - a); v = np.array(p) * (1 - t) + np.array(q) * t; return v / np.linalg.norm(v)
 D = np.load(WE); P, N, m, k, q, T = (D[x] for x in ('P', 'N', 'm', 'k', 'q', 'T')); B = lambda a: np.column_stack([a[:, 0], -a[:, 2], a[:, 1]]); n = len(P)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = SPP; sc.cycles.use_adaptive_sampling = False; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 5; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.cycles.sample_clamp_indirect = 0; sc.render.threads_mode = 'FIXED'; sc.render.threads = 4
@@ -39,5 +40,5 @@ if 'lampy' in CO:
     mW.node_tree.nodes['E'].inputs[1].default_value = 1.2; licz('lampy', False); mW.node_tree.nodes['E'].inputs[1].default_value = 0
     for l in LA: l.energy = 0
 from mathutils import Vector
-for i in range(6):
+for i in range(len(GODZ)):
     if str(i) in CO: v = slonce(GODZ[i]); so.rotation_euler = Vector((v[0], -v[2], v[1])).to_track_quat('Z', 'Y').to_euler(); L.energy = math.pi; licz(f's{i}', True)

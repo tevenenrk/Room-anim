@@ -21,9 +21,23 @@ KLIPY = [
  ('127_03',0,0,99),('127_04',0,0,99),('127_06',0,0,99),('127_07',0,0,99),('127_08',0,0,99),('127_09',0,0,99),('127_10',0,0,99),('127_11',0,0,99),('127_12',0,0,99),('127_13',0,0,99),('127_14',0,0,99),('127_15',0,0,99),('127_16',0,0,99),('127_17',0,0,99),('127_18',0,0,99),
  ('143_01',0,0,99),('143_02',0,0,99),('143_03',0,0,99),('143_04',0,0,99),('143_42',0,0,99),('139_10',0,0,3.9),('139_12',0,0,99),('139_13',0,0,99),
  ('16_37',0,0,99),('16_39',0,0,99),('16_41',0,0,99),('16_43',0,0,99),('16_51',0,0,99),('16_53',0,0,99),('16_57',0,0,99),
- # osobne klipy: wstawanie z pleców i z brzucha
- ('140_08',1,0,99),('140_01',2,0,99),
+ # osobne klipy: wstawanie z pleców (1) i z brzucha (2), przycięte do chwili, w której człowiek zaczyna się podnosić; 3: utykanie, dobierane tylko rannym
+ ('140_08',1,1.9,99),('140_09',1,1.2,99),('113_08',1,10.5,15.2),('140_01',2,1.3,99),('140_02',2,1.9,99),('139_16',2,1.35,99),('139_17',2,1.6,99),
+ ('139_19',3,.8,8),('139_20',3,.7,12),('139_22',3,.8,11),('139_23',3,1.4,12.4),
 ]
+# równy bieg na wprost: jeden cykl (od klatki, długość) zapętlony bez szwu; KARA: nagrania, po które sięga się niechętnie (biegacz mocno ugięty w kolanach)
+CYKLE = {'104_37': (7, 23), '104_48': (2, 20), '143_01': (2, 15)}; KARA = {'127': 3, '104_53': 2, '104_54': 2}
+def petla(A, a, T):
+    out = []
+    for nr, x in enumerate(A):
+        x = x.astype(float); y = x[a:a + T].copy()
+        if nr == 0:      # obroty: różnica między końcem a początkiem rozłożona na cały cykl
+            for b in range(y.shape[1]): r = Rot.from_quat(x[a + T, b]).inv() * Rot.from_quat(x[a, b]); rv = r.as_rotvec(); y[:, b] = (Rot.from_quat(y[:, b]) * Rot.from_rotvec(rv[None] * (np.arange(T) / T)[:, None])).as_quat()
+        elif nr == 3: y = np.round(y)
+        else: y = y + (x[a] - x[a + T])[None] * (np.arange(T) / T).reshape(-1, *[1] * (y.ndim - 1))
+        if nr == 2: y[:, 2] -= y[:, 2].mean(); y[:, 0] -= y[:, 0].mean()
+        out.append(np.concatenate([y] * 4))
+    return out
 def bvh(p, krok=4):
     L = open(p).read().split('\n'); n = []; par = []; off = []; kan = []; st = []; i = 0; kon = False; ends = {}
     while 'MOTION' not in L[i]:
@@ -80,7 +94,7 @@ def klip(a):
         O['udo' + j] = rama(u1, nn) @ rama(g['kolano'] - g['udo'], ox).T; O['kolano' + j] = rama(u2, nn) @ rama(g['stopa'] - g['kolano'], ox).T; ft = D[q + 'Foot'] @ popr[q]; O['stopa' + j] = ft; tr = np.swapaxes(D[q + 'Foot'], 1, 2) @ D[q + 'ToeBase']; O['noski' + j] = ft @ mies(tr, 0.8)
     # korzeń: wygładzone miejsce i kierunek bioder oraz barków
     bio = (X['LeftUpLeg'] + X['RightUpLeg']) / 2; d = nor((X['LeftUpLeg'] - X['RightUpLeg'])) + nor(X['LeftArm'] - X['RightArm']); k = np.unwrap(np.arctan2(-d[:, 2], d[:, 0])); kg = gl5(k); rp = gl5(bio[:, [0, 2]])
-    if typ: kg = np.full(F, kg[-1]); rp = np.tile(rp[-1], (F, 1))      # wstawanie: liczone od miejsca, w którym kończy na nogach
+    if typ in (1, 2): e = min(F, int(t1 * 30)) - 1; kg = np.full(F, kg[e]); rp = np.tile(rp[e], (F, 1))      # wstawanie: liczone od miejsca, w którym kończy na nogach
     c, s = np.cos(kg), np.sin(kg); Rk = np.zeros((F, 3, 3)); Rk[:, 0, 0] = c; Rk[:, 0, 2] = -s; Rk[:, 1, 1] = 1; Rk[:, 2, 0] = s; Rk[:, 2, 2] = c      # świat → postać (przód +z)
     Q = np.stack([Rot.from_matrix(Rk @ O[b]).as_quat() for b in KOSCI], 1); dx = bio[:, 0] - rp[:, 0]; dz = bio[:, 2] - rp[:, 1]; hp = np.stack([(c * dx - s * dz) / L, (bio[:, 1] - ziem) / L, (s * dx + c * dz) / L], 1)
     vv = np.gradient(rp, axis=0) * 30; V = np.stack([(c * vv[:, 0] - s * vv[:, 1]) / L, (s * vv[:, 0] + c * vv[:, 1]) / L, np.gradient(kg) * 30], 1)
@@ -88,7 +102,7 @@ def klip(a):
     # stopy względem korzenia (do cech i przytrzymania), w długościach nogi
     fo = [];
     for q in st: a = kos[q]; dx = a[:, 0] - rp[:, 0]; dz = a[:, 2] - rp[:, 1]; fo.append(np.stack([(c * dx - s * dz) / L, (a[:, 1] - ziem) / L, (s * dx + c * dz) / L], 1))
-    a0 = max(3, int(t0 * 30)) if not typ else int(t0 * 30); b0 = min(F - (3 if not typ else 0), int(t1 * 30)); sl = slice(a0, b0)
+    a0 = max(3, int(t0 * 30)); b0 = min(F - 3 * (typ in (0, 3)), int(t1 * 30)); sl = slice(a0, b0)
     return nz, typ, Q[sl], hp[sl], V[sl], st_[sl], np.concatenate(fo, 1)[sl], L
 def main():
     kat, wy = sys.argv[1:3]
@@ -96,19 +110,20 @@ def main():
     K = []; n = 0
     # głowa: średnio patrzy przed siebie (poza T w nagraniach jest zgadywana)
     for nz, typ, Q, hp, V, st, fo, L in W:
-        if typ: continue
+        if typ in (1, 2): continue
     A = []
     for nz, typ, Q, hp, V, st, fo, L in W:
+        if nz in CYKLE: Q, hp, V, st, fo = petla((Q, hp, V, st, fo), *CYKLE[nz])
         for b in (3, 4):
             r = Rot.from_quat(Q[:, b]); e = r.as_euler('YXZ'); 
-            if not typ: Q[:, b] = (r * Rot.from_euler('X', -(np.mean(e[:, 1]) - 0.03))).as_quat()
+            if typ in (0, 3): Q[:, b] = (r * Rot.from_euler('X', -(np.mean(e[:, 1]) - 0.03))).as_quat()
         for b in range(Q.shape[1]):      # ciągły znak, wygładzenie drgań czujników
             q = Q[:, b]; 
             for i in range(1, len(q)):
                 if q[i] @ q[i - 1] < 0: q[i] = -q[i]
             sg = 0.9 if b in (8, 12) else 0.6; q = gau(q, sg, axis=0, mode='nearest'); Q[:, b] = q / np.linalg.norm(q, axis=1, keepdims=True)
-        K.append(dict(n=nz, t=typ, a=n, f=len(Q))); n += len(Q); A.append((Q, hp, V, st, fo))
-    c = [np.concatenate(x) for x in zip(*A)]; op = dict(kosci=KOSCI, fps=30, n=n, klipy=K, sq=8191, sp=8192, sv=2048); h = json.dumps(op).encode(); h += b' ' * ((4 - len(h) % 4) % 4)
+        K.append(dict(n=nz, t=typ, a=n, f=len(Q), **({'p': CYKLE[nz][1]} if nz in CYKLE else {}), **{'w': w for p, w in KARA.items() if nz.startswith(p)})); n += len(Q); A.append((Q, hp, V, st, fo))
+    c = [np.concatenate(x) for x in zip(*A)]; c[3] = c[3].astype(np.uint8); op = dict(kosci=KOSCI, fps=30, n=n, klipy=K, sq=8191, sp=8192, sv=2048); h = json.dumps(op).encode(); h += b' ' * ((4 - len(h) % 4) % 4)
     i16 = lambda x, s: np.clip(np.round(x * s), -32767, 32767).astype('<i2')
     # kanałami, a nie klatkami: lepiej się pakuje
     b = struct.pack('<I', len(h)) + h + i16(c[0], 8191).transpose(1, 2, 0).tobytes() + i16(c[1], 8192).T.tobytes() + i16(c[2], 2048).T.tobytes() + i16(c[4], 8192).T.tobytes() + c[3].T.tobytes()

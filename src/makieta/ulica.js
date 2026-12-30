@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { U, mat, KONIEC, GRAF } from './swiatlo.js';
+import { U, mat, KONIEC, GRAF, BLYSK } from './swiatlo.js';
 
 // Dokładna ulica Poligonu (dane: narzedzia/poligon). Kształty mają prawdziwą głębię, a światło rozproszone policzył wcześniej Blender dla każdego wierzchołka:
 // niebo z odbiciami od domów i jezdni, latarnie z witrynami i słońce odbite o sześciu godzinach. W czasie gry liczy się tylko słońce z cieniem i połysk.
 const ROZM = [2, 2, 2.08, 2, 1, 1, 2, 2, 1, 2, 1.6, 2, 0.5, 1];
-const SKL = `attribute vec4 nm, kol, sa, sb, sc; attribute vec2 uw; uniform vec4 uSkA, uSkB, uWa; uniform vec2 uWb, uSkC; varying vec3 vN, vK, vS; varying vec2 vU; varying float vKr, vMt; varying vec3 vTi;
-  void main(){ vec3 p = position / 400.0; p.y += 20.0; rzut(p); vN = nm.xyz / 127.0; vMt = nm.w; vK = kol.rgb; vKr = kol.a; vU = uw / 200.0; vec4 b = sb * sb * uSkB; vec2 c = sc.xy * sc.xy * uSkC; vec2 a = sa.xy * sa.xy * uSkA.xy; vS = vec3(a, dot(b, uWa) + dot(c, uWb)); vTi = vec3(sa.z * 2.0, 1.0, sa.w * 2.0); }`;
+const SKL = `attribute vec4 nm, kol, sa, sb; attribute vec2 uw; uniform vec4 uSkA, uSkB, uWa; varying vec3 vN, vK, vS; varying vec2 vU; varying float vKr, vMt; varying vec3 vTi;
+  void main(){ vec3 p = position / 400.0; p.y += 20.0; rzut(p); vN = nm.xyz / 127.0; vMt = nm.w; vK = kol.rgb; vKr = kol.a; vU = uw / 200.0; vec4 b = sb * sb * uSkB; vec2 a = sa.xy * sa.xy * uSkA.xy; vS = vec3(a, dot(b, uWa)); vTi = vec3(sa.z * 2.0, 1.0, sa.w * 2.0); }`;
 const OKNA = `
   float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); } float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // odbicie w szybie: niebo albo dom po drugiej stronie ulicy, trafiony naprawdę
@@ -20,7 +20,7 @@ const OKNA = `
     if (sk > 0.5) { float tp = -0.75 / min(d.z, -1e-3); vec3 w = o + d * tp; if (tp < t) { vec2 k = vec2(w.x * 1.6 + s, 0.0); float r = h1(floor(k.x) + s), x = fract(k.x) - 0.5, hh = 0.35 + 0.75 * r, sz = r > 0.62 ? 0.13 + 0.05 * sin(w.y * 7.0) : 0.30; if (w.y - 0.12 < hh && w.y > 0.0 && abs(x) < sz) c = mix(vec3(0.45, 0.40, 0.33), 0.08 + 0.55 * vec3(h1(r * 31.0), h1(r * 47.0), h1(r * 61.0)), 0.6) * ((uNieb * 0.6 + uSlK * 0.05) * dzien * 0.5 + noc * vec3(1.0, 0.7, 0.42) * 0.8) * (0.55 + 0.45 * smoothstep(0.5, 0.0, abs(x + 0.12))); if (w.y < 0.12) c = vec3(0.36, 0.28, 0.2) * (uNieb * 0.3 * dzien + noc * vec3(0.9, 0.6, 0.3)); } }
     else if (typ < 0.5) { float tp = -0.14 / min(d.z, -1e-3); vec2 w = u + d.xy * tp; float rz = h1(s + 2.2), za = rz < 0.30 ? 0.5 : rz < 0.72 ? 0.26 : 0.10, b = min(w.x, wym.x - w.x) / wym.x, fa = w.x * 62.0 + 2.0 * sin(w.x * 9.0 + s) + 0.6 * sin(w.y * 2.0), f = 0.5 + 0.5 * sin(fa) * smoothstep(1.8, 0.5, uDrob * 80.0); vec3 fk = mix(vec3(0.80, 0.78, 0.72), mix(vec3(0.62, 0.50, 0.40), vec3(0.46, 0.52, 0.50), h1(s + 8.0)), step(0.72, rz)); float kr = smoothstep(0.012, -0.006, b - za * (0.92 + 0.08 * cos(w.y * 1.3))) * (rz < 0.30 ? 0.62 + 0.2 * f : 0.97); vec3 lf = (uNieb * 0.55 + uSlK * 0.10) * dzien * 0.42 + noc * vec3(1.0, 0.62, 0.32) * 0.42; c = mix(c, fk * lf * (0.62 + 0.38 * f), kr); if (rz > 0.45 && rz < 0.62 && w.y < 0.42) { float x = fract(w.x * 2.4 + s) - 0.5, li = step(abs(x) + 0.10 * sin(w.y * 40.0 + x * 30.0), 0.33 - w.y * 0.5) * step(0.0, w.y); c = mix(c, vec3(0.05, 0.13, 0.04) * (uNieb * dzien + noc * 0.4), li); } }
     return c; }`;
-const RYS = (ziemia) => `uniform highp sampler2DArray uTA, uTB; uniform vec4 uDrA[14], uDrB[14]; uniform vec3 uDrK[14]; uniform vec2 uDrF; uniform float uRz[14]; varying vec3 vN, vK, vS; varying vec2 vU; varying float vKr, vMt; varying vec3 vTi;
+const RYS = (ziemia) => `${GRAF ? '' : BLYSK} uniform highp sampler2DArray uTA, uTB; uniform vec4 uDrA[14], uDrB[14]; uniform vec3 uDrK[14]; uniform vec2 uDrF; uniform float uRz[14]; varying vec3 vN, vK, vS; varying vec2 vU; varying float vKr, vMt; varying vec3 vTi;
   ${ziemia ? '' : OKNA}
   void main(){
     vec3 n = normalize(vN), eo = vOko - vM; float od = length(eo); eo /= od; int k = int(vMt + 0.5); float sl = cien(vM, n); vec3 c;
@@ -35,7 +35,7 @@ const RYS = (ziemia) => `uniform highp sampler2DArray uTA, uTB; uniform vec4 uDr
     vec3 dx = dFdx(vM), dy = dFdy(vM); vec2 ux = dFdx(vU), uy = dFdy(vU); vec3 T = dx * uy.y - dy * ux.y, Bt = dy * ux.x - dx * uy.x; float dt = ux.x * uy.y - uy.x * ux.y, sg = dt < 0.0 ? -1.0 : 1.0, li = inversesqrt(max(max(dot(T, T), dot(Bt, Bt)), 1e-20)); vec2 nt = (B.xy * 2.0 - 1.0) * smoothstep(60.0, 12.0, od) * (k == 13 ? 0.0 : 1.0); vec3 nb = normalize(n + (T * nt.x + Bt * nt.y) * li * sg);
     if (k == 13) { n = dot(n, eo) < 0.0 ? -n : n; nb = n; }
     float nl = max(dot(nb, uSl), 0.0), otw = clamp(vS.x * 1.15, 0.0, 1.0); vec3 S = vS.x * zag * mix(uNieb, uHor, 0.18) * 1.12 * (1.0 + 0.5 * dot(nb - n, vec3(0.0, 1.0, 0.0)));
-    c = a * (uSlK * (nl * sl + vS.z * vTi * zag) + S + LAMPA * vS.y * uNoc * 3.2 + uNoc * 0.02); if (k == 13) c += a * uSlK * max(-dot(n, uSl), 0.0) * 0.35 * otw; if (k == 12) c += a * (uSlK * max(-dot(n, uSl), 0.0) * cien(vM - n * 0.3, -n) * 0.42 + uNieb * 0.16 * max(-n.y, 0.0));
+    c = a * (uSlK * (nl * sl + vS.z * vTi * zag) + S + LAMPA * vS.y * uNoc * 3.2 + uNoc * 0.02 + blysk(nb)); if (k == 13) c += a * uSlK * max(-dot(n, uSl), 0.0) * 0.35 * otw; if (k == 12) c += a * (uSlK * max(-dot(n, uSl), 0.0) * cien(vM - n * 0.3, -n) * 0.42 + uNieb * 0.16 * max(-n.y, 0.0));
     vec3 h = normalize(eo + uSl), r = reflect(-eo, nb); float p = exp2(1.0 + 9.0 * gla), nv = max(dot(nb, eo), 0.0), f = 0.04 + 0.96 * pow(1.0 - nv, 5.0) * gla; vec3 sp = uSlK * nl * sl * pow(max(dot(nb, h), 0.0), p) * (p + 8.0) * 0.040 * mix(0.04, 1.0, pow(1.0 - max(dot(h, eo), 0.0), 5.0)); sp += mix(uHor, uNieb, clamp(r.y, 0.0, 1.0)) * f * otw * smoothstep(-0.1, 0.3, r.y) * (0.35 + 0.65 * gla) * zag; if (k == 5) sp *= 2.2; c += sp; 
     gl_FragColor = wyjscie(c); ${ziemia ? 'gl_FragColor.a = vKr / 255.0;' : ''} ${KONIEC} }`;
 
@@ -45,23 +45,24 @@ const CIEN = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShad
 
 // plik trzyma kolumny różnic; tutaj składają się z powrotem w 32 bajty na wierzchołek
 function rozpakuj(b, o, n, ni) {
-  const z = new Uint8Array(b, o), D = new ArrayBuffer(n * 32), S = new Int16Array(D), B = new Uint8Array(D), I = new Uint32Array(ni), m = n * 5, K = [0, 1, 2, 6, 7]; let q = m * 2;
-  for (let k = 0; k < 5; k++) { let v = 0, i = k * n; for (let j = K[k], e = n * 16; j < e; j += 16, i++) { v = (v + (z[i] | z[i + m] << 8)) & 65535; S[j] = v; } }
-  for (const k of [8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]) { let v = 0; for (let j = k, e = n * 32; j < e; j += 32) { v = (v + z[q++]) & 255; B[j] = v; } }
+  const z = new Uint8Array(b, o), D = new ArrayBuffer(n * 28), S = new Int16Array(D), B = new Uint8Array(D), I = new Uint32Array(ni), m = n * 5, K = [0, 1, 2, 6, 7]; let q = m * 2;
+  for (let k = 0; k < 5; k++) { let v = 0, i = k * n; for (let j = K[k], e = n * 14; j < e; j += 14, i++) { v = (v + (z[i] | z[i + m] << 8)) & 65535; S[j] = v; } }
+  for (const k of [8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]) { let v = 0; for (let j = k, e = n * 28; j < e; j += 28) { v = (v + z[q++]) & 255; B[j] = v; } }
   let v = 0; for (let i = 0; i < ni; i++, q++) { const d = z[q] | z[q + ni] << 8 | z[q + 2 * ni] << 16 | z[q + 3 * ni] << 24; v += d & 1 ? -((d + 1) / 2) : d / 2; I[i] = v; } return [D, I];
 }
 
 export class Ulica {
   static async wczytaj(kat, renderer, dal = 95) {
-    const s = new Ulica(), [b, T] = await Promise.all([fetch(kat + 'ulica.bin.gz').then((o) => new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), warstwy(kat)]), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o = 4 + l, n = h.n; s.h = h; s.dal = dal;
-    const [D, ind] = rozpakuj(b, o, n, h.i), i16 = new THREE.InterleavedBuffer(new Int16Array(D), 16), i8 = new THREE.InterleavedBuffer(new Int8Array(D), 32), u8 = new THREE.InterleavedBuffer(new Uint8Array(D), 32), I = new THREE.BufferAttribute(ind, 1), at = (q, k, p, z = false) => new THREE.InterleavedBufferAttribute(q, k, p, z);
-    const A = { position: at(i16, 3, 0), nm: at(i8, 4, 8), uw: at(i16, 2, 6), kol: at(u8, 4, 16), sa: at(u8, 4, 20, true), sb: at(u8, 4, 24, true), sc: at(u8, 4, 28, true) }; const V4 = (...k) => new THREE.Vector4(...k);
-    s.uni = { uTA: { value: tablica(T[0], renderer) }, uTB: { value: tablica(T[1], renderer) }, uRz: { value: ROZM }, uSkA: { value: V4(h.sk[0], h.sk[1], 0, 0) }, uSkB: { value: V4(...h.sk.slice(2, 6)) }, uSkC: { value: new THREE.Vector2(...h.sk.slice(6, 8)) }, uWa: { value: V4() }, uWb: { value: new THREE.Vector2() }, uDrF: { value: new THREE.Vector2(h.fn, h.fs) }, uDrA: { value: h.d.map((d) => V4(d[0], d[1], d[2], d[3])) }, uDrB: { value: h.d.map((d) => V4(d[10], d[8], d[9], 0)) }, uDrK: { value: h.d.map((d) => new THREE.Vector3(...[4, 5, 6].map((i) => (d[i] / 255) ** 2.2))) } };
+    const s = new Ulica(), [b, T] = await Promise.all([fetch(kat + 'ulica.bin.gz?v=3').then((o) => new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), warstwy(kat)]), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o = 4 + l, n = h.n; s.h = h; s.dal = dal;
+    const [D, ind] = rozpakuj(b, o, n, h.i), i16 = new THREE.InterleavedBuffer(new Int16Array(D), 14), i8 = new THREE.InterleavedBuffer(new Int8Array(D), 28), u8 = new THREE.InterleavedBuffer(new Uint8Array(D), 28), I = new THREE.BufferAttribute(ind, 1), at = (q, k, p, z = false) => new THREE.InterleavedBufferAttribute(q, k, p, z);
+    const A = { position: at(i16, 3, 0), nm: at(i8, 4, 8), uw: at(i16, 2, 6), kol: at(u8, 4, 16), sa: at(u8, 4, 20, true), sb: at(u8, 4, 24, true) }; const V4 = (...k) => new THREE.Vector4(...k);
+    s.uni = { uTA: { value: tablica(T[0], renderer) }, uTB: { value: tablica(T[1], renderer) }, uRz: { value: ROZM }, uSkA: { value: V4(h.sk[0], h.sk[1], 0, 0) }, uSkB: { value: V4(...h.sk.slice(2, 5), 0) }, uWa: { value: V4() }, uDrF: { value: new THREE.Vector2(h.fn, h.fs) }, uDrA: { value: h.d.map((d) => V4(d[0], d[1], d[2], d[3])) }, uDrB: { value: h.d.map((d) => V4(d[10], d[8], d[9], 0)) }, uDrK: { value: h.d.map((d) => new THREE.Vector3(...[4, 5, 6].map((i) => (d[i] / 255) ** 2.2))) } };
     s.g = new THREE.Group(); s.M = []; s.C = []; const mD = mat({ uni: s.uni, v: SKL, f: RYS(false) }), mZ = mat({ uni: s.uni, v: SKL, f: RYS(true), transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), mc = CIEN(); mc.uniforms = {};
     for (const [nr, a, c, ...x] of h.cz) { const G = new THREE.BufferGeometry(); for (const k in A) G.setAttribute(k, A[k]); G.setIndex(I); G.setDrawRange(a, c); G.boundingBox = new THREE.Box3(new THREE.Vector3(x[0], x[1] + 20, x[2]), new THREE.Vector3(x[3], x[4] + 20, x[5])); G.boundingSphere = G.boundingBox.getBoundingSphere(new THREE.Sphere()); const zi = nr === h.cz[h.cz.length - 1][0], m = new THREE.Mesh(G, zi ? mZ : mD); m.matrixAutoUpdate = false; m.userData = { drobne: !zi && nr > 0 && nr % 2 === 1 }; if (zi) m.renderOrder = -1; s.g.add(m); s.M.push(m); if (!zi) { const q = () => { const e = new THREE.Mesh(G, mc); e.frustumCulled = false; e.matrixAutoUpdate = false; return e; }; s.C.push(q); } }
     return s;
   }
   // godzina: wagi sześciu policzonych pór; oko: dalekie drobiazgi się nie rysują
-  krok(h, oko) { const H = this.h.h, W = [0, 0, 0, 0, 0, 0]; if (h <= H[0]) W[0] = 1; else if (h >= H[5]) W[h > 21 ? 2 : 5] = 1; else { let i = 0; while (H[i + 1] < h) i++; const t = (h - H[i]) / (H[i + 1] - H[i]); W[i] = 1 - t; W[i + 1] = t; } this.uni.uWa.value.set(...W.slice(0, 4)); this.uni.uWb.value.set(W[4], W[5]); for (const m of this.M) if (m.userData.drobne) m.visible = m.geometry.boundingBox.distanceToPoint(oko) < this.dal; }
+  // światło policzone jest dla stałych pór dnia; w nocy odbija się tylko słaby księżyc
+  krok(h, oko) { const H = this.h.h; let n = 0; H.forEach((q, i) => { if (Math.abs(q - h) < Math.abs(H[n] - h)) n = i; }); if (h > 21) n = 1; this.uni.uWa.value.set(n === 0 ? 1 : 0, n === 1 ? 1 : 0, n === 2 ? 1 : 0, 0); for (const m of this.M) if (m.userData.drobne) m.visible = m.geometry.boundingBox.distanceToPoint(oko) < this.dal; }
 }
 void U; void GRAF;

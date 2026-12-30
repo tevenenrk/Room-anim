@@ -90,7 +90,13 @@ export class Cialo {
     }
     if (!dal) { this.mrug -= dt; if (this.mrug < -0.16) this.mrug = 1.4 + 3.2 * Math.abs(Math.sin(t * 3.3 + z)); const m = this.mrug < 0 ? Math.sin(-this.mrug / 0.16 * Math.PI) : 0; this.morf[4] = m; if (!this.glos) { const f = zak(this.mowi * 1.3 - 0.2), g = dojdz(dt, 0.05); this.morf[0] += (f * zak(Math.sin(t * 15.7 + z) * 0.5 + Math.sin(t * 24.1) * 0.45) * 0.6 - this.morf[0]) * g; this.morf[1] += (f * zak(Math.sin(t * 6.7 + z)) * 0.35 - this.morf[1]) * g; } this.morf[3] += (this.usmiech - this.morf[3]) * dojdz(dt, 0.25); this.morf[5] += ((this.mowi * 0.35 * (0.5 + 0.5 * Math.sin(t * 2.3 + z))) - this.morf[5]) * dojdz(dt, 0.2); }
     this.wskazW += ((this.wskaz ? 1 : 0) - this.wskazW) * dojdz(dt, 0.22);
-    if (NAG.wl && NAG.baza) naloz(this, dt, dal); else if (this.ruch) { this.ruch = null; this.dkN = this.dxN = this.dzN = 0; }      // ruch z nagrań zamiast liczonego
+    if (NAG.wl && NAG.baza) naloz(this, dt, dal); else if (this.ruch) { this.ruch = null; this.dkN = this.dxN = this.dzN = 0; } if (this.ud) this.odchyl(dt);      // ruch z nagrań zamiast liczonego
+  }
+  // trafienie: tułów i głowa odskakują w stronę (x, z) i sprężyście wracają
+  uderz(x, z, sila = 1, glowa = false) { const u = this.ud ||= { a: V(), v: V(), g: V(), gv: V() }, k = this.k + this.dkN, s = Math.sin(k), c = Math.cos(k), lx = c * x - s * z, lz = s * x + c * z; u.v.x += lz * 5.5 * sila * (glowa ? 0.5 : 1); u.v.z -= lx * 5.5 * sila * (glowa ? 0.5 : 1); u.v.y += (Math.random() - 0.5) * 7 * sila; u.gv.x += lz * (glowa ? 16 : -5) * sila; u.gv.z -= lx * (glowa ? 16 : -5) * sila; }
+  odchyl(dt) {
+    const u = this.ud, b = this.b, i = b.i, { P, R } = this; for (const [a, v, w] of [[u.a, u.v, 13], [u.g, u.gv, 17]]) { const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (let q = 0; q < n; q++) { v.addScaledVector(a, -w * w * h).multiplyScalar(Math.exp(-2 * w * 0.42 * h)); a.addScaledVector(v, h); } a.clampLength(0, 0.75); } if (u.a.lengthSq() + u.g.lengthSq() + (u.v.lengthSq() + u.gv.lengthSq()) * 0.01 < 1e-4) { this.ud = null; return; }
+    const GR = b.gorne ||= b.r.map((_, j) => { let q = j, r = 0; while (q >= 0) { if (q === i.glowa) r = Math.max(r, 3); if (q === i.klatka) r = Math.max(r, 2); if (q === i.brzuch) r = Math.max(r, 1); q = b.r[q]; } return r; }); for (const [os, a, w] of [['brzuch', u.a, 0.5], ['klatka', u.a, 0.5], ['glowa', u.g, 1]]) { const l = a.length() * w; if (l < 1e-3) continue; _q.setFromAxisAngle(_b.copy(a).normalize(), l); const o = _c.copy(P[i[os]]), g = os === 'brzuch' ? 1 : os === 'klatka' ? 2 : 3; for (let j = 0; j < P.length; j++) if (GR[j] >= g) { P[j].sub(o).applyQuaternion(_q).add(o); R[j].premultiply(_q); } }
   }
   gesty(dt) {      // podczas mówienia dłonie przechodzą z gestu w gest, w ciszy opadają
     const g = this.gest; g.t += dt; if (this.macha > 0) { this.macha -= dt; g.G = { P: [0.40 + 0.09 * Math.sin(this.t * 9), 0.20, 0.34, -1.3, 0.02] }; g.do = g.t + 0.1; } else if (g.t > g.do) { if (this.mowi > 0.15) { const n = Math.floor(Math.abs(Math.sin(this.t * 13.7 + this.z)) * GESTY.length) % GESTY.length; g.G = g.G && Math.sin(this.t * 5.1) > 0.35 ? null : GESTY[n]; g.do = g.t + 0.7 + 1.5 * Math.abs(Math.sin(this.t * 2.9)); } else { g.G = null; g.do = g.t + 0.2; } }
@@ -106,3 +112,4 @@ export class Cialo {
     return o;
   }
 }
+export { rama };
