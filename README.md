@@ -284,7 +284,11 @@ kieruje je wzdłuż ściany, a po uderzeniu prosto w mur auto się odbija i z wc
 
 **Ustawienia** (przycisk na górze ekranu, w goglach na tablicy). Kamera „z tyłu” albo „z oczu” obowiązuje tak samo pieszo, w aucie i w śmigłowcu; gogle mają osobny wybór i zaczynają „z oczu”. Drzewa między kamerą z tyłu a postacią,
 autem albo śmigłowcem rozstępują się w shaderze (`ROZSTAP` w `src/makieta/drzewa.js`), a kamerę do gracza dosuwają tylko ściany. Na górze jest wybór trybu: Zwiedzanie albo Rozwałka.
-W Rozwałce „Ludzie przed autem: zawsze zdążą uciec” sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
+W Rozwałce „Ludzie przed autem: zawsze zdążą uciec” sprawia, że przechodnie odskakują przed każdym autem i nikogo nie da się potrącić. Tam też wybiera się policję (*bez policji*, *łagodna*, *zwykła*, *zawzięta*) i nieśmiertelność: nic nie odbiera zdrowia, ale auto nadal może przewrócić gracza, a policja go zatrzymać. W goglach oba przełączniki są na tablicy.
+Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wybory zostają w pamięci przeglądarki. Kod: `src/makieta/ustawienia.js`.
+
+**Wersja gry** (Kołobrzeg; Ustawienia albo `gra.html`, a w adresie `?wersja=stara` lub `?wersja=nowa`). *Nowa*, domyślna, ma to, co wcześniej tylko Poligon: ruch z nagrań, upadki na prawach fizyki i dokładne auta. *Poprzednia* to ruch liczony i prostsze auta sprzed tych zmian.
+Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamknie się nagle, następnym razem strona proponuje poprzednią wersję, a po drugim razie z rzędu włącza ją sama; tak samo, gdy błąd powtarza się klatka po klatce. Kod: `src/makieta/wersja.js`, miasto włącza się polem `nowa` w `src/makieta/miasta.js`.
 
 **Dwa tryby** (przycisk „Tryb” na górze ekranu, w Ustawieniach, na tablicy w goglach i na stronie `gra.html`; wybór zostaje w pamięci przeglądarki, a `?tryb=rozwalka` w adresie go nadpisuje).
 *Zwiedzanie* jest domyślne i bez przemocy: nie ma broni, bójek ani kradzieży, a ludzie zawsze zdążą uciec przed autem. *Rozwałka* włącza wszystko poniżej. Bez krwi: ludzie przewracają się jak lalki.
@@ -316,6 +320,8 @@ Skradzione auto zachowuje swój wygląd, a jeździ jak auto gracza. Kod: `ukradn
 | 3 | 3 | strzelają od razu, taranują auto | 29 s |
 | 4 | 4 | pistolety maszynowe i karabiny | 40 s |
 | 5 | 5 | najszybsi, najcelniejsi, widzą najdalej | 54 s |
+
+Tak jest przy policji *zwykłej*. *Łagodna* wolniej podnosi poziom, wysyła o jeden radiowóz mniej, strzela później i odpuszcza po 60% czasu. *Zawzięta* podnosi poziom szybciej, wysyła o jeden więcej, strzela już do uciekającego na poziomie 1 i szuka o 60% dłużej (tabela `ZAW`).
 
 W każdym radiowozie jedzie dwoje policjantów. Kto stoi spokojnie, podnosi ręce i zostaje zatrzymany bez strzału; kto się wyrywa, musi uciec albo uderzyć. Zatrzymanie i utrata całego zdrowia kończą pościg: gracz zaczyna
 kawałek dalej, bez auta i z czystym kontem. Żeby zgubić policję, trzeba zniknąć jej z oczu na podany czas. Od poziomu 2 świadkowie zgłaszają, dokąd pędzi gracz (co 16 s, na poziomie 5 co 5,5 s). Nowe auto, którego
@@ -499,7 +505,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadki i wstawanie, wybuchy („Przede mną”, „Najbliższe auto”), poziom pościgu policji, cztery stałe pory dnia (rano, południe, wieczór, noc) i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
 
-**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,9 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
+**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,9 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; także w nowej wersji Kołobrzegu, a w Prenzlau ruch jest na razie dotychczasowy (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
 
 **Upadki na prawach fizyki** (`src/ludzie/bezwlad.js`): ciało to 17 punktów połączonych więzami. Trafienie popycha dokładnie to miejsce, w które uderzył pocisk, więc każdy upadek jest inny: człowiek zatacza się, podpiera i wiotczeje, a potem wstaje nagraniem pasującym do tego, jak leży.
 
@@ -509,7 +515,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Wybuchy** (`src/bron/efekty.js`): ogień i dym liczone w shaderze, fala, iskry z dymnym śladem i światło ognia na ulicy. Działają też w makietach miast.
 
-**Auta** (`src/makieta/auta_modele.js`, `auta_mat.js`): kompakt, sedan, kombi, SUV i furgon z jednego generatora, z wnętrzem, kierowcą, przezroczystymi szybami, reflektorami i felgami. Do ok. 18 m od gracza rysuje się wersja dokładna (ok. 15 tys. trójkątów), dalej prosta (ok. 4 tys.). Wgniecenia zdzierają lakier, a po wybuchu zostaje wypalony wrak bez szyb. Makiety miast mają na razie dotychczasowe auta. Marki i tablice są zmyślone.
+**Auta** (`src/makieta/auta_modele.js`, `auta_mat.js`): kompakt, sedan, kombi, SUV i furgon z jednego generatora, z wnętrzem, kierowcą, przezroczystymi szybami, reflektorami i felgami. Do ok. 18 m od gracza rysuje się wersja dokładna (ok. 15 tys. trójkątów), dalej prosta (ok. 4 tys.). Wgniecenia zdzierają lakier, a po wybuchu zostaje wypalony wrak bez szyb. Ma je też nowa wersja Kołobrzegu; Prenzlau ma na razie dotychczasowe auta. Marki i tablice są zmyślone.
 
 **Dokładna ulica** (`src/makieta/ulica.js`): kamienice mają prawdziwe wnęki okien, gzymsy, balkony i witryny, a za szybami widać pokoje i sklepy liczone w shaderze. Światło nieba, latarni i odbić słońca od ścian policzył wcześniej Blender dla każdego wierzchołka o sześciu godzinach; gra miesza dwie najbliższe, a na bieżąco liczy tylko samo słońce, cienie i połysk. Przełącznik „Obraz ulicy” wraca do dotychczasowych brył. Drobne części dalszych domów się nie rysują.
 

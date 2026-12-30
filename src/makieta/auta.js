@@ -3,7 +3,7 @@ import { GRAF, mat, KONIEC } from './swiatlo.js';
 import { ktory } from './arkusze.js';
 import { MODELE, zbuduj } from './auta_modele.js';
 import { matModelu, matCienM } from './auta_mat.js';
-import { MI } from './miasta.js';
+import { WER } from './wersja.js';
 import { POL_GLSL, uPolT } from './radiowoz.js';
 import { OBROT, poleS, drzwiN, drzwiS } from './drzwi.js';
 
@@ -78,14 +78,14 @@ const matPlam = () => mat({ transparent: true, depthWrite: false, polygonOffset:
 const ZERO = [0, 0, 0, 0], ATR = ['iP', 'iQ', 'iR', 'iW', 'iD', 'iO'], MAKS = 28, MAKD = 10, R1 = 52, R2 = 60, los = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 export class Auta {
   constructor({ miasto, cien }) {
-    this.miasto = miasto; this.g = new THREE.Group(); this.cien = cien; this.G = TYPY.map(nadwozie); this.S = new Map(); this.St = []; this.blisko = new Set(); this.t = 9; this.arkuszy = 0; this.cz = matCienA(); this.nowe = !!MI.poligon; this.Z = new Map();
+    this.miasto = miasto; this.g = new THREE.Group(); this.cien = cien; this.G = TYPY.map(nadwozie); this.S = new Map(); this.St = []; this.blisko = new Set(); this.t = 9; this.arkuszy = 0; this.cz = matCienA(); this.nowe = WER.nowa; this.Z = new Map();
     const q = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), H = new THREE.InstancedBufferGeometry(); H.setAttribute('position', q.attributes.position); H.setIndex(q.index); this.pP = new THREE.InstancedBufferAttribute(new Float32Array(400), 4).setUsage(THREE.DynamicDrawUsage); this.pS = new THREE.InstancedBufferAttribute(new Float32Array(300), 3).setUsage(THREE.DynamicDrawUsage); H.setAttribute('iP', this.pP); H.setAttribute('iS', this.pS); H.instanceCount = 0; this.plamy = new THREE.Mesh(H, matPlam()); this.plamy.frustumCulled = false; this.plamy.renderOrder = 4; this.g.add(this.plamy);
   }
   typ(z) { return z > 0.93 ? 2 : z > 0.50 ? 1 : 0; }
   lista() {      // stojące auta wszystkich wczytanych arkuszy razem z miejscem w ich kaflu
     const n = this.miasto.L.filter(Boolean).length; if (n === this.arkuszy) return; this.arkuszy = n; const byly = new Set(this.St.map((s) => s.m)); for (const [nr, M] of this.miasto.L.entries()) for (const m of M?.auta.children || []) { if (!m.userData.idx || byly.has(m)) continue; const P = m.geometry.attributes.iP.array, Q = m.geometry.attributes.iQ; for (let i = 0; i < P.length / 4; i++) { const o = i * 4, z = los(P[o], P[o + 2]); this.St.push({ m, i, Q, w: Q.array[o + 3], nr, x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3], kol: [Q.array[o], Q.array[o + 1], Q.array[o + 2]], z0: z, typ: this.typ(z), stoi: true, org: { x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3] }, iP: m.geometry.attributes.iP }); } }
   }
-  // Poligon: dokładne auta z auta_modele.js. Z trzech typów (małe, średnie, dostawcze) robi się pięć modeli; do R0 metrów wersja dokładna, dalej prosta
+  // Nowa wersja: dokładne auta z auta_modele.js. Z trzech typów (małe, średnie, dostawcze) robi się pięć modeli; do R0 metrów wersja dokładna, dalej prosta
   model(a) { return a.typ === 2 ? 4 : a.typ === 0 ? 0 : 1 + (Math.floor((a.z0 || 0) * 97) % 3); }
   // siatki i shadery powstają w czasie wczytywania, żeby pierwsze auto w pobliżu nie szarpnęło obrazem
   async szykuj(r, kam, scena, graf) {
