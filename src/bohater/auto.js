@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pudlo, sciany, toczy } from './fizyka.js';
-import { bryla, szyby, kierownica, kolo, zacisk, cienG, KIEROWCA, ROZSTAW, POL, R, OS } from './auto_model.js';
+import { bryla, szyby, kierownica, kolo, zacisk, cienG, bokP, szer, KIEROWCA, ROZSTAW, POL, R, OS } from './auto_model.js';
+import { drzwiA } from '../makieta/drzwi.js';
 import { materialy, matCieniaAuta, ILE_WG } from './auto_mat.js';
 
 // Auto gracza: bryła z auto_model.js, wygląd z auto_mat.js, zderzenia z fizyka.js. Układ auta: przód −Z, prawa strona +X, kierowca siedzi z lewej.
@@ -10,7 +11,7 @@ export const OKO = V(KIEROWCA[0], 1.145, KIEROWCA[1] + 0.02);       // oczy kier
 const ARK = ['uArk', 'uNiebo', 'uMapa', 'uObj', 'uGrunt', 'uCien', 'uCienM'], G = {}, bok = (k) => -k - Math.PI / 2;
 export class Auto {
   constructor(S) {      // S: moduł światła miasta (makieta/swiatlo.js)
-    G.nad ||= bryla(); G.szyby ||= szyby(); G.kier ||= kierownica(); G.kolo ||= kolo(); G.zacisk ||= zacisk(); G.cien ||= cienG(); const M = this.M = materialy(S); this.S = S; this.g = new THREE.Group(); this.nad = new THREE.Group(); this.g.add(this.nad); const szk = new THREE.Mesh(G.szyby, M.szk); szk.renderOrder = 6; this.nad.add(new THREE.Mesh(G.nad, M.nad), szk);
+    G.nad ||= bryla(); G.szyby ||= szyby(); G.kier ||= kierownica(); G.kolo ||= kolo(); G.zacisk ||= zacisk(); G.cien ||= cienG(); const M = this.M = materialy(S); this.S = S; this.g = new THREE.Group(); this.nad = new THREE.Group(); this.g.add(this.nad); const szk = new THREE.Mesh(G.szyby, M.szk); szk.renderOrder = 6; this.nad.add(new THREE.Mesh(G.nad, M.nad), szk); { const D = G.drzwi ||= drzwiA(G.nad, G.szyby, bokP, szer), a = new THREE.Mesh(D.nad, M.nadD), b = new THREE.Mesh(D.szk, M.szkD); b.renderOrder = 6; this.dz = new THREE.Group(); this.dz.add(a, b); this.dz.visible = false; this.nad.add(this.dz); }
     this.kier = new THREE.Mesh(G.kier, M.nad); const kp = new THREE.Group(); kp.position.set(OKO.x, 0.905, -0.345); kp.rotation.x = -0.36; kp.add(this.kier); this.nad.add(kp); this.kier.material = M.kol;
     this.kola = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, f]) => { const o = new THREE.Group(), k = new THREE.Mesh(G.kolo, M.kol), st = new THREE.Group(), z = new THREE.Mesh(G.zacisk, M.kol); st.add(z); if (s < 0) st.rotation.y = Math.PI; const obr = new THREE.Group(); obr.add(k); st.add(obr); o.add(st); o.position.set(s * POL, R, f * OS); this.g.add(o); return { o, k: obr, s, przod: f < 0 }; });
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 6, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -29,6 +30,8 @@ export class Auto {
   uloz() {
     const b = this.b; this.q.setFromEuler(new THREE.Euler(this.poch, this.kurs, this.przech, 'YXZ')); this.g.position.copy(this.p); this.g.quaternion.copy(this.q); this.nad.rotation.set(b.po, 0, b.pr, 'YXZ'); this.nad.position.y = b.un; for (const k of this.kola) { k.o.position.y = R + Math.max(0, b.un - 0.05) + zak((k.przod ? b.po : -b.po) * 0.35 + k.s * b.pr * 0.25, -0.0, 0.09); k.k.rotation.x = -this.obrot * k.s; if (k.przod) k.o.rotation.y = -this.skr; } this.kier.rotation.z = -this.skr * 4.2; if (this.mc) { this.g.updateMatrix(); this.nad.updateMatrix(); this.mc.multiplyMatrices(this.g.matrix, this.nad.matrix); this.cm.visible = this.g.visible; }
   }
+  // drzwi kierowcy: kąt otwarcia w radianach; wybita szyba
+  drzwi(k, wybita = false) { this.M.W.uDz.value = k; this.M.W.uSzy.value = wybita ? 1 : 0; this.dz.visible = k > 0.01; }
   // światła: hamulec, cofanie, awaryjne
   swiatla(ham, cof, awar = 0) { this.M.W.uSwi.value.set(1, ham, cof, awar); this.M.W.uPr.value = Math.hypot(this.b.vx, this.b.vz) * 3.6; }
   // --- wgniecenia: miejsce i kierunek w układzie auta; kolejne uderzenia w to samo miejsce się dodają

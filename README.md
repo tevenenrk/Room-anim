@@ -301,7 +301,25 @@ W Rozwałce „Ludzie przed autem: zawsze zdążą uciec” sprawia, że przecho
 **Broń.** Pięści, pistolet, pistolet maszynowy i karabin, a w śmigłowcu działko pod kadłubem. Strzał idzie z lufy w punkt pod celownikiem i zatrzymuje się na ścianach. Auta mają dziury i dym, a po kilku trafieniach wybuchają
 i zostają spalone, dopóki gracz nie odjedzie. Strzały płoszą ludzi. Kod: `src/makieta/bron.js`, `src/bron/modele.js`, `src/bron/efekty.js`.
 
-**Kradzież.** Można zabrać auto zaparkowane albo jadące. Jadące hamuje przed graczem, a wyciągnięty kierowca ucieka albo się bije. Skradzione auto zachowuje swój wygląd, a jeździ jak auto gracza. Kod: `ukradnij` w `src/makieta/main.js`.
+**Wsiadanie** (oba tryby). Postać sama podchodzi do drzwi kierowcy, otwiera je, siada, zamyka i kładzie ręce na kierownicy; przy wysiadaniu na odwrót. Drzwi mają naprawdę wycięty otwór i zawias (`src/makieta/drzwi.js`),
+a pozy liczy `src/makieta/wsiadanie.js`. W goglach z widokiem z oczu zamiast ruszania głową obraz na chwilę gaśnie. Między autami stojącymi za ciasno, żeby otworzyć drzwi, gracz siada od razu.
+
+**Kradzież.** Można zabrać auto zaparkowane albo jadące. W zaparkowanym gracz wybija szybę łokciem i włącza się alarm. Jadące hamuje przed graczem, a kierowca zostaje wyciągnięty na ulicę: ucieka albo się bije.
+Skradzione auto zachowuje swój wygląd, a jeździ jak auto gracza. Kod: `ukradnij` w `src/makieta/main.js`.
+
+**Policja** (tylko Rozwałka). Strzały, ciosy, potrącenia, kradzieże, stłuczki i zniszczenia sumują się i dają poziom pościgu od 1 do 5: tyle lamp świeci na górze ekranu (w goglach na tabliczce przed oczami).
+
+| Poziom | Radiowozy | Zachowanie | Szukają po zgubieniu |
+|---|---|---|---|
+| 1 | 1 | chcą zatrzymać, strzelają tylko do kogoś, kto sam atakuje | 13 s |
+| 2 | 2 | strzelają do uciekającego | 20 s |
+| 3 | 3 | strzelają od razu, taranują auto | 29 s |
+| 4 | 4 | pistolety maszynowe i karabiny | 40 s |
+| 5 | 5 | najszybsi, najcelniejsi, widzą najdalej | 54 s |
+
+W każdym radiowozie jedzie dwoje policjantów. Kto stoi spokojnie, podnosi ręce i zostaje zatrzymany bez strzału; kto się wyrywa, musi uciec albo uderzyć. Zatrzymanie i utrata całego zdrowia kończą pościg: gracz zaczyna
+kawałek dalej, bez auta i z czystym kontem. Żeby zgubić policję, trzeba zniknąć jej z oczu na podany czas. Od poziomu 2 świadkowie zgłaszają, dokąd pędzi gracz (co 16 s, na poziomie 5 co 5,5 s). Nowe auto, którego
+policja nie widziała, pomaga: rozpoznają je dopiero z bliska. Radiowóz też można ukraść. Na telefonie i w goglach jadą najwyżej trzy radiowozy naraz. Kod: `src/makieta/policja.js`, wygląd w `src/makieta/radiowoz.js`.
 
 **Bójki.** Zaatakowany przechodzień ucieka albo walczy: zasłania się, oddaje i po nokaucie wstaje. Gracz też może upaść, po chwili wstaje zdrowy. Kod: `src/makieta/bojka.js`, pozy w `src/ludzie/ruchy.js`.
 
@@ -479,7 +497,7 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 `poligon.html` (w grze: `gra.html` → Poligon) to ta sama gra co w makietach, ale na wymyślonej planszy 240 × 240 m: jedna ulica z kamienicami, pętla dla aut, lądowisko, plac dla auta z pachołkami i tor z krawężnikami, schodami i pochylniami. Postać staje od razu na ulicy.
 
-**Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadki i wstawanie, wybuchy („Przede mną”, „Najbliższe auto”), cztery stałe pory dnia (rano, południe, wieczór, noc) i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
+**Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadki i wstawanie, wybuchy („Przede mną”, „Najbliższe auto”), poziom pościgu policji, cztery stałe pory dnia (rano, południe, wieczór, noc) i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
 
 **Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,9 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
 

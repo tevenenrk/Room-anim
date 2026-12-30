@@ -46,7 +46,7 @@ export class Bron {
   get w() { return this.W[this.nr]; }
   get spust() { return this._sp; } set spust(w) { this._sp = w; if (w) this.klik = true; }      // krótkie kliknięcie między klatkami też strzela
   // jak gracz może teraz strzelać: 'pieszo', 'lot' albo null (auto, śmigłowiec na ziemi, zwiedzanie)
-  get tryb() { const { lot, pieszo, woz } = this.E; return !this.wl || !lot.jest || woz?.w || this.E.zajety?.() ? null : pieszo?.jest ? 'pieszo' : lot.ziemia ? null : 'lot'; }
+  get tryb() { const { lot, pieszo, woz } = this.E; return !this.wl || !lot.jest || woz?.w || this.E.wsiada?.() || this.E.zajety?.() ? null : pieszo?.jest ? 'pieszo' : lot.ziemia ? null : 'lot'; }
   zmien(n) { if (n === this.nr || n < 0 || n > 3) return; this.nr = n; this.zmianaT = 0; for (const w of this.W) w.t = 0; UST.bron = n; zapiszUst(); this.unies = Math.min(this.unies, 0.4); this.graj('klik', 0.5); this.napis = ''; }
   przeladuj() { const w = this.w; if (!w.D.mesh || w.t > 0 || w.mag >= w.D.mag) return; w.t = w.D.przel; w.in = false; this.graj('magout', 0.6); }
   graj(co, gl, ton = 1, p = null) { const { okoM, kierM } = this.E; let dal = 0, bok = 0; if (p) { const dx = p.x - okoM.x, dz = p.z - okoM.z; dal = Math.hypot(dx, p.y - okoM.y, dz); bok = dal > 1 ? (dx * -kierM.z + dz * kierM.x) / dal : 0; } this.dz.graj(this.E.ac(), co, gl, ton, dal, bok); }
@@ -90,7 +90,7 @@ export class Bron {
     const zd = this.E.zd; if (!zd) return; if (!a.zb) zd.wczytaj(a); const b = a.cia; if (d && p) { const st = a.wgn; if (!st || st.gl < 0.07) zd.wgniec(a, p.x, p.z, d.x, d.z, 6); if (pcha > 400 || !a.stoi || a.zb) { zd.budz(a); b.pchnij(p.x - b.x, p.z - b.z, d.x * pcha, d.z * pcha, 1.4); } } if (a.spal) return; a.zyc = (a.zyc ?? 100) - ile; this.ranne.add(a); if (a.stoi && a.z0 * 7 % 1 < 0.6 && !(a.alarm > 0)) { a.alarm = 8; if (!a.zb) zd.budz(a); } if (!a.stoi) a.szok = 2.5; if (a.zyc <= 0) this.wybuchA(a);
   }
   wybuchA(a) {
-    const { zd } = this.E; if (a.spal) return; if (!a.zb) zd.wczytaj(a); zd.budz(a); a.spal = true; a.spalT = 0; a.kol0 = a.kol; a.kol = [0.16, 0.15, 0.14]; a.alarm = 0; const b = a.cia, p = _d.set(a.x, a.y + 0.7, a.z).clone(); b.vun = 2.4; b.vpo += (los() - 0.5) * 3; b.vpr += (los() - 0.5) * 4; b.w += (los() - 0.5) * 3.4; b.vx += (los() - 0.5) * 3; b.vz += (los() - 0.5) * 3; for (let i = 0; i < 1; i++) a.wgn = { x: b.hl * 0.4, z: 0, gl: 0.26, k: los() * 6.28 }; this.fala(p, 8, a); if (!a.stoi) this.E.kierowca?.(a, 'pada');
+    const { zd } = this.E; if (a.spal) return; if (!a.zb) zd.wczytaj(a); zd.budz(a); a.spal = true; a.spalT = 0; a.kol0 = a.kol; a.kol = [0.16, 0.15, 0.14]; a.alarm = 0; const b = a.cia, p = _d.set(a.x, a.y + 0.7, a.z).clone(); b.vun = 2.4; b.vpo += (los() - 0.5) * 3; b.vpr += (los() - 0.5) * 4; b.w += (los() - 0.5) * 3.4; b.vx += (los() - 0.5) * 3; b.vz += (los() - 0.5) * 3; for (let i = 0; i < 1; i++) a.wgn = { x: b.hl * 0.4, z: 0, gl: 0.26, k: los() * 6.28 }; this.fala(p, 8, a); if (!a.stoi && !a.pol) this.E.kierowca?.(a, 'pada'); this.E.wykrocz?.('wybuch');
   }
   fala(p, R, sprawca = null) {
     const { ludzie, zd, pieszo, woz } = this.E, rozb = this.E.rozb(); this.fx.wybuch(p); this.graj('wybuch', 1.0, 0.95 + los() * 0.1, p); rozb?.odpryski(p.x, p.y, p.z, this.E.dotyk ? 9 : 20, 0, 0, [0.05, 0.05, 0.055], 0.9); rozb?.odpryski(p.x, p.y, p.z, 8, 0, 0, [3.2, 1.5, 0.4], 0.4); const dal = Math.hypot(p.x - this.E.okoM.x, p.z - this.E.okoM.z); this.E.wstrzas?.(zak(1.3 - dal / 45));
@@ -108,7 +108,7 @@ export class Bron {
   // ---------- strzał ----------
   // S: wylot (metry miasta), H: punkt, w który celuje gracz
   wystrzel(w, S, H, roz) {
-    const D = w.D, { ludzie, lot, pieszo } = this.E; w.cd = 1 / D.tempo; this.zam = 1; this.odStrzalu = 0; const d = _d.copy(H).sub(S), l = d.length(); if (l < 0.05) return; d.divideScalar(l); if (roz > 0) { const r = roz * Math.sqrt(los()), a = los() * 6.283; _b.crossVectors(OY, d).normalize(); _c.crossVectors(d, _b); d.addScaledVector(_b, Math.cos(a) * r).addScaledVector(_c, Math.sin(a) * r).normalize(); }
+    const D = w.D, { ludzie, lot, pieszo } = this.E; this.E.wykrocz?.('strzal', D === DZIALKO ? 0.8 : 1); w.cd = 1 / D.tempo; this.zam = 1; this.odStrzalu = 0; const d = _d.copy(H).sub(S), l = d.length(); if (l < 0.05) return; d.divideScalar(l); if (roz > 0) { const r = roz * Math.sqrt(los()), a = los() * 6.283; _b.crossVectors(OY, d).normalize(); _c.crossVectors(d, _b); d.addScaledVector(_b, Math.cos(a) * r).addScaledVector(_c, Math.sin(a) * r).normalize(); }
     const o = S.clone(), dir = d.clone(), r = this.promien(o, dir, D.zas, D.promien ? 0.25 : 0.03), kon = o.clone().addScaledVector(dir, r.t); this.fx.strzal(o, dir, D.r); if (D !== DZIALKO || (w.n = (w.n || 0) + 1) % 2) this.fx.smuga(o, kon, D === DZIALKO ? 420 : 330, D === DZIALKO ? 16 : 9, D === DZIALKO ? 0.035 : 0.012, D === DZIALKO ? [7, 3.4, 1.0] : [5, 3.3, 1.5]); this.graj(D.dzw, D === DZIALKO ? 0.5 : 0.6, 0.96 + los() * 0.08); this.uderzenie(r, D, o, dir); this.ost = r;
     const zr = pieszo?.jest ? pieszo.p : lot.p; if (ludzie) { ludzie.grozny = { p: zr, t: 0 }; if (!((this.krzyk = (this.krzyk ?? 0)) > 0)) { this.krzyk = 0.5; ludzie.panika(zr.x, zr.z, pieszo?.jest ? 42 : 24, true); if (r.typ) ludzie.panika(kon.x, kon.z, 20, true); } }
   }

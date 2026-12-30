@@ -14,12 +14,14 @@ export class Woz {
   }
   get jest() { return !!this.stan; }
   get p() { return this.A.p; }
-  schowaj() { this.stan = null; this.w = false; this.droga = null; this.A.g.visible = false; this.A.napraw(); this.A.uloz(); }
+  // drzwi kierowcy: w aucie gracza osobne skrzydło, w ukradzionym to samo pole co w autach z ulicy
+  drzwiK(k) { if (this.skor) this.skor.dL = k; else this.A.drzwi(k); this.otw = k > 0.02; }
+  schowaj() { this.A.drzwi(0); this.stan = null; this.w = false; this.droga = null; this.A.g.visible = false; this.A.napraw(); this.A.uloz(); }
   // lakier: kolor z listy aut na ulicy (sRGB) albo własny czerwony
   // ukradzione auto zachowuje swój wygląd: z zewnątrz rysuje je lista aut z ulicy, a w kabinie widać wnętrze auta gracza
-  skorupa(a, W) { const b = this.A.b; this.skor = a ? { typ: a.typ, kol: a.kol0 || a.kol, z0: a.z0, zb: 'gracz', cia: b, wgn: null } : null; b.hl = W?.hl ?? 2.12; b.hw = W?.hw ?? 0.90; }
+  skorupa(a, W) { const b = this.A.b; this.skor = a ? { typ: a.typ, kol: a.kol0 || a.kol, z0: a.z0, zb: 'gracz', cia: b, wgn: null, liv: a.liv || 0 } : null; b.hl = W?.hl ?? 2.12; b.hw = W?.hw ?? 0.90; }
   wyglad(auta) {
-    const s = this.skor, A = this.A, jest = !!s && A.g.visible, z = jest && (!this.w || this.widok === 'tyl'); if (z !== this.zewn) { this.zewn = z; A.nad.visible = A.cien.visible = !z; for (const k of A.kola) k.o.visible = !z; } if (A.cm && z) A.cm.visible = false; if (auta) auta.gracz = z ? s : null; if (!z) return; s.x = A.p.x; s.y = A.p.y; s.z = A.p.z; s.k = -A.kurs - Math.PI / 2; s.vv = A.v; s.pusto = !this.w; s.awar = this.alarm > 0 && this.w ? 1 : 0; let w = null; for (const q of A.wgn) if (!w || q.gl > w.gl) w = q; s.wgn = w ? { x: -w.z, z: w.x, gl: w.gl, k: Math.atan2(w.kx, -w.kz) } : null;
+    const s = this.skor, A = this.A, jest = !!s && A.g.visible, z = jest && (!this.w || this.widok === 'tyl'); if (z !== this.zewn) { this.zewn = z; A.nad.visible = A.cien.visible = !z; for (const k of A.kola) k.o.visible = !z; } if (A.cm && z) A.cm.visible = false; if (auta) auta.gracz = z ? s : null; if (!z) return; s.x = A.p.x; s.y = A.p.y; s.z = A.p.z; s.k = -A.kurs - Math.PI / 2; s.vv = A.v; s.pusto = true; s.awar = this.alarm > 0 && this.w ? 1 : 0; let w = null; for (const q of A.wgn) if (!w || q.gl > w.gl) w = q; s.wgn = w ? { x: -w.z, z: w.x, gl: w.gl, k: Math.atan2(w.kx, -w.kz) } : null;
   }
   lakier(kol) { if (!kol) this.skorupa(null); this.kol = kol || null; const l = this.A.M.W.uLak.value; this.lak0 ??= l.clone(); if (kol) l.set(...kol.map((c) => c ** 2.2)); else l.copy(this.lak0); }
   // czy auto może stać w tym miejscu w którymś kierunku

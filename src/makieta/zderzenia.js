@@ -21,9 +21,9 @@ export class Zderzenia {
   // stan bryły z auta, które jeszcze jedzie albo stoi zwyczajnie
   wczytaj(a) { const b = this.cialo(a), v = a.stoi ? 0 : a.vv ?? a.v; b.x = a.x; b.y = a.y; b.z = a.z; b.f = a.k; b.vx = Math.cos(a.k) * v; b.vz = Math.sin(a.k) * v; b.w = b.po = b.pr = b.un = b.vpo = b.vpr = b.vun = 0; return b; }
   // auta w pobliżu punktu
-  obok(x, z, r, L = [], y = this.woz.A.p.y) { for (const a of this.auta.St) if (Math.abs(a.x - x) < r && Math.abs(a.z - z) < r) L.push(a); for (const j of this.miasto.ruch.jada) if (j.x !== undefined && Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.abs(j.y - y) < 3) L.push(j); return L; }
+  obok(x, z, r, L = [], y = this.woz.A.p.y) { for (const a of this.auta.St) if (Math.abs(a.x - x) < r && Math.abs(a.z - z) < r) L.push(a); for (const j of this.miasto.ruch.jada) if (j.x !== undefined && j.k !== undefined && Math.abs(j.x - x) < r && Math.abs(j.z - z) < r && Math.abs(j.y - y) < 3) L.push(j); return L; }
   budz(a) {
-    a.cisza = 0; if (a.zb === 'leci') return; const nowe = !a.zb; a.zb = 'leci'; a.lezy = false; a.t = 0; if (!nowe) { if (a.stoi) this.kartaP(a, -60); return; } this.L.push(a); a.dy = a.stoi ? a.y - this.grunt(a.x, a.z, a.y) : 0; if (a.stoi) { this.kartaP(a, -60); this.zwolnij(a); }
+    if (a.pol) { this.policja?.uderzony(a); return; } a.cisza = 0; if (a.zb === 'leci') return; const nowe = !a.zb; a.zb = 'leci'; a.lezy = false; a.t = 0; if (!nowe) { if (a.stoi) this.kartaP(a, -60); return; } this.L.push(a); a.dy = a.stoi ? a.y - this.grunt(a.x, a.z, a.y) : 0; if (a.stoi) { this.kartaP(a, -60); this.zwolnij(a); }
   }
   // daleki model auta (i jego cień na mapie cieni): miejsce po przesunięciu, a w ruchu schowany pod ziemią
   kartaP(a, y) { a.iP.array.set([a.x, y ?? a.y, a.z, a.k], a.i * 4); a.iP.needsUpdate = true; this.brudne = true; }
