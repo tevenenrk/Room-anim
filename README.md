@@ -485,6 +485,8 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Upadki na prawach fizyki** (`src/ludzie/bezwlad.js`): ciało to 17 punktów połączonych więzami. Trafienie popycha dokładnie to miejsce, w które uderzył pocisk, więc każdy upadek jest inny: człowiek zatacza się, podpiera i wiotczeje, a potem wstaje nagraniem pasującym do tego, jak leży.
 
+**Gracz i auta** (`odAuta` w `src/makieta/main.js`, `przegapi` w `miasto.js`): każde auto, także jadące, przesunięte i wrak, jest dla gracza bryłą nie do przejścia. Jadące go potrąca, a kierowca hamuje dopiero po czasie reakcji: w Zwiedzaniu 0,15 s, w Rozwałce 0,4 s i co trzeci w ogóle nie patrzy na drogę. Działa też w makietach miast.
+
 **Broń w rękach** (`src/ludzie/chwyt.js`): obie dłonie sięgają do chwytów broni i zaginają palce; w biegu broń idzie w poprzek klatki, a po strzale na chwilę wraca do oka.
 
 **Wybuchy** (`src/bron/efekty.js`): ogień i dym liczone w shaderze, fala, iskry z dymnym śladem i światło ognia na ulicy. Działają też w makietach miast.
