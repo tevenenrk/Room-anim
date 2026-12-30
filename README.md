@@ -479,9 +479,17 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 `poligon.html` (w grze: `gra.html` → Poligon) to ta sama gra co w makietach, ale na wymyślonej planszy 240 × 240 m: jedna ulica z kamienicami, pętla dla aut, lądowisko, plac dla auta z pachołkami i tor z krawężnikami, schodami i pochylniami. Postać staje od razu na ulicy.
 
-**Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadek i wstawanie, godzinę i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
+**Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadki i wstawanie, wybuchy („Przede mną”, „Najbliższe auto”), cztery stałe pory dnia (rano, południe, wieczór, noc) i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
 
-**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,6 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`).
+**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,6 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`). Bieg to zapętlone cykle wyprostowanych biegaczy, a ciosy nakładają się na biegnące nogi (`bojka.js`).
+
+**Upadki na prawach fizyki** (`src/ludzie/bezwlad.js`): ciało to 17 punktów połączonych więzami. Trafienie popycha dokładnie to miejsce, w które uderzył pocisk, więc każdy upadek jest inny: człowiek zatacza się, podpiera i wiotczeje, a potem wstaje nagraniem pasującym do tego, jak leży.
+
+**Broń w rękach** (`src/ludzie/chwyt.js`): obie dłonie sięgają do chwytów broni i zaginają palce; w biegu broń idzie w poprzek klatki, a po strzale na chwilę wraca do oka.
+
+**Wybuchy** (`src/bron/efekty.js`): ogień i dym liczone w shaderze, fala, iskry z dymnym śladem i światło ognia na ulicy. Działają też w makietach miast.
+
+**Auta** (`src/makieta/auta_modele.js`, `auta_mat.js`): kompakt, sedan, kombi, SUV i furgon z jednego generatora, z wnętrzem, kierowcą, przezroczystymi szybami, reflektorami i felgami. Do ok. 18 m od gracza rysuje się wersja dokładna (ok. 15 tys. trójkątów), dalej prosta (ok. 4 tys.). Wgniecenia zdzierają lakier, a po wybuchu zostaje wypalony wrak bez szyb. Makiety miast mają na razie dotychczasowe auta. Marki i tablice są zmyślone.
 
 **Dokładna ulica** (`src/makieta/ulica.js`): kamienice mają prawdziwe wnęki okien, gzymsy, balkony i witryny, a za szybami widać pokoje i sklepy liczone w shaderze. Światło nieba, latarni i odbić słońca od ścian policzył wcześniej Blender dla każdego wierzchołka o sześciu godzinach; gra miesza dwie najbliższe, a na bieżąco liczy tylko samo słońce, cienie i połysk. Przełącznik „Obraz ulicy” wraca do dotychczasowych brył. Drobne części dalszych domów się nie rysują.
 
@@ -511,3 +519,4 @@ Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ pl
 - Ludzie w Kołobrzegu i „Gościu”: zbudowani skryptami `narzedzia/ludzie/` z zasobów MakeHuman (ciała, ubrania i włosy na licencji CC0); szkielet, chód, siadanie i gesty liczy `src/ludzie/cialo.js`.
 - Biblioteki: three.js (MIT) i Rapier (Apache 2.0), licencje w `vendor/`.
 - Ruch postaci na Poligonie (`assets/ludzie/ruch.bin.gz`): CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, wersja BVH Bruce'a Hahne'a, bez dodatkowych ograniczeń. „The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Dane wolno używać w projektach badawczych i komercyjnych.
+- Pomysł na bezwładne ciało i wartości mas (`src/ludzie/bezwlad.js`): `src/character/upadek.js` z repozytorium vr-brainstorm.
