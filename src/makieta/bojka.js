@@ -1,3 +1,4 @@
+import { NAG } from '../ludzie/nagrania.js';
 import * as THREE from 'three';
 import { RUCHY, noweCele, celeRuchu, mieszajCele, GARDA } from '../ludzie/ruchy.js';
 import { kat, dojdz } from '../ludzie/cialo.js';
@@ -94,6 +95,6 @@ export class Bojka {
   // ---------- postać gracza przy kamerze z tyłu ----------
   pozaPostaci() { return this.g > 0.02 ? { g: this.g, d: this.d, k: this.g, C: this.C } : null; }
   // leżenie: ciało przewraca się na plecy i wraca
-  lezenie(c) { if (!this.lezyT) return false; const u = zak(Math.min((2.8 - this.lezyT) * 2.4, this.lezyT * 1.4)), f = u * u * (3 - 2 * u), M = c.M ||= new THREE.Matrix4(); _q.setFromAxisAngle(_a.set(-Math.cos(c.k), 0, Math.sin(c.k)), 1.45 * f); M.makeRotationFromQuaternion(_q); _b.copy(c.poz).applyMatrix4(M); M.setPosition(c.poz.x - _b.x, c.poz.y - _b.y + 0.12 * f, c.poz.z - _b.z); return true; }
+  lezenie(c) { if (!this.lezyT) return false; if (NAG.wl && c.ruch) { const r = c.ruch; if (this.wst2) { if (r.osobny) { const [x, z] = r.krokNagrania(); this.E.ulice.idz(this.E.pieszo.p, x, z, 0.3); c.k = r.k; c.dkN = 0; this.lezyT = Math.max(this.lezyT, 0.3); return false; } this.wst2 = false; this.lezyT = Math.min(this.lezyT, 0.01); return false; } } const u = zak(Math.min((2.8 - this.lezyT) * 2.4, this.lezyT * 1.4)), f = u * u * (3 - 2 * u), M = c.M ||= new THREE.Matrix4(); _q.setFromAxisAngle(_a.set(-Math.cos(c.k), 0, Math.sin(c.k)), 1.45 * f); M.makeRotationFromQuaternion(_q); _b.copy(c.poz).applyMatrix4(M); M.setPosition(c.poz.x - _b.x, c.poz.y - _b.y + 0.12 * f, c.poz.z - _b.z); if (NAG.wl && c.ruch && this.lezyT < 1.6 && f > 0.99) { const x = c.poz.x, z = c.poz.z; if (c.ruch.wstan(c, 1.8)) { this.wst2 = true; const p = this.E.pieszo.p; this.E.ulice.idz(p, c.poz.x - x, c.poz.z - z, 0.3); c.krok(0.001, 0); } } return true; }
 }
 void GARDA;

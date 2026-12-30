@@ -7,7 +7,7 @@ export const KOSZT = [1, 1, 1, 1, 1.15, 1.3, 1.05, 1.25, 1.35, 1.25, 3];      //
 const STRONY = { pl: ['północ', 'północny wschód', 'wschód', 'południowy wschód', 'południe', 'południowy zachód', 'zachód', 'północny zachód'], en: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] };
 export const strona = (dx, dz, j = 'pl') => STRONY[j][((Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) % 8) + 8) % 8];
 export class Ulice {
-  static async wczytaj(wys) { const [a, b] = await Promise.all([bin(MI.kat + 'chod.bin'), bin(MI.kat + 'piesi.json').then((b) => JSON.parse(new TextDecoder().decode(b)))]); const u = new Ulice(a, b, wys); if (MI.pod) u.dolem(await bin(MI.kat + 'pod.bin')); return u; }
+  static async wczytaj(wys) { const [a, b] = await Promise.all([bin(MI.kat + 'chod.bin'), bin(MI.kat + 'piesi.json').then((b) => JSON.parse(new TextDecoder().decode(b)))]); const u = new Ulice(a, b, wys); if (MI.pod) u.dolem(await bin(MI.kat + 'pod.bin')); if (MI.poligon) dokladnie(u, await (await fetch(MI.kat + 'poligon.json')).json()); return u; }
   // drugi poziom: przejścia pod estakadami i kładką (prostokąty: odległość od przeszkód przy gruncie i maska 1 obok płyty, 2 pod nią)
   dolem(b) { const [n] = new Int32Array(b, 0, 1), q = new Int32Array(b, 4, n * 4); this.P2 = []; let o = 4 + n * 16; for (let i = 0; i < n; i++) { const [X, Z, w, h] = q.subarray(i * 4, i * 4 + 4); this.P2.push({ X, Z, w, h, od: new Int8Array(b, o, w * h), ma: new Uint8Array(b, o + w * h, w * h) }); o += 2 * w * h; } }
   pietro(x, z) { for (const p of this.P2 || []) { const i = Math.floor(x - p.X), j = Math.floor(z - p.Z); if (i >= 0 && j >= 0 && i < p.w && j < p.h && p.ma[j * p.w + i]) return p; } return null; }
@@ -44,4 +44,12 @@ export class Ulice {
   // opis drogi słowami: kolejne ulice i skręty
   opis(T, j = 'pl') { const O = []; let s = 0; for (const u of T.u) { const a = this.punkt(T, s), b = this.punkt(T, s + Math.min(u.l, 60)); O.push(`${Math.round(u.l / 5) * 5} m ${u.n || (j === 'pl' ? 'alejką' : 'along a path')} (${strona(b[0] - a[0], b[1] - a[1], j)})`); s += u.l; } return O.slice(0, 9).join(', '); }
   punkt(T, s) { const P = T.P; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (s <= d) return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * s / d, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * s / d]; s -= d; } return P[P.length - 1]; }
+}
+// Poligon: jezdnia, krawężniki, schody, słupki i murki liczone wprost ze wzoru, a nie z mapy o oczkach 1 m. P: assets/poligon/poligon.json
+export function dokladnie(u, P) {
+  const cz = (P.zn + P.zs) / 2, hz = (P.zs - P.zn) / 2, odl0 = u.odl.bind(u), wys = u.wys; u.poligon = P;
+  const jezdnia = (x, z) => { const qx = Math.abs(x) - P.px + P.r, qz = Math.abs(z - cz) - hz + P.r; if (Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - P.r) < P.w) return true; for (const b of P.bok) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return true; return false; };
+  u.jezdnia = jezdnia; u.tor = (x, z) => { let h = 0; for (const t of P.tor) if (x >= t[0] && z >= t[1] && x < t[2] && z < t[3]) h = t[4] + (t[5] - t[4]) * (x - t[0]) / (t[2] - t[0]); return h; };
+  u.podl = (x, z) => wys(x, z) + (jezdnia(x, z) ? -P.jz : u.tor(x, z));
+  u.odl = (x, z) => { let d = odl0(x, z); if (d < -0.9) return d; for (const s of P.slup) d = Math.min(d, Math.hypot(x - s[0], z - s[1]) - 0.1); for (const m of P.mury) { const a = Math.max(m[0] - x, x - m[2]), b = Math.max(m[1] - z, z - m[3]); d = Math.min(d, a > 0 || b > 0 ? Math.hypot(Math.max(a, 0), Math.max(b, 0)) : Math.max(a, b)); } return d; };
 }

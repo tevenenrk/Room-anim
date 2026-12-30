@@ -475,6 +475,16 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 - `src/dzungla.js`, `pyl.js`, `dzwieki.js`, `straz.js`, `panel.js`, `main.js`: dżungla, kurz, dźwięk, siatka ostrzegawcza, panel, start
 - `narzedzia/`: skrypty Pythona, którymi powstały modele dinozaurów i roślin (`wypiecz.py`, `rosliny.py`), `dzwieki.mjs`, który liczy kroki, gruz i głos diplodoka, oraz `ryki.py`, który z trzech nagrań składa głosy tyranozaura (`assets/dzwieki`)
 
+## Poligon: mała plansza do prób
+
+`poligon.html` (w grze: `gra.html` → Poligon) to ta sama gra co w makietach, ale na wymyślonej planszy 240 × 240 m: jedna ulica z kamienicami, pętla dla aut, lądowisko, plac dla auta z pachołkami i tor z krawężnikami, schodami i pochylniami. Postać staje od razu na ulicy.
+
+**Panel „Próby”** (na komputerze otwarty, na telefonie pod przyciskiem) porównuje w tym samym miejscu nowe z dotychczasowym i ma: klatki na sekundę, bezwładność, szybkość biegu, zwolnione tempo, upadek i wstawanie, godzinę i przenoszenie w wybrane miejsca. Ustawienia zostają w pamięci przeglądarki (`poligon-ust`).
+
+**Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,6 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`).
+
+Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ planszy), `plansza.py` (wszystkie pliki w `assets/poligon/`).
+
 ## Pochodzenie
 
 - Model pokoju `assets/salon_na_skan.glb` pochodzi z repozytorium `vr-brainstorm` (tryb Kostucha, „Twój pokój”), a sposób
@@ -498,3 +508,4 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
   zmieniony na brzmienie radiowe. Muzyka i pozostałe dźwięki rakiety powstały w tym repozytorium.
 - Ludzie w Kołobrzegu i „Gościu”: zbudowani skryptami `narzedzia/ludzie/` z zasobów MakeHuman (ciała, ubrania i włosy na licencji CC0); szkielet, chód, siadanie i gesty liczy `src/ludzie/cialo.js`.
 - Biblioteki: three.js (MIT) i Rapier (Apache 2.0), licencje w `vendor/`.
+- Ruch postaci na Poligonie (`assets/ludzie/ruch.bin.gz`): CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, wersja BVH Bruce'a Hahne'a, bez dodatkowych ograniczeń. „The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Dane wolno używać w projektach badawczych i komercyjnych.

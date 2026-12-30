@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { NAG, naloz } from './nagrania.js';
 
 // Ciało człowieka: budowa wczytanej postaci (kości w pozie spoczynkowej) i układanie pozy z kilku liczb: chód, stanie, siedzenie, gesty, wzrok.
 // Układ postaci: metry, y w górę, twarz w stronę +z, L = lewa strona osoby (+x). Stopy i dłonie prowadzi odwrotna kinematyka, więc buty nie ślizgają się po ziemi.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), gl = (x) => { x = zak(x); return x * x * (3 - 2 * x); };
 export const kat = (a) => a - Math.round(a / 6.283185307) * 6.283185307, mix = (a, b, t) => a + (b - a) * t, dojdz = (dt, tau) => 1 - Math.exp(-dt / tau);
-const _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _e = new THREE.Euler(), _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _q1 = Q(), _q2 = Q(), OSX = V(1, 0, 0), OSY = V(0, 1, 0), OSZ = V(0, 0, 1);
+const _przes = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _e = new THREE.Euler(), _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _q1 = Q(), _q2 = Q(), OSX = V(1, 0, 0), OSY = V(0, 1, 0), OSZ = V(0, 0, 1);
 const rama = (d, n, out) => { _y.copy(d).negate().normalize(); _x.copy(n).addScaledVector(_y, -n.dot(_y)).normalize(); _z.crossVectors(_x, _y); return out.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); }, eul = (x, y, z, out) => out.setFromEuler(_e.set(x, y, z, 'YXZ'));
 
 export const KC = [0.9, 0.5, 0.42];      // kciuk zaciśniętej dłoni
@@ -26,12 +27,12 @@ export class Cialo {
     this.b = bud; const n = bud.n; this.P = bud.p0.map((p) => p.clone()); this.R = bud.p0.map(() => Q()); this.poz = V(); this.k = 0; this.skala = 1; this.v = 0; this.faza = ziarno; this.z = ziarno * 97; this.t = ziarno * 50; this.wk = 0; this.krok0 = 0;
     this.kn = 0; this.chyl = 0; this.poza = null;      // kn: kierunek kroków względem ciała (celowanie w biegu), chyl: przechył w zakręcie, poza: {g, d: wagi rąk i nóg, k: waga tułowia (domyślnie g), C: cele z ruchy.js}
     this.siad = 0; this.siedz = null;      // {h: wysokość siedziska, d: ile metrów do tyłu jest siedzisko, rozstaw}
-    this.wzrok = { y: 0, p: 0, r: 0 }; this.celW = { y: 0, p: 0 }; this.oko = { y: 0, p: 0 }; this.patrz = null; this.mowi = 0; this.morf = new Float32Array(6); this.mrug = 1 + ziarno * 3; this.usmiech = 0; this.skos = 0; this.skos2 = 0; this.kolys = 1; this.bieg = 0; this.wskaz = null; this.wskazW = 0; this.macha = 0; this.gest = { t: 0, do: 0, G: null }; this.szyb = { styl: 0.85 + ((ziarno * 7.31) % 1) * 0.35, wach: (ziarno * 3.77) % 1, rece: 0.8 + ((ziarno * 5.13) % 1) * 0.5 };
+    this.wzrok = { y: 0, p: 0, r: 0 }; this.celW = { y: 0, p: 0 }; this.oko = { y: 0, p: 0 }; this.patrz = null; this.mowi = 0; this.dkN = this.dxN = this.dzN = 0; this.morf = new Float32Array(6); this.mrug = 1 + ziarno * 3; this.usmiech = 0; this.skos = 0; this.skos2 = 0; this.kolys = 1; this.bieg = 0; this.wskaz = null; this.wskazW = 0; this.macha = 0; this.gest = { t: 0, do: 0, G: null }; this.szyb = { styl: 0.85 + ((ziarno * 7.31) % 1) * 0.35, wach: (ziarno * 3.77) % 1, rece: 0.8 + ((ziarno * 5.13) % 1) * 0.5 };
     this.H = bud.B.map(() => ({ g: 0, p: V(), v: V(), tw: 0, zg: 0.35, baza: V(), pol: V() })); this.waga = ziarno > 0.5 ? 1 : -1; this.wagaT = 4 + ziarno * 8; this.wagaS = this.waga; void n;
   }
   // punkt w świecie: miejsce kości + przesunięcie w jej układzie spoczynkowym
   pkt(n, dx, dy, dz, out = V()) { this.pktL(n, dx, dy, dz, out); return this.M ? out.applyMatrix4(this.M) : out; }
-  pktL(n, dx = 0, dy = 0, dz = 0, out = V()) { const i = this.b.i[n]; return out.set(dx, dy, dz).applyQuaternion(this.R[i]).add(this.P[i]).multiplyScalar(this.skala).applyAxisAngle(OSY, this.k).add(this.poz); }
+  pktL(n, dx = 0, dy = 0, dz = 0, out = V()) { const i = this.b.i[n]; return out.set(dx, dy, dz).applyQuaternion(this.R[i]).add(this.P[i]).multiplyScalar(this.skala).applyAxisAngle(OSY, this.k + this.dkN).add(this.poz).add(_przes.set(this.dxN, 0, this.dzN)); }
   przod(out = V()) { return out.set(Math.sin(this.k), 0, Math.cos(this.k)); }
   // kierunek (w świecie) → układ postaci
   doSiebie(d) { const c = Math.cos(this.k), s = Math.sin(this.k), x = d.x * c - d.z * s, z = d.x * s + d.z * c; d.x = x; d.z = z; return d; }
@@ -89,16 +90,17 @@ export class Cialo {
     }
     if (!dal) { this.mrug -= dt; if (this.mrug < -0.16) this.mrug = 1.4 + 3.2 * Math.abs(Math.sin(t * 3.3 + z)); const m = this.mrug < 0 ? Math.sin(-this.mrug / 0.16 * Math.PI) : 0; this.morf[4] = m; if (!this.glos) { const f = zak(this.mowi * 1.3 - 0.2), g = dojdz(dt, 0.05); this.morf[0] += (f * zak(Math.sin(t * 15.7 + z) * 0.5 + Math.sin(t * 24.1) * 0.45) * 0.6 - this.morf[0]) * g; this.morf[1] += (f * zak(Math.sin(t * 6.7 + z)) * 0.35 - this.morf[1]) * g; } this.morf[3] += (this.usmiech - this.morf[3]) * dojdz(dt, 0.25); this.morf[5] += ((this.mowi * 0.35 * (0.5 + 0.5 * Math.sin(t * 2.3 + z))) - this.morf[5]) * dojdz(dt, 0.2); }
     this.wskazW += ((this.wskaz ? 1 : 0) - this.wskazW) * dojdz(dt, 0.22);
+    if (NAG.wl && NAG.baza) naloz(this, dt, dal); else if (this.ruch) { this.ruch = null; this.dkN = this.dxN = this.dzN = 0; }      // ruch z nagrań zamiast liczonego
   }
   gesty(dt) {      // podczas mówienia dłonie przechodzą z gestu w gest, w ciszy opadają
     const g = this.gest; g.t += dt; if (this.macha > 0) { this.macha -= dt; g.G = { P: [0.40 + 0.09 * Math.sin(this.t * 9), 0.20, 0.34, -1.3, 0.02] }; g.do = g.t + 0.1; } else if (g.t > g.do) { if (this.mowi > 0.15) { const n = Math.floor(Math.abs(Math.sin(this.t * 13.7 + this.z)) * GESTY.length) % GESTY.length; g.G = g.G && Math.sin(this.t * 5.1) > 0.35 ? null : GESTY[n]; g.do = g.t + 0.7 + 1.5 * Math.abs(Math.sin(this.t * 2.9)); } else { g.G = null; g.do = g.t + 0.2; } }
     ['L', 'P'].forEach((s, j) => { const h = this.H[j], C = g.G?.[s], jest = C && !(this.wskaz && j === (this.wskazJ ?? 1)) ? 1 : 0; h.g += (jest - h.g) * dojdz(dt, jest ? 0.20 : 0.34); if (h.g < 0.002) { h.g = 0; h.v.set(0, 0, 0); if (C) h.p.set(...C); return; } if (C) { const r = this.macha > 0 ? 0 : 0.035 * this.mowi; _d.set(C[0] + r * Math.sin(this.t * 3.7 + j), C[1] + r * 1.4 * Math.sin(this.t * 4.9 + j * 2), C[2]); const w = this.macha > 0 ? 22 : 9; h.v.addScaledVector(_d.sub(h.p), w * w * dt).multiplyScalar(Math.exp(-2 * w * 0.9 * dt)); h.p.addScaledVector(h.v, dt); h.tw += (C[3] - h.tw) * dojdz(dt, 0.18); h.zg += (C[4] - h.zg) * dojdz(dt, 0.18); } });
   }
   // położenie osoby osobno od kości: liczby zostają małe, więc siatka nie drży daleko od środka miasta
-  miejsce(d, o) { _a.copy(this.poz); if (this.M) _a.applyMatrix4(this.M); d[o] = _a.x; d[o + 1] = _a.y; d[o + 2] = _a.z; }
+  miejsce(d, o) { _a.copy(this.poz); _a.x += this.dxN; _a.z += this.dzN; if (this.M) _a.applyMatrix4(this.M); d[o] = _a.x; d[o + 1] = _a.y; d[o + 2] = _a.z; }
   // macierze kości do wiersza tekstury: 3 teksele na kość
   zapisz(d, o) {
-    const s = this.skala, ck = Math.cos(this.k) * s, sk = Math.sin(this.k) * s, { P, R, b } = this;
+    const s = this.skala, ck = Math.cos(this.k + this.dkN) * s, sk = Math.sin(this.k + this.dkN) * s, { P, R, b } = this;
     for (let i = 0; i < b.n; i++) { const { x, y, z, w } = R[i], p = b.p0[i], q = P[i], m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - z * w), m02 = 2 * (x * z + y * w), m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w), m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y), t0 = q.x - (m00 * p.x + m01 * p.y + m02 * p.z), t1 = q.y - (m10 * p.x + m11 * p.y + m12 * p.z), t2 = q.z - (m20 * p.x + m21 * p.y + m22 * p.z);
       d[o++] = ck * m00 + sk * m20; d[o++] = ck * m01 + sk * m21; d[o++] = ck * m02 + sk * m22; d[o++] = ck * t0 + sk * t2; d[o++] = s * m10; d[o++] = s * m11; d[o++] = s * m12; d[o++] = s * t1; d[o++] = -sk * m00 + ck * m20; d[o++] = -sk * m01 + ck * m21; d[o++] = -sk * m02 + ck * m22; d[o++] = -sk * t0 + ck * t2; if (this.M) { const e = this.M.elements, q = o - 12; for (let c = 0; c < 4; c++) { const a = d[q + c], g = d[q + 4 + c], h = d[q + 8 + c]; d[q + c] = e[0] * a + e[4] * g + e[8] * h; d[q + 4 + c] = e[1] * a + e[5] * g + e[9] * h; d[q + 8 + c] = e[2] * a + e[6] * g + e[10] * h; } } }      // M: układ pojazdu, w którym ta osoba siedzi
     return o;

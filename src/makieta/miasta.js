@@ -38,6 +38,15 @@ const KOLOBRZEG = {
 };
 // Wstawki innego trybu (rakieta z biura): mgiełka powietrza, teren aż po horyzont, budynki do pominięcia. Puste dla makiety.
 export const WST = {};
-export const MI = document.documentElement.dataset.miasto === 'kolobrzeg' ? KOLOBRZEG : PRENZLAU;
+// Poligon: mała plansza do prób (narzedzia/poligon). Jeden arkusz 240 × 240 m, ulica z domami, lądowisko, tor do ćwiczenia ruchu i plac dla auta.
+const POLIGON = {
+  id: 'poligon', poligon: true, nazwa: 'Poligon', podpis: J('plansza do prób', 'test ground'), kat: './assets/poligon/', gz: true, SX: 240, SZ: 240, SRODKI: [[0, 0]], okoC: [0, 0], detal: 720, ludzie: true, zaslona: [-120, -120], bliskie: 200,
+  wieza: [0, 46, 0], cienY: [18, 44], cienN: 4096, ptaki: [0, -30], kafelG: (x, z) => Math.max(0, Math.min(3, Math.floor((x + 120) / 60))) + 4 * Math.max(0, Math.min(3, Math.floor((z + 120) / 60))),
+  cel: [0, 24, 10], celD: 0.62, calosc: { c: [0, 20, 10], k: [0, 0.32], d: [0.9, 0.62] }, przesun: [-110, 110, -110, 110], przod: [0, 0.12], celSkali: [0, 20, 0, 20], nogi: [[-0.1, 0.1], [0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]], cienStolu: [-300, -300, 0.12, 0.12], tabl: [0, 120], ulice: [120, 120],
+  spacer: { x: [-44, -38], z: [28, 33], cel: [-42, 30], kurs: 2.4, min: 14 }, lad: { x: [-44, -38], z: [28, 33], cel: [-42, 30], kurs: 0.6, min: 14 }, stan: [-3, -22.6, 0.9], trasy: [],
+  zyc: { woda: () => false, plaza: () => false, port: () => false, mewy: () => false, wPowietrzu: () => 0, mokro: 0, sucho: 99, namioty: 0, latawce: [], brzeg: () => false, plywa: [], tory: [], stacja: null, flagi: [[.86, .08, .13], [.10, .25, .62], [.95, .75, .1]], wagon: ['b3222b', 'b3222b', 'e9e8e2'] },
+  trasa: [[-42, 30, 22], [-95, 0, 30], [-60, -70, 34], [10, -80, 34], [80, -60, 32], [100, 20, 30], [60, 90, 28], [-20, 95, 26], [-90, 80, 26]],
+};
+export const MI = { kolobrzeg: KOLOBRZEG, poligon: POLIGON }[document.documentElement.dataset.miasto] || PRENZLAU;
 // pliki binarne są spakowane; przeglądarka gogli rozpakowuje je sama
 export const bin = async (u) => { if (!MI.gz) return (await fetch(u)).arrayBuffer(); const o = await fetch(u + '.gz'); if (!o.ok) throw new Error(u + ' ' + o.status); return new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
