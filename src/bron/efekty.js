@@ -57,7 +57,7 @@ export class Efekty {
   }
   // dym i ogień z uszkodzonego auta: wołane raz na kilka klatek
   pozar(p, ogien) {
-    this.dym(p, V((los() - 0.5) * 0.5, 1.4 + los() * 0.8, (los() - 0.5) * 0.5), 1.8 + los() * 1.4, 0.22, 1.0 + los() * 0.6, ogien ? [0.06, 0.06, 0.065] : [0.42, 0.42, 0.43], ogien ? 0.62 : 0.34, { g: -0.9, op: 0.5 });
+    this.dym(p, V((los() - 0.5) * 0.5, 1.4 + los() * 0.8, (los() - 0.5) * 0.5), 1.8 + los() * 1.4, 0.22, 1.0 + los() * 0.6, ogien ? [0.06, 0.06, 0.065] : [0.17, 0.17, 0.175], ogien ? 0.62 : 0.26, { g: -0.9, op: 0.5 });
     if (ogien) { this.ogien(V(p.x + (los() - 0.5) * 0.8, p.y - 0.12 + los() * 0.2, p.z + (los() - 0.5) * 0.8), V((los() - 0.5) * 0.4, 1.3 + los() * 0.9, (los() - 0.5) * 0.4), 0.75 + los() * 0.45, 0.26 + los() * 0.12, 0.42 + los() * 0.3, 0.80, { op: 0.6, g: -1.6, a: 0.8 }); if (los() < 0.15) this.iskra(p, V((los() - 0.5) * 1.5, 2 + los() * 2, (los() - 0.5) * 1.5), 0.6 + los() * 0.6, 0.008, p.y - 0.9); this.sw.push({ p: V(p.x, p.y + 0.7, p.z), s: 0.10 + los() * 0.06, t: 0, T: 0.3, og: true }); }
   }
   // światło ognia na otoczeniu: najsilniejsze w tej chwili źródło (wspólne uniformy uBl, uBlK)
