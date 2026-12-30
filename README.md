@@ -483,7 +483,9 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 **Ruch z nagrań** (`src/ludzie/nagrania.js`): ok. 6 minut nagrań prawdziwych ludzi w `assets/ludzie/ruch.bin.gz` (1,6 MB). Kilka razy na sekundę wybierana jest klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma iść, a różnica między klatkami wygasza się sama. Stojąca stopa jest przytrzymana w miejscu i dopasowana do schodów i krawężników. Działa dla gracza i przechodniów; w makietach miast ruch jest na razie dotychczasowy (`NAG.wl`).
 
-Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ planszy), `plansza.py` (wszystkie pliki w `assets/poligon/`).
+**Dokładna ulica** (`src/makieta/ulica.js`): kamienice mają prawdziwe wnęki okien, gzymsy, balkony i witryny, a za szybami widać pokoje i sklepy liczone w shaderze. Światło nieba, latarni i odbić słońca od ścian policzył wcześniej Blender dla każdego wierzchołka o sześciu godzinach; gra miesza dwie najbliższe, a na bieżąco liczy tylko samo słońce, cienie i połysk. Przełącznik „Obraz ulicy” wraca do dotychczasowych brył. Drobne części dalszych domów się nie rysują.
+
+Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ planszy), `plansza.py` (dane gry w `assets/poligon/`), a dla ulicy kolejno `fasady.py` (kształty) → `swiatlo.py` (światło w Blenderze, kilkanaście minut) → `pakuj.py` (`ulica.bin.gz`) i osobno `tekstury.py` (faktury `ulica_*.webp`, liczone, bez zdjęć). Po każdej zmianie kształtów trzeba policzyć światło od nowa.
 
 ## Pochodzenie
 

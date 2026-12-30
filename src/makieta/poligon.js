@@ -1,4 +1,5 @@
 import { NAG, wczytajNagrania } from '../ludzie/nagrania.js';
+import { Ulica } from './ulica.js';
 
 // Poligon: cała gra na małej planszy i panel prób. Przełączniki „nowe / dotychczasowe” pozwalają porównać ruch postaci i obraz w tym samym miejscu.
 const KL = 'poligon-ust', PU = { ruch: true, obraz: true, bezwl: 0.24, stopy: true, bieg: 4.9 }; try { Object.assign(PU, JSON.parse(localStorage.getItem(KL) || '{}')); } catch { /* bez pamięci */ }
@@ -10,9 +11,15 @@ body.poligon #dol .w:has(#godz) { display: none; } body.poligon #lotp { margin: 
 
 export async function poligon(E) {
   const { G, MI, J, DOT, podpowiedz, renderer } = E, V3 = E.THREE.Vector3; document.body.classList.add('poligon'); void V3;
-  await Promise.all([wczytajNagrania(), E.spacer()]); const p = E.pieszo; if (!p?.jest) return; const ul = E.ulice;
+  const [, ulica] = await Promise.all([wczytajNagrania(), Ulica.wczytaj(MI.kat, renderer, DOT() ? 60 : 95).catch((e) => { console.error(e); return null; }), E.spacer()]); const p = E.pieszo; if (!p?.jest) return; const ul = E.ulice;
   const stan = (x, z, k) => { if (E.woz?.w) { podpowiedz(J('Najpierw wysiądź z auta.', 'Get out of the car first.'), 4000); return false; } if (!p.jest) { podpowiedz(J('Najpierw wyląduj i wysiądź ze śmigłowca.', 'Land and get out of the helicopter first.'), 4000); return false; } if (G.xr) return false; const m = p.wolne(x, z) || [x, z]; p.start(...m, k, false); return true; };
   const auto = (x, z, k) => { const w = E.woz; if (!w || w.w) return; w.A.napraw(); w.lakier(null); w.alarm = 0; w.droga = null; w.A.ustaw(x, w.grunt(x, z, ul.podl(x, z)), z, k); w.A.v = 0; w.stan = 'stoi'; w.A.g.visible = true; w.A.uloz(); };
+  // --- nowy obraz: dokładna ulica zamiast prostych brył, także w mapach cieni
+  if (ulica) {
+    const dom = E.miasto.L[0].dom, kol = ulica.g, W = [kol]; E.miasto.g.add(kol); const para = (sc, stary) => { const g = new E.THREE.Group(); g.matrixWorldAutoUpdate = false; for (const f of ulica.C) g.add(f()); sc.add(g); return [g, stary, sc]; }, C = []; for (const c of E.cienie) if (c) C.push(para(c.scena, c.L.find((m) => m.geometry === dom.geometry)));
+    let bl = null, jest = null; const ust = () => { kol.visible = jest; if (jest) dom.removeFromParent(); else E.miasto.g.add(dom); for (const [g, s, sc] of C) { g.visible = jest; if (s) { if (jest) s.removeFromParent(); else sc.add(s); } } for (const c of E.cienie) if (c) c.brudny = true; const b = E.gra?.bl; if (b) { b.c.x = 1e9; b.zn = -1; } void W; };
+    E.obraz = (w) => { if (!bl && E.gra?.bl) { bl = E.gra.bl; C.push(para(bl.scena, bl.K.find((k) => k.userData2 === dom))); jest = null; } if (w === jest) return; jest = w; ust(); }; G.ulicaKrok = () => { if (!bl && E.gra?.bl) E.obraz(PU.obraz); ulica.krok(G.h, E.EN.okoM); };
+  }
   stan(...MI.stan); auto(47, 33, 0.35);
   const zastosuj = () => { NAG.wl = PU.ruch; NAG.stopy = PU.stopy; p.tau = PU.ruch ? PU.bezwl : 0.12; p.maks = PU.bieg; E.obraz?.(PU.obraz); };
   // --- panel
@@ -32,6 +39,6 @@ export async function poligon(E) {
   nagl(J('Przenieś mnie', 'Take me to')); rzad([[J('Ulica', 'Street'), () => stan(...MI.stan)], [J('Schody i progi', 'Stairs and kerbs'), () => stan(-9.4, 17.5, -1.9)]]); rzad([[J('Plac z autem', 'Car lot'), () => { if (stan(42.5, 37, -0.9)) auto(47, 33, 0.35); }], [J('Śmigłowiec', 'Helicopter'), () => E.akcja('dosmig')]]);
   const b = document.createElement('button'); b.id = 'prB'; b.type = 'button'; b.textContent = J('Próby', 'Tests'); b.addEventListener('click', () => { const w = pr.classList.toggle('jest'); b.setAttribute('aria-expanded', w); b.blur(); }); b.setAttribute('aria-expanded', !DOT()); if (!DOT()) pr.classList.add('jest'); document.getElementById('gora').append(b);
   // --- pomiar: średnia i najdłuższa klatka z ostatniej sekundy
-  let n = 0, s = 0, mx = 0, ost = 0; G.poligon = () => { const t = performance.now(), d = t - ost; ost = t; if (d > 1000) return; n++; s += d; mx = Math.max(mx, d); if (s < 1000) return; if (pr.classList.contains('jest')) { const q = renderer.getDrawingBufferSize(new E.THREE.Vector2()), k = [q.x, q.y]; M.innerHTML = `<b>${Math.round(1000 * n / s)}</b> ${J('klatek na sekundę', 'frames per second')}<br>${J('najdłuższa klatka', 'longest frame')} ${l1(mx, 0)} ms<br>${J('obraz', 'image')} ${k[0]} × ${k[1]}`; } n = s = mx = 0; };
+  let n = 0, s = 0, mx = 0, ost = 0; G.poligon = () => { G.ulicaKrok?.(); const t = performance.now(), d = t - ost; ost = t; if (d > 1000) return; n++; s += d; mx = Math.max(mx, d); if (s < 1000) return; if (pr.classList.contains('jest')) { const q = renderer.getDrawingBufferSize(new E.THREE.Vector2()), k = [q.x, q.y]; M.innerHTML = `<b>${Math.round(1000 * n / s)}</b> ${J('klatek na sekundę', 'frames per second')}<br>${J('najdłuższa klatka', 'longest frame')} ${l1(mx, 0)} ms<br>${J('obraz', 'image')} ${k[0]} × ${k[1]}`; } n = s = mx = 0; };
   odsw(); podpowiedz(DOT() ? J('Lewy krążek: bieg, lekko: chód. Prawy: obrót. „Próby” u góry: porównanie ruchu, upadek, schody.', 'Left pad: run, lightly: walk. Right pad: turn. “Tests” at the top: compare motion, falling, stairs.') : J('W/A/S/D bieg · z Shift chód · mysz albo strzałki: rozglądanie · F wsiada · J auto · H śmigłowiec · panel po prawej: próby', 'W/A/S/D run · with Shift walk · mouse or arrows: look around · F get in · J car · H helicopter · panel on the right: tests'), 16000);
 }
