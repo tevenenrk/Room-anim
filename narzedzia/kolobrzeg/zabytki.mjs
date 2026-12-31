@@ -3,11 +3,12 @@ import { hala, basen, strzelnica, lucznicza, kopernik } from './sport.mjs';
 import { katedra, ratusz, lontowa, wiezienna, schlieffen, cisnien, nmp, cerkiew, hosso } from './starowka.mjs';
 import { restauracja, budka } from './bulwar.mjs';
 import { molo, latarnia, baltyk, muszla, reduta, trybunaA, trybunaB, trybunaL, karuzela, marcin, krzyzowe, chrystusowy, kasa, dworzec, masztWejscia } from './morskie.mjs';
-import { ZYGMUNTOWSKA } from './zygmuntowska.mjs';
+import { ZYGMUNTOWSKA } from './zygmuntowska.mjs'; import { komenda, skrzydlo } from './miejsca.mjs';
 export const PUNKTY = {};
 const przy = (x, z, d = 6) => (b) => Math.hypot(b.wx - x, b.wz - z) < d, nazwa = (n) => (b) => b.n?.startsWith(n);
 export const ZABYTKI = [
   ...ZYGMUNTOWSKA,
+  { kto: (b) => b.kl === 'office' && Math.hypot(b.wx - 145.9, b.wz + 469.3) < 4, rob: komenda }, ...[[172.7, -446.1], [163.9, -446.3]].map(([x, z]) => ({ kto: przy(x, z, 2), rob: skrzydlo })),
   { kto: nazwa('Hala Milenium'), rob: hala }, { kto: (b) => b.pole > 3000 && Math.hypot(b.wx + 424.9, b.wz - 83.1) < 15, rob: basen }, { kto: (b) => b.kl === 'sports_hall' && Math.hypot(b.wx + 330, b.wz - 27) < 8, rob: strzelnica }, { kto: nazwa('Hala Łucznicza'), rob: lucznicza },
   { kto: (b) => b.kl === 'school' && Math.hypot(b.wx + 492, b.wz - 181) < 15, rob: kopernik },
   { kto: nazwa('Bazylika Konkat'), rob: katedra }, { kto: nazwa('Ratusz'), rob: ratusz }, { kto: nazwa('Baszta Lontowa'), rob: lontowa }, { kto: nazwa('Baszta Więzienna'), rob: wiezienna }, { kto: nazwa('Kamienica Schlieffenów'), rob: schlieffen }, { kto: nazwa('Wieża ciśnień'), rob: cisnien }, { kto: nazwa('Niepokalanego Poczęcia'), rob: nmp }, { kto: nazwa('Cerkiew'), rob: cerkiew }, { kto: nazwa('Galeria Hosso'), rob: hosso },

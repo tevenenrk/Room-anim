@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GRAF, mat, KONIEC } from './swiatlo.js';
 import { ktory } from './arkusze.js';
+import { MI } from './miasta.js';
 import { MODELE, zbuduj } from './auta_modele.js';
 import { matModelu, matCienM } from './auta_mat.js';
 import { WER } from './wersja.js';
@@ -83,7 +84,7 @@ export class Auta {
   }
   typ(z) { return z > 0.93 ? 2 : z > 0.50 ? 1 : 0; }
   lista() {      // stojące auta wszystkich wczytanych arkuszy razem z miejscem w ich kaflu
-    const n = this.miasto.L.filter(Boolean).length; if (n === this.arkuszy) return; this.arkuszy = n; const byly = new Set(this.St.map((s) => s.m)); for (const [nr, M] of this.miasto.L.entries()) for (const m of M?.auta.children || []) { if (!m.userData.idx || byly.has(m)) continue; const P = m.geometry.attributes.iP.array, Q = m.geometry.attributes.iQ; for (let i = 0; i < P.length / 4; i++) { const o = i * 4, z = los(P[o], P[o + 2]); this.St.push({ m, i, Q, w: Q.array[o + 3], nr, x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3], kol: [Q.array[o], Q.array[o + 1], Q.array[o + 2]], z0: z, typ: this.typ(z), stoi: true, org: { x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3] }, iP: m.geometry.attributes.iP }); } }
+    const n = this.miasto.L.filter(Boolean).length; if (n === this.arkuszy) return; this.arkuszy = n; const byly = new Set(this.St.map((s) => s.m)); for (const [nr, M] of this.miasto.L.entries()) for (const m of M?.auta.children || []) { if (!m.userData.idx || byly.has(m)) continue; const P = m.geometry.attributes.iP.array, Q = m.geometry.attributes.iQ; for (let i = 0; i < P.length / 4; i++) { const o = i * 4, z = los(P[o], P[o + 2]), liv = MI.radiowozy?.some((q) => Math.abs(q[0] - P[o]) < 1 && Math.abs(q[1] - P[o + 2]) < 1) ? 1 : 0; if (liv) { Q.array.set([0.80, 0.81, 0.83], o); Q.needsUpdate = true; } this.St.push({ m, i, Q, liv, w: Q.array[o + 3], nr, x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3], kol: [Q.array[o], Q.array[o + 1], Q.array[o + 2]], z0: z, typ: this.typ(z), stoi: true, org: { x: P[o], y: P[o + 1], z: P[o + 2], k: P[o + 3] }, iP: m.geometry.attributes.iP }); } }
   }
   // Nowa wersja: dokładne auta z auta_modele.js. Z trzech typów (małe, średnie, dostawcze) robi się pięć modeli; do R0 metrów wersja dokładna, dalej prosta
   model(a) { return a.typ === 2 ? 4 : a.typ === 0 ? 0 : 1 + (Math.floor((a.z0 || 0) * 97) % 3); }

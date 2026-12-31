@@ -113,6 +113,8 @@ for l in plan['drogi']:
         if rng.random() > .3: continue
         a, b = L.interpolate(s), L.interpolate(s + .5); dx, dy = (b.x - a.x) * 2, (b.y - a.y) * 2; st = 1 if rng.random() < .8 else -1; x, y = a.x - dy * st * 2.0, a.y + dx * st * 2.0
         if pr(x, y): AUTA.append((x, float(T[px(x, y)]), y, math.atan2(dy, dx)))
+if KOL and AR.ARK == 0:      # radiowozy na parkingu przy ul. Kilińskiego i na podwórzu komendy (oznaczenia dokłada strona: MI.radiowozy)
+    AUTA += [(x, float(T[px(x, z)]), z, k) for x, z, k in ((123.7, -460.6, .06), (123.9, -463.5, .06), (123.9, -469.4, 3.2), (124.0, -478.2, .05), (124.3, -484.0, 3.19), (156.6, -488.4, 1.5), (161.0, -477.6, 1.45))]
 print('auta', len(AUTA))
 from shapely.ops import linemerge
 TR = []
