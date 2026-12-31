@@ -163,6 +163,7 @@ prowadzi do wybranego miejsca, oprowadza, idzie z Tobą, wsiada do śmigłowca i
 Wszystkie osoby są zmyślone. Sklepy i lokale pochodzą z mapy (Overture, OpenStreetMap) i mogły się zmienić.
 
 - `src/makieta/ulice.js`: sieć chodników i wyznaczanie tras, `ludzie.js`: przechodnie, `auta.js`: ruch uliczny, `pieszo.js`: chodzenie, `rozmowca.js`: co rozmówca wie i umie
+- `narzedzia/kolobrzeg/miejsca.mjs`: Skwer Pionierów z fontanną (w stanie sprzed przebudowy zaczętej w lipcu 2026), komenda policji (obrys, piętra i wejście z mapy, elewacja przybliżona, bo nie ma zdjęcia) i Pomnik Zaślubin z Morzem
 - `narzedzia/kolobrzeg/piesi.py`, `chod.py`, `krawezniki.py`: chodniki, miejsca i krawężniki z mapy
 
 ### Mosty i kładka przy dworcu
@@ -298,11 +299,15 @@ Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamkn
 - Zderzenia liczą się z widocznych brył (`src/makieta/kolizje.js`), w kawałkach 32 × 32 m przygotowywanych po jednym przed graczem. Plusk i kręgi na wodzie: `src/makieta/plusk.js`; czasza, linki i dźwięki: `src/makieta/spadochron.js`.
 
 **Łodzie** (nowa wersja gry; `src/makieta/lodz.js`). Przy brzegach Parsęty i w porcie w Kołobrzegu oraz na jeziorze w Prenzlau cumują motorówki. Podejdź albo podpłyń i wsiądź; „Do łodzi” przenosi do najbliższej.
-Łódź ma bezwładność, przechyla się na zakręcie, kołysze na fali, zostawia ślad i odbija się od brzegów, pomostów i innych jednostek. Przy brzegu wychodzi się na ląd, dalej od niego wskakuje do wody. Położenia łodzi: `lodzie` w `src/makieta/miasta.js`.
+Łódź ma bezwładność, przechyla się na zakręcie, kołysze na fali, zostawia ślad i odbija się od brzegów, pomostów i innych jednostek. Po puszczeniu steru zostajesz na pokładzie: łódź płynie dalej rozpędem i niesie Cię ze sobą, możesz po niej chodzić, wrócić za ster, przeskoczyć na brzeg albo na inną łódź. Położenia łodzi: `lodzie` w `src/makieta/miasta.js`.
+
+**Pływające jednostki z ludźmi** (`src/makieta/statki.js`, trasy w `src/makieta/rejsy.js`). W Kołobrzegu pływają statek wycieczkowy, kuter, jacht i pięć motorówek, w Prenzlau statek, jacht i dwie motorówki. Mają załogi i pasażerów, którzy rozmawiają, rozglądają się i machają.
+Gdy podpłyniesz, zwalniają, żeby dało się na nie przeskoczyć. Po statku można chodzić, także schodami na górny pokład. Na motorówce z załogą możesz przejąć ster, a sternik wraca na miejsce, gdy go puścisz. Modele, ludzie i trasy są zmyślone; trasy omijają nabrzeża, filary i niskie mosty.
 
 | Łódź | Komputer | Telefon | Gogle |
 |---|---|---|---|
-| wsiadanie i wychodzenie | F | „Wsiądź do łodzi”, „Wyjdź z łodzi” | A albo tablica; X wychodzi |
+| wsiadanie i puszczenie steru | F | „Wsiądź do łodzi”, „Puść ster” | A albo tablica; X też puszcza ster |
+| z pokładu: za ster, na brzeg, na inną łódź | F (zależnie od miejsca i kierunku patrzenia) albo spacja: przeskok | „Za ster”, „Wyjdź na brzeg”, „Przeskocz na łódź”, SKOK | A albo tablica; X: przeskok |
 | ster i gaz | WASD | kierownica i pedały | lewa gałka, prawy spust to gaz |
 | do najbliższej łodzi | B | „Do łodzi” | „Do łodzi” na tablicy |
 
