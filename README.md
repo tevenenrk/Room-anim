@@ -294,22 +294,32 @@ Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamkn
 - Przed barierką lub niskim murkiem postać przeskakuje na drugą stronę, a na mur, auto i inne rzeczy do ok. 2,7 m wspina się. Gdy nic nie stoi na drodze, zwyczajnie skacze.
 - Śmigłowiec ląduje na każdym płaskim dachu. Po dachu się chodzi i można z niego zeskoczyć: do ok. 3 m postać ląduje na nogach, wyżej robi przewrót, a z dużej wysokości pada i po chwili wstaje.
 - Do wody skacze się z brzegu (z rozbiegu na głowę) albo wchodzi z plaży. Postać pływa kraulem, a w miejscu utrzymuje się na wodzie. Na brzeg wychodzi sama, gdy się do niego podpłynie, albo po naciśnięciu skoku.
-- „Wyskocz” w locie (F na komputerze) to skok ze śmigłowca; maszyna sama szuka miejsca i siada. Skok otwiera spadochron, stery go skręcają, a cofnięcie hamuje przed ziemią. W trybie Zwiedzanie czasza w razie czego otwiera się sama.
+- „Wyskocz” w locie (F na komputerze) to skok ze śmigłowca; maszyna bez pilota spada bezwładnie, wybucha przy uderzeniu i zostaje z niej dymiący wrak (`src/makieta/wrak.js`; w trybie Zwiedzanie nikomu nic się nie dzieje). Następny śmigłowiec można od razu przywołać. Skok otwiera spadochron, stery go skręcają, a cofnięcie hamuje przed ziemią. W trybie Zwiedzanie czasza w razie czego otwiera się sama.
 - Zderzenia liczą się z widocznych brył (`src/makieta/kolizje.js`), w kawałkach 32 × 32 m przygotowywanych po jednym przed graczem. Plusk i kręgi na wodzie: `src/makieta/plusk.js`; czasza, linki i dźwięki: `src/makieta/spadochron.js`.
+
+**Łodzie** (nowa wersja gry; `src/makieta/lodz.js`). Przy brzegach Parsęty i w porcie w Kołobrzegu oraz na jeziorze w Prenzlau cumują motorówki. Podejdź albo podpłyń i wsiądź; „Do łodzi” przenosi do najbliższej.
+Łódź ma bezwładność, przechyla się na zakręcie, kołysze na fali, zostawia ślad i odbija się od brzegów, pomostów i innych jednostek. Przy brzegu wychodzi się na ląd, dalej od niego wskakuje do wody. Położenia łodzi: `lodzie` w `src/makieta/miasta.js`.
+
+| Łódź | Komputer | Telefon | Gogle |
+|---|---|---|---|
+| wsiadanie i wychodzenie | F | „Wsiądź do łodzi”, „Wyjdź z łodzi” | A albo tablica; X wychodzi |
+| ster i gaz | WASD | kierownica i pedały | lewa gałka, prawy spust to gaz |
+| do najbliższej łodzi | B | „Do łodzi” | „Do łodzi” na tablicy |
 
 **Dwa tryby** (przycisk „Tryb” na górze ekranu, w Ustawieniach, na tablicy w goglach i na stronie `gra.html`; wybór zostaje w pamięci przeglądarki, a `?tryb=rozwalka` w adresie go nadpisuje).
 *Zwiedzanie* jest domyślne i bez przemocy: nie ma broni, bójek ani kradzieży, a ludzie zawsze zdążą uciec przed autem. *Rozwałka* włącza wszystko poniżej. Bez krwi: ludzie przewracają się jak lalki.
 
 | Rozwałka | Komputer | Telefon | Gogle |
 |---|---|---|---|
-| celowanie | klik w obraz, potem mysz (Esc oddaje kursor), prawy przycisk przybliża | samo, najbliższy człowiek albo auto | lufą w dłoni; kropka pokazuje trafienie, druga dłoń zaciśnięta przy lufie uspokaja broń |
+| celowanie | klik w obraz, potem mysz (Esc oddaje kursor), prawy przycisk przybliża | samo, najbliższy człowiek albo auto | tylko ręką, bez pomocy: przyrządy na broni i kropka pokazują dokładnie miejsce trafienia, druga dłoń zaciśnięta przy lufie uspokaja broń |
 | strzał, cios | lewy przycisk albo X | OGIEŃ | spust; pięścią uderza się naprawdę |
 | zmiana broni | 1–4 albo kółko | okrągły przycisk obok | wciśnięta prawa gałka |
 | przeładowanie | R | samo | lufa w dół |
 | blok w bójce | prawy przycisk albo V | przycisk bloku | obie dłonie przy twarzy |
 | kradzież auta | F | „Ukradnij auto” | przycisk na tablicy |
 
-**Broń.** Pięści, pistolet, pistolet maszynowy i karabin, a w śmigłowcu działko pod kadłubem. Strzał idzie z lufy w punkt pod celownikiem i zatrzymuje się na ścianach. Auta mają dziury i dym, a po kilku trafieniach wybuchają
+**Broń.** Pięści, pistolet, pistolet maszynowy i karabin, a w śmigłowcu działko pod kadłubem. Pocisk leci z prawdziwą prędkością, zwalnia i opada, a broń jest przystrzelana na odległość celu, więc trafia tam, gdzie pokazuje celownik.
+Przebija cienkie rzeczy, a od ścian i ziemi odbija się pod małym kątem (`src/makieta/pociski.js`). Człowiek reaguje zależnie od trafionego miejsca i siły. Broń kopie i wyrzuca łuski. Auta mają dziury i dym, a po kilku trafieniach wybuchają
 i zostają spalone, dopóki gracz nie odjedzie. Strzały płoszą ludzi. Kod: `src/makieta/bron.js`, `src/bron/modele.js`, `src/bron/efekty.js`.
 
 **Wsiadanie** (oba tryby). Postać sama podchodzi do drzwi kierowcy, otwiera je, siada, zamyka i kładzie ręce na kierownicy; przy wysiadaniu na odwrót. Drzwi mają naprawdę wycięty otwór i zawias (`src/makieta/drzwi.js`),

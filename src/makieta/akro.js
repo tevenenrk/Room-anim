@@ -5,11 +5,13 @@ import { UST } from './ustawienia.js';
 import { Kolizje } from './kolizje.js';
 import { Czasza, Halas } from './spadochron.js';
 import { Plusk } from './plusk.js';
+import { opisLodzi } from './lodz.js';
 
 // Skoki gracza: przeskakiwanie barierek, wspinanie się, dachy, woda, skok ze śmigłowca i spadochron (tylko w nowej wersji gry).
 // Na ulicy chodzi pieszo.js. Ten moduł przejmuje postać, gdy stopy odrywają się od ziemi albo gdy stoi tam, gdzie nie ma chodnika, i oddaje ją po powrocie na ulicę.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), gl = (x) => { x = zak(x); return x * x * (3 - 2 * x); }, kat = (a) => a - Math.round(a / 6.283185307) * 6.283185307, los = Math.random;
-const G = 11, SKOK = 4.6, WOD = 14, W93 = 0.93, OX = V(1, 0, 0), OZ = V(0, 0, 1);
+let WOD = 14; const poziom = (F) => F?.woda && F.y > 14.3 ? F.y : 14;      // tafla w miejscu gracza: jezioro, rzeka i morze mają 14, małe kanały leżą wyżej
+const G = 11, SKOK = 4.6, W93 = 0.93, OX = V(1, 0, 0), OZ = V(0, 0, 1);
 // droga korzenia względem krawędzi przy wspinaniu [u, wysokość, w przód]; ta sama tabela układa ruch w narzedzia/poligon/skoki.py
 const WSP = [[0, -1.93, -0.36], [0.16, -1.86, -0.35], [0.50, -0.98, -0.33], [0.70, -0.50, -0.10], [0.86, -0.14, 0.16], [1, 0, 0.30]], T_WSP = 1.27;
 const wsp = (u) => { for (let i = 1; i < WSP.length; i++) if (u <= WSP[i][0]) { const a = WSP[i - 1], b = WSP[i], f = gl((u - a[0]) / (b[0] - a[0])) * 0.4 + (u - a[0]) / (b[0] - a[0]) * 0.6; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } return [0, 0.30]; };
@@ -29,10 +31,10 @@ export class Akro {
   pudla(x, z, r) {
     const E = this.E, L = this.pud; if (this.pudK === (x * 64 | 0) + '|' + (z * 64 | 0) + '|' + r + '|' + this.nrK) return L; this.pudK = (x * 64 | 0) + '|' + (z * 64 | 0) + '|' + r + '|' + this.nrK; L.length = 0; const auto = (x, y, z, k, hl, hw) => { const c = Math.cos(k), s = Math.sin(k); L.push({ x, z, c, s, hx: hl, hz: hw, y0: y, y1: y + 0.92 }, { x: x - c * hl * 0.10, z: z - s * hl * 0.10, c, s, hx: hl * 0.50, hz: hw * 0.86, y0: y + 0.9, y1: y + 1.43 }); };
     for (const a of E.zd?.obok(x, z, r + 2.5, [], this.P.y) || []) { if (a.skradz) continue; const b = E.zd.cialo(a); if (a.zb) auto(b.x, a.y, b.z, b.f, b.hl, b.hw); else auto(a.x, a.y, a.z, a.k, b.hl, b.hw); } const w = E.woz; if (w?.jest && !w.w && Math.abs(w.p.x - x) + Math.abs(w.p.z - z) < r * 1.5 + 4) auto(w.p.x, w.p.y, w.p.z, -w.A.kurs - Math.PI / 2, w.skor ? w.A.b.hl : 2.12, w.skor ? w.A.b.hw : 0.92);
-    const R = E.rozb?.(); if (R) for (const o of R.wokol(x, z, r)) if (!o.stan && o.r !== 'bryla' && o.y1 !== undefined && !(o.r === 'szyld' && o.y1 - o.y0 > 3.5)) L.push({ x: o.x, z: o.z, c: 1, s: 0, hx: o.hx, hz: o.hz, y0: o.y0, y1: o.y1 }); return L;
+    const R = E.rozb?.(); if (R) for (const o of R.wokol(x, z, r)) if (!o.stan && o.r !== 'bryla' && o.y1 !== undefined && !(o.r === 'szyld' && o.y1 - o.y0 > 3.5)) L.push({ x: o.x, z: o.z, c: 1, s: 0, hx: o.hx, hz: o.hz, y0: o.y0, y1: o.y1 }); this.lodzie?.pudla(x, z, r, L); return L;
   }
   // zwroty dla upadku na prawach fizyki i chodu: podłoże i ruch tam, gdzie naprawdę jest postać
-  grunt(x, z) { return this.brodzi > 0.02 ? this.P.y : this.sam ? this.kol.dno(x, z, this.P.y + 0.6)?.y ?? this.P.y : this.E.ulice.podl(x, z, this.P.p.pod); }
+  grunt(x, z) { return this.brodzi > 0.02 || this.st === 'lodz' || this.st === 'hop' ? this.P.y : this.sam ? this.kol.dno(x, z, this.P.y + 0.6)?.y ?? this.P.y : this.E.ulice.podl(x, z, this.P.p.pod); }
   odl(x, z) { return this.sam ? 3 : this.E.ulice.odl(x, z, this.P.p.pod); }
   idz(p, dx, dz, r) { if (this.sam && p === this.P.p) { p.x += dx; p.z += dz; this.kol.wypchnij(p, this.P.y, 0.26); return Math.hypot(dx, dz); } return this.E.ulice.idz(p, dx, dz, r); }
 
@@ -41,11 +43,11 @@ export class Akro {
   postaw(x, y, z, k) { const P = this.P; P.start(x, z, k, this.xr = this.E.xr(), this.E.glowa, this.E.przod()); P.y = P.p.y = y; this.st = 'wolny'; this.v.set(0, 0, 0); this.kl = this.lad = null; this.kc = k + Math.PI; P.dol = 0; P.ustaw(this.xr); this.oddaj(); }
   // skok ze śmigłowca w locie
   zeSmiglowca(x, y, z, v, k) { const P = this.P; P.start(x, z, k, this.xr = this.E.xr(), this.E.glowa, this.E.przod()); P.y = P.p.y = y; this.v.copy(v); this.v.y = Math.min(this.v.y, 1); this.st = 'lot'; this.jak = 'spada'; this.t = 0; this.y0 = y; this.kc = k + Math.PI; this.lad = null; this.zSmig = true; this.q.identity(); P.dol = 0; P.ustaw(this.xr); }
-  sprzataj() { this.st = 'ziemia'; this.brodzi = 0; this.nad = 0; this.kl = this.lad = null; this.P.dol = 0; this.P.kamA = null; this.czasza.schowaj(true); this.ha.wiatr(0); this.zSmig = false; }
+  sprzataj() { this.lodzie?.pusc(); this.st = 'ziemia'; this.brodzi = 0; this.nad = 0; this.kl = this.lad = null; this.P.dol = 0; this.P.kamA = null; this.czasza.schowaj(true); this.ha.wiatr(0); this.zSmig = false; }
 
   // Spacja, przycisk SKOK albo lewy kontroler
   skok() {
-    const E = this.E, P = this.P; if (!P.jest || E.woz?.w || E.wsiada?.() || E.bojka()?.zajety) return; if (this.st === 'spad') return; if (this.st === 'plywa') { this.wyjdz(true); return; }
+    const E = this.E, P = this.P; if (!P.jest || E.woz?.w || E.wsiada?.() || E.bojka()?.zajety) return; if (this.st === 'spad' || this.st === 'hop') return; if (this.st === 'lodz') { this.zLodzi(); return; } if (this.st === 'plywa') { this.wyjdz(true); return; }
     if (this.st === 'lot') { if (this.t > 0.2 && this.nad > 14) this.otworz(); return; } if (this.st !== 'ziemia' && this.st !== 'wolny' || this.lad && this.lad.t < this.lad.stop) return; if (E.pol()?.trzyma) return;
     const [dx, dz] = this.kier(), y = P.y, v = P.v, p = P.p, dl = 3.6, W = this.kol.profil(p.x, p.z, dx, dz, y, dl), zas = 1.45 + v * 0.25; this.kc = Math.atan2(dx, dz); this.lad = null; const i0 = W.findIndex((b) => b.h > y + 0.42 && b.s <= zas && b.s > 0.12);
     // wspinanie i przeskok działają tylko wtedy, gdy przeszkoda jest dość blisko
@@ -92,8 +94,27 @@ export class Akro {
     P.vx += (P.cx - P.vx) * g; P.vz += (P.cz - P.vz) * g; if (Math.hypot(P.vx, P.vz) < 0.02) P.vx = P.vz = 0; this.v.set(P.vx, 0, P.vz); const dx = P.vx * dt + hx, dz = P.vz * dt + hz, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12)); this.kl = this.lad ? this.lad.kl : null; let F = null; const gora = () => Math.max(P.y, wo > 0.05 ? WOD : -99) + 0.45;
     for (let i = 0; i < n; i++) { const x = p.x, z = p.z; p.x += dx / n; p.z += dz / n; this.kol.wypchnij(p, P.y, 0.27); F = this.kol.podloga(p.x, p.z, gora()); if (F && F.ny < 0.5 && F.y > P.y) { p.x = x; p.z = z; F = this.kol.podloga(x, z, gora()); } if (!F || F.y < P.y - (F.woda ? 1.6 : 0.5)) break; if (!F.woda) P.y0 = F.y; }
     P.krokow += Math.hypot(dx, dz); if (this.st !== 'wolny') return; if (!F || F.y < P.y - 0.5 && !(F.woda && wo > 0)) { this.spadnij(); return; }
-    if (F.woda) { this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.1; this.glC = this.glebia(p.x, p.z); } this.brodzi = wo + (this.glC - wo) * (1 - Math.exp(-dt / 0.25)); if (this.glC > 1.3 && wo < 0.05 && P.y - F.y > 0.35) { this.spadnij(); return; } if (this.brodzi > 1.12) { this.doWody(0.4); return; } P.y += (WOD - this.brodzi - P.y) * (1 - Math.exp(-dt / 0.09)); if (P.v > 0.6) { this.plT = (this.plT || 0) - dt; if (this.plT <= 0) { this.plT = 0.34; this.chlap(p.x, p.z, 0.5); } } return; }
+    WOD = poziom(F); if (F.woda) { this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.1; this.glC = this.glebia(p.x, p.z); } this.brodzi = wo + (this.glC - wo) * (1 - Math.exp(-dt / 0.25)); if (this.glC > 1.3 && wo < 0.05 && P.y - F.y > 0.35) { this.spadnij(); return; } if (this.brodzi > 1.12) { this.doWody(0.4); return; } P.y += (WOD - this.brodzi - P.y) * (1 - Math.exp(-dt / 0.09)); if (P.v > 0.6) { this.plT = (this.plT || 0) - dt; if (this.plT <= 0) { this.plT = 0.34; this.chlap(p.x, p.z, 0.5); } } return; }
     this.brodzi = 0; P.y += (F.y - P.y) * (1 - Math.exp(-dt / 0.07)); this.nad = 0; this.oddaj();
+  }
+  // ---------- łodzie ----------
+  // przeskok łukiem do łodzi b albo z łodzi na brzeg (cel: funkcja zwracająca { x, y, z })
+  hop(cel, po, T = 0.62) { const P = this.P; this.st = 'hop'; this.t = 0; this.lad = null; this.brodzi = 0; this.v.set(0, 0, 0); if (this.xr) { T = 0.04; this.E.mrug?.(); } /* w goglach mrugnięcie zamiast ruszania głową */ this.R = { x: P.p.x, y: P.y, z: P.p.z, cel, po, T }; this.ha.odbicie(); }
+  hopK(dt) { const P = this.P, R = this.R, c = R.cel(), u = zak(this.t / R.T), e = u * u * (3 - 2 * u), h = Math.max(0.35, 0.30 + (c.y - R.y) * 0.25); P.vx = P.vz = P.cx = P.cz = 0; P.p.x = R.x + (c.x - R.x) * e; P.p.z = R.z + (c.z - R.z) * e; P.y = R.y + (c.y - R.y) * e + Math.sin(Math.PI * u) * h; if (Math.hypot(c.x - R.x, c.z - R.z) > 0.4) this.obroc(Math.atan2(c.x - R.x, c.z - R.z), dt, 12); this.ustawKl('skokm', 0.20 + 0.53 * u, null, false, 0); this.v.set((c.x - R.x) / R.T, 0, (c.z - R.z) / R.T); if (u >= 1) { this.kl = null; this.v.set(0, 0, 0); R.po(); } }
+  doLodzi(b) {
+    const E = this.E, L = this.lodzie, P = this.P; if (this.st !== 'ziemia' && this.st !== 'wolny' && this.st !== 'plywa') return false; const zw = this.st === 'plywa'; if (zw) this.plusk(0.5); L.wez(b); const o = {}; if (this.xr = E.xr()) P.H.set(E.glowa.x, 0, E.glowa.z); this.hop(() => L.ster(b, o), () => { this.st = 'lodz'; this.t = 0; this.ox = this.oz = 0; this.bk = b.k; if (this.xr) { const h = E.przod(); P.k = -b.k - Math.PI / 2 - Math.atan2(-h.x, -h.z); } this.pk = undefined; this.bez = 9; this.ha.odbicie(); E.bron?.graj('upadek', 0.25, 0.8, P.p); b.vr += 0.35; for (const r of E.rece) E.puls(r, 0.4, 60); E.podpowiedz(opisLodzi(E.xr(), E.dotyk, E.kier?.()?.wl), 11000); }, zw ? 0.95 : 0.62); return true;
+  }
+  lodzK(dt, w, hx, hz) {
+    const P = this.P, L = this.lodzie, b = L.w, E = this.E; if (!b) { this.spadnij(); return; } L.krok(dt, zak(w.przod, -1, 1), zak(w.bok, -1, 1)); this.krokL = true; const dk = kat(b.k - this.bk); this.bk = b.k; P.k -= dk; const xr = this.xr;
+    // kamera sama wraca za łódź, gdy gracz chwilę się nie rozgląda
+    if (!xr) { if (this.pk !== undefined && Math.abs(kat(P.k + dk - this.pk)) > 1e-4) this.bez = 0; else this.bez += dt; if (this.bez > 1.4 && Math.abs(b.u || 0) > 1.5) { P.k += kat(-b.k - Math.PI / 2 - P.k) * (1 - Math.exp(-dt / 0.7)); P.po += (-0.06 - P.po) * (1 - Math.exp(-dt / 1.2)); } this.pk = P.k; }
+    else { const c = Math.cos(b.k), s = Math.sin(b.k); this.ox = zak(this.ox + hx * c + hz * s, -0.35, 0.25); this.oz = zak(this.oz - hx * s + hz * c, -0.6, 0.6); }
+    const o = L.ster(b, this._o ||= {}, this.ox, this.oz); P.p.x = o.x; P.p.z = o.z; P.y = o.y; P.vx = P.vz = P.cx = P.cz = 0; this.kc = Math.PI / 2 - b.k; this.kl = null; this.nad = 0; this.v.set(0, 0, 0); P.kamA = { d: 9.2, h: 1.5 };
+  }
+  // na brzeg, gdy jest blisko, inaczej do wody
+  zLodzi() {
+    const L = this.lodzie, b = L.w, P = this.P; if (this.st !== 'lodz' || !b) return; const v = Math.hypot(b.vx, b.vz), m = v < 4 ? L.brzeg(b, 3.4, P.p) : null; L.pusc(); this.lodzOst = b; P.kamA = null; P.po = zak(P.po, -0.5, 0.3);
+    if (m) { b.vx = b.vz = b.w = b.moc = 0; b.org = [b.x, b.z, b.k]; b.cuma = true; /* zacumowana, nie odpłynie */ this.hop(() => ({ x: m[0], y: m[1], z: m[2] }), () => { this.st = 'wolny'; this.t = 0; this.oddaj(); }, 0.7); return; } const s = Math.sin(b.k), c = Math.cos(b.k), z = Math.sign(-s * this.kier()[0] + c * this.kier()[1]) || 1; P.vx = P.vz = 0; P.p.x = b.x - c * 0.44 - s * z * 1.45; P.p.z = b.z - s * 0.44 + c * z * 1.45; P.y = b.y + 0.72; this.odbij(-s * z, c * z, 2.4, 2.6, 'skokm'); this.v.x += b.vx * 0.6; this.v.z += b.vz * 0.6;
   }
   // z powrotem na chodnik: dalej prowadzi pieszo.js
   oddaj() { const P = this.P, u = this.E.ulice, p = P.p; if (this.st !== 'wolny') return; for (const pod of [false, true]) { if (pod && !u.pietro(p.x, p.z)) continue; if (u.odl(p.x, p.z, pod) > 0.33 && Math.abs(u.podl(p.x, p.z, pod) - P.y) < 0.28) { this.st = 'ziemia'; p.pod = pod; P.dol = 0; this.brodzi = 0; return; } } }
@@ -140,11 +161,11 @@ export class Akro {
   }
 
   // ---------- woda ----------
-  doWody(vu) { const P = this.P; if (vu > 1.5) this.plusk(zak(vu / 9, 0.25, 1.6)); this.st = 'plywa'; const y = P.y + W93 - WOD; this.gz = zak(y + 0.4, -1.4, 0.3); this.vgz = -Math.min(5.5, vu * 0.42); this.hz = 0.45; this.stT = -9; this.kl = null; this.q.identity(); this.brodzi = 0; this.wy = 0; this.lad = null; this.v.multiplyScalar(0.35); this.v.y = 0; this.zSmig = false; this.t = 0; this.nad = 0; if (!this.bylaW) { this.bylaW = true; this.E.podpowiedz(this.E.xr() ? J('Płyniesz: lewa gałka. Do brzegu: podpłyń przodem i naciśnij X.', 'You are swimming: left stick. To get out swim up to the edge and press X.') : this.E.dotyk ? J('Płyniesz lewym krążkiem. Przy nabrzeżu naciśnij WYJDŹ.', 'Swim with the left pad. At the edge press CLIMB OUT.') : J('Płyniesz: W/A/S/D. Przy nabrzeżu Spacja wychodzi z wody.', 'You are swimming: W/A/S/D. At the edge Space climbs out.'), 7000); } }
+  doWody(vu) { const P = this.P; WOD = poziom(this.kol.dno(P.p.x, P.p.z, P.y + 1.2)); if (vu > 1.5) this.plusk(zak(vu / 9, 0.25, 1.6)); this.st = 'plywa'; const y = P.y + W93 - WOD; this.gz = zak(y + 0.4, -1.4, 0.3); this.vgz = -Math.min(5.5, vu * 0.42); this.hz = 0.45; this.stT = -9; this.kl = null; this.q.identity(); this.brodzi = 0; this.wy = 0; this.lad = null; this.v.multiplyScalar(0.35); this.v.y = 0; this.zSmig = false; this.t = 0; this.nad = 0; if (!this.bylaW) { this.bylaW = true; this.E.podpowiedz(this.E.xr() ? J('Płyniesz: lewa gałka. Do brzegu: podpłyń przodem i naciśnij X.', 'You are swimming: left stick. To get out swim up to the edge and press X.') : this.E.dotyk ? J('Płyniesz lewym krążkiem. Przy nabrzeżu naciśnij WYJDŹ.', 'Swim with the left pad. At the edge press CLIMB OUT.') : J('Płyniesz: W/A/S/D. Przy nabrzeżu Spacja wychodzi z wody.', 'You are swimming: W/A/S/D. At the edge Space climbs out.'), 7000); } }
   plywaK(dt, w, hx, hz) {
     const P = this.P, p = P.p, v = this.v, g = 1 - Math.exp(-dt / 0.55); this.ster(w, 2.0); v.x += (P.cx - v.x) * g; v.z += (P.cz - v.z) * g; const pr = Math.hypot(v.x, v.z), kraul = this.kr = pr > (this.kr ? 0.35 : 0.65); P.vx = v.x; P.vz = v.z; this.vgz += (-this.gz * 16 - this.vgz * 3.4) * dt; this.gz += this.vgz * dt;
     const dx = v.x * dt + hx, dz = v.z * dt + hz, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12)), sx = p.x, sz = p.z; let F = null, st = false; for (let i = 0; i < n; i++) { const x = p.x, z = p.z; for (const [a, b] of [[dx / n, dz / n], [dx / n, 0], [0, dz / n]]) { p.x = x + a; p.z = z + b; const q = this.kol.wypchnij(p, WOD - 0.35, 0.30, 0.42, 1.0); F = this.kol.dno(p.x, p.z, WOD + 0.75); if (q) st = true; if (F && (F.woda || F.y < WOD + 0.45)) break; st = true; p.x = x; p.z = z; F = null; } } if (st && dt > 0) { v.x = (p.x - sx - hx) / dt; v.z = (p.z - sz - hz) / dt; }
-    if (F && !F.woda) { P.y = Math.max(F.y, WOD - 1); this.st = 'wolny'; this.kl = null; this.brodzi = 0.3; return; } this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.12; const gb = this.glebia(p.x, p.z); if (gb < 0.95 && this.t > 0.6) { this.st = 'wolny'; this.brodzi = 1.0; this.glC = gb; this.kl = null; P.y = WOD - 1.0; return; } }
+    if (F?.woda) WOD += (poziom(F) - WOD) * (1 - Math.exp(-dt / 0.25)); if (F && !F.woda) { P.y = Math.max(F.y, WOD - 1); this.st = 'wolny'; this.kl = null; this.brodzi = 0.3; return; } this.glT = (this.glT || 0) - dt; if (this.glT <= 0) { this.glT = 0.12; const gb = this.glebia(p.x, p.z); if (gb < 0.95 && this.t > 0.6) { this.st = 'wolny'; this.brodzi = 1.0; this.glC = gb; this.kl = null; P.y = WOD - 1.0; return; } }
     // gdy gracz napiera na brzeg, postać sama się na niego wspina
     if (st) this.stT = this.t; { const c = Math.hypot(P.cx, P.cz); this.wy = c > 0.8 && this.t - (this.stT ?? -9) < 0.4 && (v.x * P.cx + v.z * P.cz) / c < 0.9 ? (this.wy || 0) + dt : 0; } if (this.wy > 0.7) { this.wy = 0; if (this.wyjdz(false)) return; }
     if (pr > 0.3) this.obroc(Math.atan2(v.x, v.z), dt, 2.6); else this.obroc(this.kp() + Math.PI, dt, 1.6); this.fz = (this.fz || 0) + dt * (kraul ? zak(pr / 1.75, 0.6, 1.15) : 1); this.hz += ((kraul ? 0.01 : 0.50) - this.hz) * (1 - Math.exp(-dt / 0.35)); P.y = WOD - W93 - this.hz + this.gz + Math.sin(this.E.czas() * 1.7) * 0.025; this.ustawKl(kraul ? 'kraul' : 'trzyma', this.fz, null, false, 0.8); this.plT = (this.plT || 0) - dt; if (this.plT <= 0) { const s = Math.sin(this.kc), c = Math.cos(this.kc); if (kraul) { this.plT = 0.33; this.nog = -(this.nog || 1); this.chlap(p.x - s * 0.95 + c * 0.12 * this.nog, p.z - c * 0.95 - s * 0.12 * this.nog, 0.45); this.wo.krople(p.x + s * 0.75 + c * 0.24 * this.nog, p.z + c * 0.75 - s * 0.24 * this.nog, 7, 0.9, 0.4, 0.018, 0.08, s * 0.5, c * 0.5); this.wo.krag(p.x + s * 0.3, p.z + c * 0.3, 0.8, 1.5, 0.4); this.ha.plusk(0.10 + los() * 0.05); } else { this.plT = 0.9; this.wo.krag(p.x, p.z, 0.85, 1.9, 0.45); } }
@@ -173,5 +194,5 @@ export class Akro {
     if (this.st === 'plywa' || this.jak === 'nur' && this.st === 'lot') { this.wzn = zak((this.wzn || 0) + (m < Math.min(L, 2.6) ? 0.10 : -0.02), 0, 3.2); this.P.kamA = { d: 3.6, h: 0.35 + this.wzn, dol: true }; } else this.wzn = 0; return Math.max(0.5, m);      // przy brzegu kamera wznosi się nad krawędź
   }
   rysuj(dt) { this.czasza.krok(dt, this); }      // po ułożeniu postaci, żeby plecak i czasza nie zostawały klatkę w tyle
-  napis() { return this.st === 'spad' ? '' : this.st === 'plywa' ? J('WYJDŹ', 'CLIMB OUT') : this.st === 'lot' && this.nad > 14 ? J('SPADO-CHRON', 'CHUTE') : J('SKOK', 'JUMP'); }
+  napis() { return this.st === 'spad' || this.st === 'lodz' || this.st === 'hop' ? '' : this.st === 'plywa' ? J('WYJDŹ', 'CLIMB OUT') : this.st === 'lot' && this.nad > 14 ? J('SPADO-CHRON', 'CHUTE') : J('SKOK', 'JUMP'); }
 }
