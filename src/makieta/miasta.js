@@ -1,5 +1,6 @@
 // Dane miasta, które pokazuje strona: <html data-miasto="kolobrzeg"> albo Prenzlau, gdy nic nie podano. Silnik makiety i lotu jest wspólny.
 import { J } from '../jezyk.js';
+import { rozpakuj } from '../gz.js';
 const gl = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const PRENZLAU = {
   id: 'makieta', nowa: true, nazwa: 'Prenzlau', podpis: 'Uckermark · 1 : 1000', kat: './assets/makieta/', SX: 1000, SZ: 1580, SRODKI: [[0, 0], [1000, 0], [1000, -1580], [2000, -1420]], okoC: [800, -380],
@@ -53,4 +54,4 @@ const POLIGON = {
 };
 export const MI = { kolobrzeg: KOLOBRZEG, poligon: POLIGON }[document.documentElement.dataset.miasto] || PRENZLAU;
 // pliki binarne są spakowane; przeglądarka gogli rozpakowuje je sama
-export const bin = async (u) => { if (!MI.gz) return (await fetch(u)).arrayBuffer(); const o = await fetch(u + '.gz'); if (!o.ok) throw new Error(u + ' ' + o.status); return new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+export const bin = async (u) => { return MI.gz ? rozpakuj(u + '.gz') : (await fetch(u)).arrayBuffer(); };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rozpakuj as zGz } from '../gz.js';
 import { U, mat, KONIEC, GRAF, BLYSK } from './swiatlo.js';
 
 // Dokładna ulica Poligonu (dane: narzedzia/poligon). Kształty mają prawdziwą głębię, a światło rozproszone policzył wcześniej Blender dla każdego wierzchołka:
@@ -53,7 +54,7 @@ function rozpakuj(b, o, n, ni) {
 
 export class Ulica {
   static async wczytaj(kat, renderer, dal = 95) {
-    const s = new Ulica(), [b, T] = await Promise.all([fetch(kat + 'ulica.bin.gz?v=3').then((o) => new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), warstwy(kat)]), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o = 4 + l, n = h.n; s.h = h; s.dal = dal;
+    const s = new Ulica(), [b, T] = await Promise.all([zGz(kat + 'ulica.bin.gz?v=3'), warstwy(kat)]), l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), o = 4 + l, n = h.n; s.h = h; s.dal = dal;
     const [D, ind] = rozpakuj(b, o, n, h.i), i16 = new THREE.InterleavedBuffer(new Int16Array(D), 14), i8 = new THREE.InterleavedBuffer(new Int8Array(D), 28), u8 = new THREE.InterleavedBuffer(new Uint8Array(D), 28), I = new THREE.BufferAttribute(ind, 1), at = (q, k, p, z = false) => new THREE.InterleavedBufferAttribute(q, k, p, z);
     const A = { position: at(i16, 3, 0), nm: at(i8, 4, 8), uw: at(i16, 2, 6), kol: at(u8, 4, 16), sa: at(u8, 4, 20, true), sb: at(u8, 4, 24, true) }; const V4 = (...k) => new THREE.Vector4(...k);
     s.uni = { uTA: { value: tablica(T[0], renderer) }, uTB: { value: tablica(T[1], renderer) }, uRz: { value: ROZM }, uSkA: { value: V4(h.sk[0], h.sk[1], 0, 0) }, uSkB: { value: V4(...h.sk.slice(2, 5), 0) }, uWa: { value: V4() }, uDrF: { value: new THREE.Vector2(h.fn, h.fs) }, uDrA: { value: h.d.map((d) => V4(d[0], d[1], d[2], d[3])) }, uDrB: { value: h.d.map((d) => V4(d[10], d[8], d[9], 0)) }, uDrK: { value: h.d.map((d) => new THREE.Vector3(...[4, 5, 6].map((i) => (d[i] / 255) ** 2.2))) } };

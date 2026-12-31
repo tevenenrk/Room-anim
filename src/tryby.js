@@ -24,7 +24,7 @@ export async function wszystkiePokoje() {
 // pokój, w którym dzieje się dany tryb: dinozaury i rakieta są ułożone pod Salon i Biuro, tryb straszny i „Superbohater” też
 export const pokojTu = (k) => { const a = MAG.aktywny() || 'salon', t = TRYBY[k]?.tylko; return !t || t.includes(a) ? a : t[0]; };
 export const wybierzPokoj = (id) => MAG.ustawAktywny(id === 'salon' ? null : id);
-const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => location.pathname.endsWith('/' + plik(TRYBY[k].u)));
+const plik = (u) => u.slice(2), tu = Object.keys(TRYBY).find((k) => [plik(TRYBY[k].u), plik(TRYBY[k].u).replace('.html', '')].some((n) => location.pathname.endsWith('/' + n)));
 export const adresMenu = () => new URLSearchParams(location.search).has('gra') ? './gra.html' : MENU + (!tu ? '#pokoje' : TRYBY[tu].mak ? '#makiety' : '#pokoj=' + encodeURIComponent(pokojTu(tu)));
 for (const b of document.querySelectorAll('[data-tryby]')) b.addEventListener('click', () => { location.href = adresMenu(); });
 

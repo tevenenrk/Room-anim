@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Budowa } from './cialo.js';
+import { rozpakuj } from '../gz.js';
 
 // Rysowanie ludzi: pozy wszystkich osób leżą w jednej małej teksturze (wiersz = osoba), a każda postać ma cztery poziomy szczegółu na wspólnych wierzchołkach.
 const BAZA = new URL('../../assets/ludzie/', import.meta.url).href, MAX = 72, NK = 33, SZER = NK * 3 + 6;
-async function rozpakuj(u) { const o = await fetch(u); if (!o.ok) throw new Error(u + ' ' + o.status); return new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 async function obraz(u, srgb, an = 4) { const o = await fetch(u); if (!o.ok) throw new Error(u); const b = await createImageBitmap(await o.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = new THREE.Texture(b); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = an; t.needsUpdate = true; return t; }
 export const OBSADA = ['adam', 'marek', 'stanislaw', 'piotr', 'jozef', 'tomasz', 'ola', 'kasia', 'ewa', 'halina', 'marta', 'anna'];
 

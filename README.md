@@ -538,6 +538,10 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ planszy), `plansza.py` (dane gry w `assets/poligon/`), a dla ulicy kolejno `fasady.py` (kształty) → `swiatlo.py` (światło w Blenderze, kilkanaście minut) → `pakuj.py` (`ulica.bin.gz`) i osobno `tekstury.py` (faktury `ulica_*.webp`, liczone, bez zdjęć). Po każdej zmianie kształtów trzeba policzyć światło od nowa.
 
+## Gra na innym hostingu
+
+`python3 narzedzia/paczka.py <katalog>` składa samą grę z miastami w `gra.zip`: tylko potrzebne pliki, bez pokoi, README i narzędzi. Paczkę można wrzucić na dowolny hosting zwykłych plików z HTTPS (gogle go wymagają).
+
 ## Pochodzenie
 
 - Model pokoju `assets/salon_na_skan.glb` pochodzi z repozytorium `vr-brainstorm` (tryb Kostucha, „Twój pokój”), a sposób

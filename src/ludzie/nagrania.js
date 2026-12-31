@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rozpakuj } from '../gz.js';
 
 // Ruch z nagrań prawdziwych ludzi (CMU, przygotowanie: narzedzia/poligon/ruch.py).
 // Co chwilę szukana jest w bazie klatka, która najlepiej pasuje do ułożenia nóg i do tego, dokąd postać ma się ruszyć; przejście między klatkami wygasza się samo.
@@ -38,7 +39,7 @@ class Baza {
     let naj = od, ni = -1; const C = this.c; for (const s of S) { const kr = kara ? kara[s.k] : 0; let l = kr; for (let d = NC - 1; d >= 0 && l < naj; d--) { const x = z[d], e = x < s.lo[d] ? s.lo[d] - x : x > s.hi[d] ? x - s.hi[d] : 0; l += e * e; } if (l >= naj) continue; for (let i = s.a; i < s.b; i++) { const o = i * NC; let t = kr; for (let d = NC - 1; d >= 0; d--) { const x = z[d] - C[o + d]; t += x * x; if (t >= naj) break; } if (t < naj) { naj = t; ni = i; } } } return ni;
   }
 }
-export async function wczytajNagrania(u = new URL('../../assets/ludzie/ruch.bin.gz', import.meta.url).href) { if (NAG.baza) return NAG.baza; const o = await fetch(u); if (!o.ok) throw new Error(u + ' ' + o.status); return NAG.baza = new Baza(await new Response(o.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+export async function wczytajNagrania(u = new URL('../../assets/ludzie/ruch.bin.gz', import.meta.url).href) { if (NAG.baza) return NAG.baza; return NAG.baza = new Baza(await rozpakuj(u)); }
 
 const _q = Q(), _q1 = Q(), _q2 = Q(), _qk = Q(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _h = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), OSX = V(1, 0, 0);
 const rama = (d, n, out) => { _y.copy(d).negate().normalize(); _x.copy(n).addScaledVector(_y, -n.dot(_y)).normalize(); _z.crossVectors(_x, _y); return out.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); };
