@@ -314,6 +314,9 @@ Gdy podpłyniesz, zwalniają, żeby dało się na nie przeskoczyć. Po statku mo
 **Początek w wybranym miejscu** (`src/makieta/poczatek.js`). Kliknięcie albo dotknięcie makiety wbija pinezkę i otwiera okienko z nazwą ulicy lub zabytku oraz przyciskami „Zacznij tu pieszo” i „Zacznij tu śmigłowcem”. W goglach służy do tego krótkie naciśnięcie spustu na makiecie, a przyciski są na tabliczce (dłuższy spust dalej przesuwa makietę).
 Gra zaczyna się w najbliższym wolnym miejscu: pieszy nie staje w budynku, w wodzie ani na jezdni, a śmigłowiec stoi na równym terenie. Gdy to miejsce jest ponad 40 m dalej, gra o tym mówi. „Spacer po mieście” i „Polataj śmigłowcem” bez pinezki zaczynają tam, gdzie dotąd.
 
+**Ekran telefonu** (`src/makieta/telefon.js`). Na ekranie dotykowym widać tylko sterowanie i przyciski, które w tej chwili coś robią („Wsiądź do auta”, „Wyląduj”, „Zagadaj”). Reszta jest w panelu wysuwanym przyciskiem ☰ i podzielona na grupy: Pojazdy, Gra, Widok, Trasy z prowadzeniem, Pora dnia.
+Nazwy ulicy nie ma na ekranie, a podpowiedzi znikają najpóźniej po 7 sekundach albo po dotknięciu. Na komputerze układ się nie zmienia.
+
 **Mniejsze grzanie telefonu** (`src/makieta/plynnosc.js`). Na telefonie w Ustawieniach jest „Płynność”: Oszczędna (ok. 30 klatek na sekundę), Zrównoważona (domyślna: 60 na ekranie 60 Hz, 45 na 90 Hz, 40 na 120 Hz) i Maksymalna. Limit zawsze dzieli rytm ekranu bez reszty, więc odstępy między klatkami są równe.
 Ekran startowy rysuje ok. 15 klatek na sekundę, gdy nikt go nie dotyka, a przy otwartych Ustawieniach jest ich 20. Komputera i gogli limit nie dotyczy.
 
