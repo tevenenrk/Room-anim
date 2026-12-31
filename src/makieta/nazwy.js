@@ -18,7 +18,7 @@ const PRENZLAU = [
   ['Seepark', J('Park nad jeziorem, na południe od murów starego miasta.', 'Lakeside park south of the old town walls.'), 2, [240, 392]], ['Unteruckersee', J('Jezioro, z którego wypływa rzeka Ucker.', 'The lake from which the river Ucker flows.'), 3, [-190, 560]], ['LAGO N°45', J('Lounge & Bar na nabrzeżu, zaznaczony na Twojej mapie.', 'Lounge & Bar on the waterfront, marked on your map.'), 1, [220, 632]], ["LUKE'S Erste Hilfe", J('Kursy pierwszej pomocy, punkt z Twojej mapy.', 'First-aid courses, a point from your map.'), 1, [-62, 118]], ['Rathaus', J('Ratusz.', 'Town hall.'), 1, [423, 283]], ['Uckerpromenade', J('Promenada wzdłuż jeziora.', 'Promenade along the lake.'), 1, [94, 372]],
   ['Kaufland', J('Supermarket zaznaczony na Twojej mapie.', 'Supermarket marked on your map.'), 1, [840, -707]], ['Kreisvolkshochschule', J('Uniwersytet ludowy powiatu Uckermark, zaznaczony na Twojej mapie.', 'Adult education centre of the Uckermark district, marked on your map.'), 1, [1250, -1028]],
 ];
-export const MIEJSCA = MI.morze ? MIEJSCA_K : PRENZLAU;
+export const MIEJSCA = MI.morze ? MIEJSCA_K : MI.poligon ? [] : PRENZLAU;
 export class Nazwy {
   constructor(plan, wys) {
     this.g = new THREE.Group(); const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); let px = 4, py = 4; const rz = 66; x.textBaseline = 'middle';
