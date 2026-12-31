@@ -311,6 +311,9 @@ Gdy podpłyniesz, zwalniają, żeby dało się na nie przeskoczyć. Po statku mo
 | ster i gaz | WASD | kierownica i pedały | lewa gałka, prawy spust to gaz |
 | do najbliższej łodzi | B | „Do łodzi” | „Do łodzi” na tablicy |
 
+**Mniejsze grzanie telefonu** (`src/makieta/plynnosc.js`). Na telefonie w Ustawieniach jest „Płynność”: Oszczędna (ok. 30 klatek na sekundę), Zrównoważona (domyślna: 60 na ekranie 60 Hz, 45 na 90 Hz, 40 na 120 Hz) i Maksymalna. Limit zawsze dzieli rytm ekranu bez reszty, więc odstępy między klatkami są równe.
+Ekran startowy rysuje ok. 15 klatek na sekundę, gdy nikt go nie dotyka, a przy otwartych Ustawieniach jest ich 20. Komputera i gogli limit nie dotyczy.
+
 **Dwa tryby** (przycisk „Tryb” na górze ekranu, w Ustawieniach, na tablicy w goglach i na stronie `gra.html`; wybór zostaje w pamięci przeglądarki, a `?tryb=rozwalka` w adresie go nadpisuje).
 *Zwiedzanie* jest domyślne i bez przemocy: nie ma broni, bójek ani kradzieży, a ludzie zawsze zdążą uciec przed autem. *Rozwałka* włącza wszystko poniżej. Bez krwi: ludzie przewracają się jak lalki.
 
