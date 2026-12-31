@@ -52,10 +52,10 @@ export class Zderzenia {
       } }
     for (const a of [...this.L]) {
       if (a.skradz) { if (Math.hypot(a.org.x - oko.x, a.org.z - oko.z) > 260) this.oddaj(a); continue; } const b = a.cia; a.t += dt; if (a.zb === 'leci') { const v = Math.hypot(b.vx, b.vz); b.zawieszenie(dt); a.cisza = v < 0.06 && Math.abs(b.w) < 0.05 ? (a.cisza || 0) + dt : 0; if (a.cisza > 1.2) { if (a.stoi) { if (!a.lezy && Math.abs(b.un) + Math.abs(b.po) + Math.abs(b.pr) < 0.012) { a.lezy = true; this.kartaP(a); } } else if (a.spal) { if (!a.lezy) a.cisza = 1.3; } else if (a.cisza > 1.4 + (a.szok || 1)) { a.zb = 'wraca'; a.t = 0; a.cel = null; a.wst = 0; a.stal = 0; } } } else if (a.zb === 'wraca') { this.wracaj(a, dt); if (!a.zb) continue; }
-      if (!a.lezy || a.zb === 'wraca') { a.x = b.x; a.z = b.z; a.k = b.f; const c = Math.cos(b.f), s = Math.sin(b.f), q = this.grunt(b.x, b.z, a.y), g = isFinite(q) ? q : a.y; a.y += (g + a.dy - a.y) * (1 - Math.exp(-dt / 0.06)); void c; void s; if (a.vv !== undefined) a.vv = Math.max(0, b.wzdl); }
+      if (!a.lezy || a.zb === 'wraca') { a.x = b.x; a.z = b.z; a.k = b.f; const c = Math.cos(b.f), s = Math.sin(b.f), q = this.grunt(b.x, b.z, a.y), g = isFinite(q) ? q : a.y; if (a.dy) a.dy *= Math.exp(-dt * Math.hypot(b.vx, b.vz) * 0.8); a.y += (g + a.dy - a.y) * (1 - Math.exp(-dt / 0.06)); void c; void s; if (a.vv !== undefined) a.vv = Math.max(0, b.wzdl); }
       if (a.alarm > 0) a.alarm -= dt; a.awar = a.spal ? 0 : a.alarm > 0 || !a.stoi ? (a.t * 1.5 + a.z0) % 1 < 0.5 ? 1 : 0 : 0;
       // daleko albo poza widokiem wszystko wraca do zwykłego stanu
-      const dx = a.x - oko.x, dz = a.z - oko.z, d = Math.hypot(dx, dz), tyl = kier && (dx * kier.x + dz * kier.z) < d * 0.2; if (a.stoi ? d > 260 || d > 170 && tyl : d > 150 || d > 45 && tyl && a.t > 3) { if (!a.stoi) { const w = this.naTrasie(a); a.u = w.u; a.k = undefined; a.ex = 0; a.vv = a.v; } this.oddaj(a); }
+      const dx = a.x - oko.x, dz = a.z - oko.z, d = Math.hypot(dx, dz), tyl = kier && (dx * kier.x + dz * kier.z) < d * 0.2; if (a.stoi ? d > 260 || d > 170 && tyl : d > 150 || d > 45 && tyl && a.t > 3) { if (!a.stoi) { const w = this.naTrasie(a); a.u = w.u; a.k = w.k; a.ex = 0; a.vv = a.v; } this.oddaj(a); }
     }
   }
   naTrasie(a) { const R = this.miasto.ruch; let n = null; for (let d = -40; d <= 40; d += 1) { const w = R.poz(a, a.u + d), q = Math.hypot(w.x - a.cia.x, w.z - a.cia.z); if (!n || q < n.q) n = { ...w, q }; } return n; }

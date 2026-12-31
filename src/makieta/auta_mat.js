@@ -7,13 +7,14 @@ import { POL_GLSL, uPolT } from './radiowoz.js';
 // Wygląd aut z auta_modele.js: lakier z połyskiem i kurzem przy progu, szczeliny drzwi, reflektory z głębią, kratki, tablice, wnętrze i szyby z odbiciem ulicy. Tablice i znaczki są zmyślone.
 const g = (x) => x.toFixed(4);
 // iO: drzwi lewe i prawe (kąt), radiowóz, wybita szyba kierowcy
+// iN: nachylenie całego auta wzdłuż i w poprzek, uniesienie
 // iP: miejsce i kierunek · iQ: lakier · iR: ziarno, kąt koła, jedzie, hamuje · iW: pochylenie, przechył, podskok, awaryjne · iD: wgniecenie
-const RUCH = (T, dz) => `attribute vec4 kk; attribute vec4 iP, iQ, iR, iW, iD, iO; float wgS = 0.0; vec3 lokN; ${dz ? OBROT : ''}
+const RUCH = (T, dz) => `attribute vec4 kk; attribute vec4 iP, iQ, iR, iW, iD, iO, iN; float wgS = 0.0; vec3 lokN; ${dz ? OBROT : ''}
   vec3 autoP(){ vec3 p = position; float c = cos(iP.w), s = sin(iP.w); lokN = normal; bool kolo = abs(kk.w) > 0.01, czl = kk.x > 29.5; if (czl && iR.z < 0.5) p = vec3(0.0, 0.5, 0.0);
     if (kolo) { float a = iR.y, ca = cos(a), sa = sin(a); vec2 q = p.xy - vec2(kk.w, ${g(T.r)}); q = mat2(ca, sa, -sa, ca) * q; p.xy = q + vec2(kk.w, ${g(T.r)}); lokN.xy = mat2(ca, sa, -sa, ca) * lokN.xy; p.y += max(iW.z - 0.05, 0.0); }
     else { ${dz ? `float st = p.z < 0.0 ? iO.x : iO.y, sg = p.z < 0.0 ? 1.0 : -1.0; if (st < 0.01) p = vec3(0.0, 0.5, 0.0); else if (abs(kk.x - 40.0) > 0.5) { vec2 o = vec2(${g(T.drzwi[0] - .015)}, -sg * ${g(T.szer[4][1] * .97 - .03)}); p.xz = o + drzO(p.xz - o, st, sg); lokN.xz = drzO(lokN.xz, st, sg); }` : ''} if (iD.z > 0.0) { vec3 d = p - vec3(iD.x, 0.62, iD.y); float f = 1.0 - smoothstep(0.0, 0.85, length(d * vec3(1.0, 1.2, 1.0))); wgS = f * min(1.0, iD.z * 7.0); p += vec3(cos(iD.w), -0.12, sin(iD.w)) * (f * iD.z * (1.0 + 0.45 * sin(p.y * 21.0 + p.x * 13.0) * sin(p.z * 17.0 + p.x * 9.0))); lokN = normalize(lokN + 0.9 * wgS * sin(position.yzx * 27.0) * step(0.02, wgS)); }
       p.y += p.x * iW.x + p.z * iW.y + iW.z; p.xz -= (p.y - 0.4) * iW.xy; lokN.y += dot(lokN.xz, iW.xy); lokN.xz -= lokN.y * iW.xy; }
-    p.xz = mat2(c, s, -s, c) * p.xz; return p + iP.xyz; }`;
+    p.y += dot(p.xz, iN.xy) + iN.z; p.xz -= p.y * iN.xy; lokN.y += dot(lokN.xz, iN.xy); lokN.xz -= lokN.y * iN.xy; p.xz = mat2(c, s, -s, c) * p.xz; return p + iP.xyz; }`;
 const VAR = 'varying vec3 vN, vL, vO; varying vec4 vK, vF, vR; varying vec2 vW; varying vec4 vD;', WIERZ = (T, dz) => `${RUCH(T, dz)} ${VAR}
   void main(){ float c = cos(iP.w), s = sin(iP.w); vec3 p = autoP(); vN = vec3(mat2(c, s, -s, c) * lokN.xz, lokN.y).xzy; vL = position; vK = kk; vF = iQ; vR = iR; vW = vec2(wgS, iW.w); vD = iO; rzut(p); vec3 o = vOko - p; vO = vec3(mat2(c, -s, s, c) * o.xz, o.y).xzy; }`;
 const WSP = `${VAR} float pr(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) * smoothstep(b + w, b - w, x); } float kr(float x, float a, float g, float w){ return 1.0 - smoothstep(g, g + w, abs(x - a)); }

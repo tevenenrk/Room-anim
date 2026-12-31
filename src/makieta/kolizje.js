@@ -8,7 +8,7 @@ export class Kolizje {
   // pudla(x, z, r): lista { x, z, c, s, hx, hz, y0, y1 } rzeczy spoza siatki (auta, ławki, kosze); pnie(x, z, r): lista [x, z] drzew
   constructor({ miasto, lot, pudla, pnie }) { Object.assign(this, { miasto, lot, pudla, pnie }); this.K = new Map(); this.D = []; this.w = { y: 0, woda: false, ny: 1, pudlo: false }; }
   blok(i, j) {
-    const k = i * 65536 + j; let b = this.K.get(k); if (b) { b.uz = ++this.licz; return b; } b = this.zbuduj(i * BL, j * BL); b.uz = this.licz = (this.licz || 0) + 1; this.K.set(k, b); if (this.K.size > 90) { let n = null; for (const [q, e] of this.K) if (!n || e.uz < n[1]) n = [q, e.uz]; this.K.delete(n[0]); } return b;
+    const k = i * 65536 + j; let b = this.K.get(k); if (b) { b.uz = ++this.licz; return b; } b = this.zbuduj(i * BL, j * BL); b.uz = this.licz = (this.licz || 0) + 1; this.K.set(k, b); if (this.K.size > 130) { let n = null; for (const [q, e] of this.K) if (!n || e.uz < n[1]) n = [q, e.uz]; this.K.delete(n[0]); } return b;
   }
   // przygotowanie okolicy zawczasu: najwyżej jeden kwadrat na wywołanie
   naprzod(x, z, r = 26) { const i0 = Math.floor((x - r) / BL), i1 = Math.floor((x + r) / BL), j0 = Math.floor((z - r) / BL), j1 = Math.floor((z + r) / BL); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!this.K.has(i * 65536 + j)) { this.blok(i, j); return false; } return true; }
@@ -31,12 +31,18 @@ export class Kolizje {
   // f(blok, numer trójkąta) dla oczek dotykających prostokąta; rozbite przedmioty (puste trójkąty) pomija
   wokol(x0, z0, x1, z1, f) { const a0 = Math.floor(x0 / OC), a1 = Math.floor(x1 / OC), b0 = Math.floor(z0 / OC), b1 = Math.floor(z1 / OC); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const i = Math.floor(a / NO), j = Math.floor(b / NO), B = this.blok(i, j), k = (b - j * NO) * NO + a - i * NO; for (let q = B.ile[k]; q < B.ile[k + 1]; q++) { const t = B.L[q], J = B.zr[B.Z[t * 2]], s = B.Z[t * 2 + 1]; if (J[s] !== J[s + 1]) f(B, t); } } }
   // najwyższa powierzchnia pod punktem, nie wyżej niż gora; null, gdy nic tam nie ma
-  dno(x, z, gora) {
+  dno(x, z, gora, bezP = false) {
     let naj = -1e9, F = 0, n = 1, pu = false; this.wokol(x, z, x, z, (B, i) => { if (B.N[i] < 0.30) return; const t = B.t, o = i * 9, x0 = t[o], z0 = t[o + 2], ux = t[o + 3] - x0, uz = t[o + 5] - z0, vx = t[o + 6] - x0, vz = t[o + 8] - z0, d = ux * vz - uz * vx; if (Math.abs(d) < 1e-9) return; const px = x - x0, pz = z - z0, a = (px * vz - pz * vx) / d, b = (ux * pz - uz * px) / d; if (a < -1e-3 || b < -1e-3 || a + b > 1.002) return; const y = t[o + 1] + (t[o + 4] - t[o + 1]) * a + (t[o + 7] - t[o + 1]) * b; if (y <= gora && y > naj) { naj = y; F = B.F[i]; n = B.N[i]; } });
     const g = this.lot.grunt(x, z); if (ktory(x, z) < 0) { if (g <= gora && g > naj) { naj = g; F = g < 14.25 ? 2 : 1; n = 1; } } else if (naj < g - 1.5 && F !== 2 && g <= gora) { naj = g; F = 1; n = 1; }      /* dziura w siatce: wysokość z mapy terenu */
-    for (const p of this.pudla(x, z, 4)) { if (p.y1 > gora || p.y1 <= naj) continue; const dx = x - p.x, dz = z - p.z; if (Math.abs(p.c * dx + p.s * dz) < p.hx && Math.abs(-p.s * dx + p.c * dz) < p.hz) { naj = p.y1; F = 0; n = 1; pu = true; } }
+    if (!bezP) for (const p of this.pudla(x, z, 4)) { if (p.y1 > gora || p.y1 <= naj) continue; const dx = x - p.x, dz = z - p.z; if (Math.abs(p.c * dx + p.s * dz) < p.hx && Math.abs(-p.s * dx + p.c * dz) < p.hz) { naj = p.y1; F = 0; n = 1; pu = true; } }
     if (naj < -1e8) return null; const w = this.w; w.y = naj; w.woda = F === 2; w.ny = n; w.pudlo = pu; return w;
   }
+  // wysokość samej ziemi; undefined, gdy tego kwadratu jeszcze nie ma (zapisuje się w kolejce), null nad wodą
+  teren(x, z, gora) { const i = Math.floor(x / BL), j = Math.floor(z / BL); if (!this.K.has(i * 65536 + j)) { this.brak = [i, j]; return undefined; } const w = this.dno(x, z, gora, true); return w && !w.woda ? w.y : null; }
+  // wysokość pod kołem auta: g z mapy chodzenia, y obecna wysokość auta. Na stromiznach widoczna siatka odbiega od mapy nawet o metr. undefined: kwadrat jeszcze niegotowy
+  kolo(x, z, g, y, zap = 0.55) { const h = this.teren(x, z, Math.max(g, y !== undefined && Math.abs(y - g) < 1.6 ? y : g) + zap); return h === undefined ? h : h === null || h < g - 1.6 ? g : h; }
+  teren2(x, z, gora) { const i = Math.floor(x / BL), j = Math.floor(z / BL); if (!this.K.has(i * 65536 + j)) { this.brak ||= [i, j]; return null; } return this.dno(x, z, gora, true); }
+  dorob() { if (this.brak) { this.blok(...this.brak); this.brak = null; } }
   // podłoga pod stopami: środek i cztery punkty obok, żeby nie spadać w szpary i stać na krawędzi
   podloga(x, z, gora, r = 0.16) { let y = -1e9, woda = false, ny = 1, sr = false; for (let i = 0; i < 5; i++) { const w = this.dno(x + (i === 1 ? r : i === 2 ? -r : 0), z + (i === 3 ? r : i === 4 ? -r : 0), gora); if (!w) continue; if (w.y > y + 0.01) { if (w.woda && y > -1e8 && !woda && w.y - y < 0.3) continue; y = w.y; woda = w.woda; ny = w.ny; } if (!i) sr = w.woda; } return y < -1e8 ? null : { y, woda: woda && sr, ny }; }
   // najniższy strop między y0 i y1
@@ -65,8 +71,10 @@ export class Kolizje {
   // odległość do pierwszej powierzchni na odcinku z a w stronę d (jednostkowy), najdalej L
   promien(a, d, L) {
     let naj = L; const ex = a.x + d.x * L, ez = a.z + d.z * L, n = Math.max(1, Math.ceil(Math.hypot(ex - a.x, ez - a.z) / 1.9)); const byly = new Set(); for (let i = 0; i <= n; i++) { const x = a.x + (ex - a.x) * i / n, z = a.z + (ez - a.z) * i / n; this.wokol(x - 0.3, z - 0.3, x + 0.3, z + 0.3, (B, k) => {
-      const kl = B.x0 * 1e7 + B.z0 * 1e4 + k; if (byly.has(kl)) return; byly.add(kl); const t = B.t, o = k * 9, x0 = t[o], y0 = t[o + 1], z0 = t[o + 2], ux = t[o + 3] - x0, uy = t[o + 4] - y0, uz = t[o + 5] - z0, vx = t[o + 6] - x0, vy = t[o + 7] - y0, vz = t[o + 8] - z0, px = d.y * vz - d.z * vy, py = d.z * vx - d.x * vz, pz = d.x * vy - d.y * vx, e = ux * px + uy * py + uz * pz; if (Math.abs(e) < 1e-9) return; const sx = a.x - x0, sy = a.y - y0, sz = a.z - z0, u = (sx * px + sy * py + sz * pz) / e; if (u < 0 || u > 1) return; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d.x * qx + d.y * qy + d.z * qz) / e; if (v < 0 || u + v > 1) return; const s = (vx * qx + vy * qy + vz * qz) / e; if (s > 0.02 && s < naj) naj = s; }); } return naj;
+      const kl = B.x0 * 1e7 + B.z0 * 1e4 + k; if (byly.has(kl)) return; byly.add(kl); const t = B.t, o = k * 9, x0 = t[o], y0 = t[o + 1], z0 = t[o + 2], ux = t[o + 3] - x0, uy = t[o + 4] - y0, uz = t[o + 5] - z0, vx = t[o + 6] - x0, vy = t[o + 7] - y0, vz = t[o + 8] - z0, px = d.y * vz - d.z * vy, py = d.z * vx - d.x * vz, pz = d.x * vy - d.y * vx, e = ux * px + uy * py + uz * pz; if (Math.abs(e) < 1e-9) return; const sx = a.x - x0, sy = a.y - y0, sz = a.z - z0, u = (sx * px + sy * py + sz * pz) / e; if (u < 0 || u > 1) return; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d.x * qx + d.y * qy + d.z * qz) / e; if (v < 0 || u + v > 1) return; const s = (vx * qx + vy * qy + vz * qz) / e; if (s > 0.02 && s < naj) { naj = s; const l = Math.hypot(px, py, pz) || 1, N = this.pn ||= { x: 0, y: 1, z: 0 }; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, m = Math.hypot(nx, ny, nz) || 1, zn = nx * d.x + ny * d.y + nz * d.z > 0 ? -1 : 1; N.x = nx / m * zn; N.y = ny / m * zn; N.z = nz / m * zn; this.pF = B.F[k]; void l; } }); } return naj;
   }
+  // ile metrów od punktu a w stronę d ma już gotową siatkę; pierwszy brakujący kwadrat trafia do kolejki
+  gotowe(a, d, L) { for (let s = 0; s <= L; s += 3) { const x = a.x + d.x * s, z = a.z + d.z * s; for (const [u, v] of [[-0.4, -0.4], [0.4, 0.4]]) { const i = Math.floor((x + u) / BL), j = Math.floor((z + v) / BL); if (!this.K.has(i * 65536 + j)) { this.brak ||= [i, j]; return Math.max(0, s - 3.5); } } } return L; }
 }
 // przycięcie wielokąta (trójki liczb) płaszczyzną: tnij według drugiej współrzędnej, tnij0 według pierwszej; zn 1 zostawia większe
 const PA = new Float64Array(48), PB = new Float64Array(48), PC = new Float64Array(48), PD = new Float64Array(48), PE = new Float64Array(48);
