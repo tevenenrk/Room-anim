@@ -1,5 +1,5 @@
-// Trzy miejsca odtworzone osobno: Pomnik Zaślubin Polski z Morzem z tarasami, fontanna na Skwerze Pionierów i komenda policji przy ul. Kilińskiego.
-// Pomnik i fontanna według zdjęć (zabytki.kolobrzeg.eu, informacje.kolobrzeg.pl) i pomiaru wysokości terenu co 1 m; komenda: obrys, liczba pięter, wejście i parkingi z mapy, wygląd ścian na oko (bez zdjęcia).
+// Dwa miejsca odtworzone osobno: Pomnik Zaślubin Polski z Morzem z tarasami i fontanna na Skwerze Pionierów (komenda policji: gmachy.mjs).
+// Pomnik i fontanna według zdjęć (zabytki.kolobrzeg.eu, informacje.kolobrzeg.pl) i pomiaru wysokości terenu co 1 m.
 import { M, hex, jas, zak, los, bok, uszy, BIEL, GRAFIT } from './elementy.mjs'; import { uklad, barierka, porecz, pret, lawka, srodekNapisu } from './morskie.mjs';
 const G = M.GLADKIE, BET = hex('a89f90'), BETC = hex('8f8779'), RYSA = hex('6f675b'), KAM = hex('9a928b');
 // gładka krzywa przez punkty (Catmull-Rom)
@@ -76,26 +76,4 @@ export function fontannaPionierow(RZ) {
   // obejście z bruku, ławki i lampy z płaskim, okrągłym kloszem
   S.obrot(x, z, [[9.2, g - 0.3], [9.2, g + 0.03], [7.35, g + 0.03]], n, hex('8f8880'), M.KAMIEN); for (let i = 0; i < 8; i++) { const a = 0.35 + i * 0.7854; lawka(S, x + Math.cos(a) * 10.9, z + Math.sin(a) * 10.9, ziemia(x + Math.cos(a) * 10.9, z + Math.sin(a) * 10.9), a + 1.5708, hex('7d5436')); }
   for (const a of [0.0, 1.5708, 3.1416, 4.7124]) { const X = x + Math.cos(a) * 11.6, Z = z + Math.sin(a) * 11.6, y0 = ziemia(X, Z); S.obrot(X, Z, [[0.07, y0], [0.05, y0 + 4.0], [0.28, y0 + 4.05], [0.34, y0 + 4.16], [0.1, y0 + 4.3], [0, y0 + 4.32]], 8, hex('8b9093'), G); }
-}
-
-// ---- Komenda Powiatowa Policji, ul. Kilińskiego 20: czteropiętrowy biurowiec z niższym skrzydłem, wejście od Kilińskiego, ogrodzony plac z radiowozami
-const NIEB = hex('1f4f8f'), TYN = hex('e4e0d4'), TYN2 = hex('c9cfd2');
-export function komenda(RZ, b, g) {
-  const { S, boki, plaski, ziemia } = RZ, E = boki(b), fh = 3.25, cok = 0.95, okap = g + cok + 4 * fh, dach = okap + 0.75; S.g0 = g; S.seed = 20;
-  for (const e of E) { if (e.l < 0.08) continue; S.mur(e, 0, e.l, g - 1, g + cok, hex('6d7175'), M.SLEPA); S.mur(e, 0, e.l, okap, dach, TYN, M.SLEPA); if (e.par > 0.6 || e.l < 1.6) { S.mur(e, 0, e.l, g + cok, okap, TYN, M.SLEPA); continue; }
-    const prz = Math.max(1, Math.round(e.l / 2.9)), w = e.l / prz; S.mur(e, 0, e.l, g + cok, okap, TYN, M.SLEPA); for (let p = 0; p < 4; p++) { const y = g + cok + p * fh + 0.85; S.pl(e, 0.15, e.l - 0.15, y - 0.08, y + 1.75, 0.02, p % 2 ? TYN2 : jas(TYN2, 0.96)); for (let i = 0; i < prz; i++) S.okno(e, (i + 0.5) * w, y, Math.min(1.9, w * 0.68), 1.65, { podz: 2, d: 0.04 }); S.z(1, () => S.be(e, 0.15, e.l - 0.15, y - 0.16, y - 0.06, 0, 0.1, hex('9aa0a4'))); }
-    S.be(e, 0, e.l, okap + 0.1, okap + 0.48, 0, 0.05, NIEB); S.z(1, () => S.be(e, -0.05, e.l + 0.05, dach - 0.02, dach + 0.06, -0.2, 0.08, hex('8b9196'))); }
-  plaski(b, dach - 0.35, hex('6a6d70'));
-  // wejście: ryzalit od ul. Kilińskiego ze schodami, daszkiem, napisem i przeszklonym pionem
-  const w = E.filter((e) => e.n[0] < -0.8 && e.l > 4 && e.l < 5.2).sort((p, q) => Math.abs((p.a[1] + p.c[1]) / 2 + 473) - Math.abs((q.a[1] + q.c[1]) / 2 + 473))[0]; if (w) { const u = w.l / 2; S.pl(w, 0.2, w.l - 0.2, g + cok, okap - 0.1, 0.05, NIEB); S.z(1, () => { for (let p = 1; p < 4; p++) for (let i = 0; i < 3; i++) S.okno(w, 0.9 + i * (w.l - 1.8) / 2, g + cok + p * fh + 0.35, 1.2, 2.5, { d: 0.09 }); });
-    S.okno(w, u, g + cok, 2.6, 2.5, { podz: 2, d: 0.09, ram: hex('c9ced1') }); S.be(w, -0.3, w.l + 0.3, g + cok + 2.85, g + cok + 3.1, 0, 2.3, hex('c3c9cd')); S.be(w, 0.2, w.l - 0.2, g + cok + 3.1, g + cok + 4.0, 0.9, 1.05, NIEB); srodekNapisu(S, w, u, g + cok + 3.28, 0.55, 'POLICJA', BIEL, 1.09); for (const q of [0.1, w.l - 0.1]) { const p = [w.a[0] + w.t[0] * q + w.n[0] * 2.1, w.a[1] + w.t[1] * q + w.n[1] * 2.1]; S.skrz(...p, g - 0.2, g + cok + 2.86, 0.07, 0.07, w.k, hex('b9c0c4')); } for (let i = 0; i < 5; i++) S.be(w, 0, w.l, g - 0.2, g + cok * (i + 1) / 5, 0, 2.6 - i * 0.32, jas(hex('a9a59c'), i % 2 ? 0.95 : 1.03), G, hex('aeaaa1'));
-    const F = [w.a[0] + w.n[0] * 3.2 - w.t[0] * 2, w.a[1] + w.n[1] * 3.2 - w.t[1] * 2], yf = ziemia(...F); S.skrz(...F, yf, yf + 8, 0.05, 0.05, 0, hex('dfe2e0')); S.z(1, () => { for (const [y0, c] of [[0.5, BIEL], [0, hex('b8322c')]]) for (const s of [-1, 1]) S.pol([[F[0], yf + 6.8 + y0, F[1]], [F[0] - 0.8, yf + 6.75 + y0, F[1] + 0.12], [F[0] - 1.6, yf + 6.8 + y0, F[1] - 0.06], [F[0] - 1.6, yf + 7.3 + y0, F[1] - 0.06], [F[0] - 0.8, yf + 7.25 + y0, F[1] + 0.12], [F[0], yf + 7.3 + y0, F[1]]], [0, 0, s], c, G); }); }
-  // napis na ścianie od alei Jana Pawła II i duży znak na narożniku
-  const pn = E.filter((e) => e.l > 7 && e.n[1] > 0.5).sort((p, q) => q.l - p.l)[0]; if (pn) { S.be(pn, pn.l / 2 - 3.4, pn.l / 2 + 3.4, okap - 0.75, okap + 0.55, 0.04, 0.12, NIEB); srodekNapisu(S, pn, pn.l / 2, okap - 0.5, 0.85, 'POLICJA', BIEL, 0.16); }
-  // na dachu: maszt łączności, anteny, klimatyzatory
-  const [cx, cz] = [146, -470]; S.skrz(cx, cz, dach - 0.4, dach + 2.1, 2.2, 1.6, 0, jas(TYN, 0.92), M.SLEPA, hex('7b7e81')); S.skrz(cx, cz + 0.5, dach + 2, dach + 11, 0.07, 0.07, 0, hex('c9ced1')); S.z(1, () => { for (const [h, w] of [[5, 0.9], [7, 0.7], [9.5, 0.5]]) S.skrz(cx, cz + 0.5, dach + h, dach + h + 0.05, w, 0.03, h, hex('aeb4b8')); for (let i = 0; i < 5; i++) S.skrz(142 + (i % 2) * 5, -488 + i * 6.2, dach - 0.35, dach + 0.5, 0.55, 0.4, 0, hex('c5c9c9')); });
-}
-// niższe skrzydła komendy: ten sam tynk, dwa piętra
-export function skrzydlo(RZ, b, g) {
-  const { S, boki, plaski } = RZ, fh = 3.2, fl = b.fl > 1 ? 2 : 1, okap = g + 0.6 + fl * fh, dach = okap + 0.5; S.seed = 21; for (const e of boki(b)) { if (e.l < 0.08) continue; S.mur(e, 0, e.l, g - 1, g + 0.6, hex('6d7175'), M.SLEPA); S.mur(e, 0, e.l, g + 0.6, dach, TYN, M.SLEPA); if (e.par > 0.6 || e.l < 2) continue; const prz = Math.max(1, Math.round(e.l / 3)); for (let p = 0; p < fl; p++) for (let i = 0; i < prz; i++) S.okno(e, (i + 0.5) / prz * e.l, g + 0.6 + p * fh + 0.95, 1.5, 1.5, { podz: 2, d: 0.03 }); S.be(e, 0, e.l, okap, okap + 0.28, 0, 0.05, NIEB); S.z(1, () => S.be(e, 0, e.l, dach - 0.02, dach + 0.05, -0.15, 0.06, hex('8b9196'))); } plaski(b, dach - 0.25, hex('6a6d70'));
 }

@@ -566,6 +566,14 @@ pojawia się na niej siatka ostrzegawcza. Siatka obejmuje ściany i obrysy więk
 
 Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ planszy), `plansza.py` (dane gry w `assets/poligon/`), a dla ulicy kolejno `fasady.py` (kształty) → `swiatlo.py` (światło w Blenderze, kilkanaście minut) → `pakuj.py` (`ulica.bin.gz`) i osobno `tekstury.py` (faktury `ulica_*.webp`, liczone, bez zdjęć). Po każdej zmianie kształtów trzeba policzyć światło od nowa.
 
+**Miejsca odtworzone według zdjęć** (`narzedzia/kolobrzeg/`). Te budynki mają własne modele zamiast domów z generatora:
+- `gmachy.mjs`: poczta przy Armii Krajowej 1, komenda policji przy Kilińskiego 20, szkoła podstawowa nr 3 z salą gimnastyczną (Łopuskiego), hotel New Skanpol (Dworcowa 10);
+- `gierczak.mjs`: kamienice po obu stronach ul. Gierczak, dom Schlieffenów oraz sam deptak: bordowy pas z łukiem przy Mariackiej, kamienne donice, ławki, stoliki;
+- `muzeum.mjs`: Muzeum Oręża Polskiego z zadaszonym wejściem i placem ze sprzętem (uproszczone modele, ustawione według zdjęć z drona);
+- `deptak.mjs`: deptak na wprost mola: Galeria Molo z wejściem, tarasem i pylonem, plac przed molem, kramy z pamiątkami, jasne płyty.
+
+Obrysy pochodzą z mapy, a wysokości i podziały ścian są zmierzone na zdjęciach, więc są przybliżone. Ściany od podwórek i strony, których zdjęcia nie pokazują, są dobrane na oko. Szyldy sklepów są w większości zmyślone.
+
 ## Gra na innym hostingu
 
 `python3 narzedzia/paczka.py <katalog>` składa samą grę z miastami w `gra.zip`: tylko potrzebne pliki, bez pokoi, README i narzędzi. `python3 narzedzia/paczka.py <katalog> kolobrzeg` robi `kolobrzeg.zip` z samym Kołobrzegiem (ok. 41 MB), a z `makieta` samo Prenzlau. Paczkę można wrzucić na dowolny hosting zwykłych plików z HTTPS (gogle go wymagają).
@@ -582,6 +590,7 @@ Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ pl
 - Tryb straszny: modele kostuchy i upiora (`assets/strach`), kosa, ruchy kostuchy i jej głos pochodzą z `vr-brainstorm`; uśmiech, pozy, pająki, ogień, olbrzym, przepaść i pozostałe dźwięki powstały tutaj; miasto pod pokojem to dane makiet Prenzlau i Kołobrzegu (źródła niżej i w ich rozdziałach).
 - Tryb Rozwałka w makietach: modele broni oraz ruchy i decyzje w bójkach pochodzą z `vr-brainstorm` (`src/trench`, `src/arena`).
 - Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
+- Zdjęcia, według których powstały budynki w Kołobrzegu (Gierczak, Mickiewicza, Dworcowa, Armii Krajowej, Kilińskiego, Łopuskiego): Wikimedia Commons, kategorie ulic i budynków Kołobrzegu, oraz [Zabytki Kołobrzegu](https://zabytki.kolobrzeg.eu/). Były tylko wzorem do oglądania, w repozytorium ich nie ma.
 - Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
   Chmury nad Europą i Atlantykiem: VIIRS / Suomi NPP (NOAA, 20 IV 2023, 375 m, wysokości z temperatury wierzchołków);

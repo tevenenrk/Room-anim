@@ -21,12 +21,12 @@ export const srodekNapisu = (S, e, u, y, h, t, c, d) => napisK(S, e, u + (t.leng
 
 export function molo(RZ, b) {
   const { S } = RZ, y = WODA + 4.5, R = zwr(b.ob[0]), A = [-637.0, -1235], B = [-631.35, -1436], L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = uklad(...A, Math.atan2(B[1] - A[1], B[0] - A[0])); S.g0 = WODA;
-  S.tr(b.tr, y, DESKA, M.DREWNO); S.tr(b.tr.map((t) => [...t].reverse()), y - 0.7, jas(BETC, 0.7), G);      // pomost i jego spód
+  S.tr(b.tr, y, hex('8f8a84'), M.DREWNO); S.tr(b.tr.map((t) => [...t].reverse()), y - 0.7, jas(BETC, 0.7), G);      // pomost i jego spód
   for (const e of boczne(R)) { const brzeg = Math.min(e.a[1], e.c[1]) > -1236; S.pl(e, 0, e.l, y - 0.75, y + 0.12, 0, BET); if (brzeg) continue; S.be(e, 0, e.l, y, y + 0.14, -0.3, 0.02, STAL); barierka(S, pkt(e, 0, -0.16), pkt(e, e.l, -0.16), y + 0.14, y + 0.14); }
   // trzynaście przęseł na żelbetowych podporach
   const n = 13; for (let i = 0; i <= n; i++) { const a = 1.5 + i / n * (L - 3), g = Math.max(9, RZ.ziemia(...u.q(a, 0)) - 0.6); S.skrz(...u.q(a, 0), y - 1.35, y - 0.7, 0.55, 4.3, u.k, BETC); for (const s of [-3.1, 3.1]) S.obrot(...u.q(a, s), [[0.5, g], [0.42, y - 1.3]], 7, BET, G); }
   for (const [x, z] of [[-622, -1434.6], [-613, -1433.4], [-613, -1439.2], [-603, -1433.2], [-603, -1437], [-593, -1433], [-588, -1433]]) S.obrot(x, z, [[0.45, 9], [0.4, y - 0.7]], 7, BET, G);
-  S.z(1, () => { for (let i = 0; i < 14; i++) { const a = 9 + i * 14, s = i % 2 ? 1 : -1; latarnia1(S, ...u.q(a, s * 4.0), y, 4.2, BIEL, u.k + (s > 0 ? -1.5708 : 1.5708), true); } });
+  S.z(1, () => { for (let i = 0; i < 14; i++) { const a = 9 + i * 14, s = i % 2 ? 1 : -1; const [lx, lz] = u.q(a, s * 4.0), [tx, tz] = u.q(a, s * 3.45), SL = hex('7f868a'), Y = y + 4.4; S.obrot(lx, lz, [[0.11, y], [0.075, y + 1.2], [0.06, Y - 0.4], [0.12, Y - 0.12], [0.1, Y], [0, Y + 0.02]], 7, SL, G); S.skrz((lx * 1.35 + tx * 0.65) / 2, (lz * 1.35 + tz * 0.65) / 2, Y + 0.55, Y + 0.6, 0.35, 0.03, Math.atan2(tz - lz, tx - lx), SL); S.skrz(...u.q(a, s * 4.13), Y - 0.35, Y + 0.6, 0.03, 0.03, u.k, SL); S.obrot(tx, tz, [[0.1, Y + 0.5], [0.55, Y + 0.6], [0.55, Y + 0.66], [0, Y + 0.7]], 12, CZERN, G); /* talerz odbijający światło, jak na zdjęciach z 2014 i 2019 */ } });
   S.z(2, () => { for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; lawka(S, ...u.q(15 + i * 7, s * 3.7), y, u.k + (s > 0 ? 3.1416 : 0)); } S.pol([...Array(12)].map((_, i) => [-588 + Math.cos(i * 0.5236) * 1.4, y + 0.02, -1433 + Math.sin(i * 0.5236) * 1.4]), [0, 1, 0], NIEB, G); });
   // schody i brama przy plaży
   const w = uklad(...A, u.k); for (let i = 0; i < 8; i++) S.skrz(...w.q(-0.3 - i * 0.36, 0), 16, y - i * 0.19 - 0.02, 0.2, 4.4, w.k, BET); for (const s of [-4.4, 4.4]) { barierka(S, w.q(0, s), w.q(-3, s), y, y - 1.5); S.skrz(...w.q(0.6, s), y - 1, y + 4.6, 0.3, 0.3, w.k, BIEL); } S.skrz(...w.q(0.6, 0), y + 3.7, y + 4.7, 0.24, 4.7, w.k, BIEL);
