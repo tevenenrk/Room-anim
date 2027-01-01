@@ -36,7 +36,7 @@ export class Auto {
   swiatla(ham, cof, awar = 0) { this.M.W.uSwi.value.set(1, ham, cof, awar); this.M.W.uPr.value = Math.hypot(this.b.vx, this.b.vz) * 3.6; }
   // --- wgniecenia: miejsce i kierunek w układzie auta; kolejne uderzenia w to samo miejsce się dodają
   wgniec(x, z, nx, nz, v) {
-    if (v < 3.5) return; const c = Math.cos(this.kurs), s = Math.sin(this.kurs), dx = x - this.p.x, dz = z - this.p.z, lx = zak(c * dx - s * dz, -0.88, 0.88), lz = zak(s * dx + c * dz, -2.08, 2.08), kx = c * nx - s * nz, kz = s * nx + c * nz, gl = zak((v - 2.5) * 0.013, 0.02, 0.20); let w = this.wgn.find((q) => Math.hypot(q.x - lx, q.z - lz) < 0.5); if (!w) { if (this.wgn.length < ILE_WG) this.wgn.push(w = { gl: 0 }); else { w = this.wgn.reduce((a, b) => (a.gl < b.gl ? a : b)); w.gl = 0; } Object.assign(w, { x: lx, z: lz, y: 0.56 }); } w.gl = Math.min(0.26, w.gl + gl); w.kx = kx; w.kz = kz; this.doKarty();
+    if (v < 3.5) return; const c = Math.cos(this.kurs), s = Math.sin(this.kurs), dx = x - this.p.x, dz = z - this.p.z, lx = zak(c * dx - s * dz, -0.88, 0.88), lz = zak(s * dx + c * dz, -2.08, 2.08), kx = c * nx - s * nz, kz = s * nx + c * nz, gl = zak((v - 2.5) * 0.015, 0.02, 0.24); let w = this.wgn.find((q) => Math.hypot(q.x - lx, q.z - lz) < 0.5); if (!w) { if (this.wgn.length < ILE_WG) this.wgn.push(w = { gl: 0 }); else { w = this.wgn.reduce((a, b) => (a.gl < b.gl ? a : b)); w.gl = 0; } Object.assign(w, { x: lx, z: lz, y: 0.56 }); } w.gl = Math.min(0.33, w.gl + gl); w.kx = kx; w.kz = kz; this.doKarty();
   }
   napraw() { this.wgn.length = 0; this.doKarty(); }
   doKarty() { for (let i = 0; i < ILE_WG; i++) { const w = this.wgn[i]; if (w) { this.M.wg[i].set(w.x, w.y, w.z, w.gl); this.M.wn[i].set(w.kx, -0.12, w.kz); } else this.M.wg[i].set(0, 0, 0, 0); } }

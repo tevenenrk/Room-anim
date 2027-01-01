@@ -1,21 +1,32 @@
 import * as THREE from 'three';
+import { magMesh } from '../bron/modele.js';
 
 // Pociski w locie. Każdy ma prędkość, traci ją w powietrzu i opada, a broń jest przystrzelana na odległość celu, więc trafia dokładnie tam, gdzie pokazuje celownik.
 // Po trafieniu: przebija cienkie rzeczy (szyba, ręka, znak), odbija się od ścian i ziemi pod małym kątem albo zostawia ślad. Bez krwi.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), los = Math.random, G = 9.81, _d = V(), _n = V(), _p = V();
 // v: prędkość wylotowa m/s, op: ile prędkości ubywa na metr, lz: wielkość łuski
-export const LOT = { pistolet: { v: 380, op: 0.0030, lz: 0.20 }, pm: { v: 420, op: 0.0028, lz: 0.20 }, karabin: { v: 880, op: 0.0011, lz: 0.34 }, dzialko: { v: 820, op: 0.0008, lz: 0.62 } };
-const BARWA = { sciana: [0.62, 0.58, 0.52], ziemia: [0.30, 0.28, 0.25] };
+export const LOT = { pistolet: { v: 380, op: 0.0030, lz: 0.20 }, pm: { v: 420, op: 0.0028, lz: 0.20 }, karabin: { v: 880, op: 0.0011, lz: 0.34 }, dzialko: { v: 820, op: 0.0008, lz: 0.62 }, bazuka: { v: 125, op: 0, lz: 0 } };
+const BARWA = { sciana: [0.20, 0.18, 0.16], ziemia: [0.30, 0.28, 0.25] };
 
 export class Pociski {
-  constructor(bron) { this.B = bron; this.L = []; }
-  wyczysc() { for (const q of this.L) if (q.f) q.f.t = 1e9; this.L.length = 0; }
+  constructor(bron) { this.B = bron; this.L = []; this.R = []; this.M = []; }
+  wyczysc() { for (const q of this.L) if (q.f) q.f.t = 1e9; this.L.length = 0; for (const q of this.R) this.schowajR(q); this.R.length = 0; }
+  // ---------- rakieta z bazuki: leci prosto i widać ją w locie; wycelowana w coś, co lata, sama za tym skręca ----------
+  rakieta(D, S, d, cel = null) {
+    const g = this.M.pop() || magMesh('rakieta'); g.visible = true; g.traverse((o) => { o.frustumCulled = false; }); this.B.E.korzen.add(g); const q = { D, g, p: S.clone(), d: d.clone().normalize(), v: 38, s: 0, t: 0, dym: 0, cel, od: S.clone() }; this.R.push(q); for (let i = 0; i < 4; i++) this.B.fx.dym(_p.copy(S).addScaledVector(q.d, -1.15), V(-q.d.x * (3 + i * 1.5) + los() - 0.5, -q.d.y * 4 - 0.6, -q.d.z * (3 + i * 1.5) + los() - 0.5), 0.40 + los() * 0.25, 0.10, 0.42, [0.24, 0.235, 0.23], 0.22, { op: 4, g: -0.3 }); return q;
+  }
+  schowajR(q) { q.g.visible = false; q.g.removeFromParent(); this.M.push(q.g); }
+  lecR(q, dt) {
+    q.t += dt; q.v += (LOT.bazuka.v * 1.12 - q.v) * (1 - Math.exp(-dt / 0.22)); const c = q.cel; if (c && !c.spal && c.poz && q.t > 0.12) { const l = c.poz.distanceTo(q.p); _n.copy(c.poz); if (c.vel) _n.addScaledVector(c.vel, Math.min(2.5, l / q.v)); _n.sub(q.p).normalize(); const k = q.d.angleTo(_n), m = 2.1 * dt; if (k < 1.9) q.d.lerp(_n, k < 1e-3 ? 0 : Math.min(1, m / k)).normalize(); }
+    let L = q.v * dt; const r = this.B.promien(q.p, q.d, L, 0.22, null); if (r.typ) L = r.t; q.p.addScaledVector(q.d, L); q.s += L; q.g.position.copy(q.p); q.g.quaternion.setFromUnitVectors(_d.set(0, 0, -1), q.d); q.g.rotateZ(q.t * 7); const fx = this.B.fx; q.dym -= L; for (let i = 0; q.dym < 0 && q.s > 2.5 && i < 4; i++) { q.dym += fx.malo ? 2.6 : 1.7; fx.dym(_p.copy(q.p).addScaledVector(q.d, -0.35 - los() * L), V((los() - 0.5) * 0.8, 0.2 + los() * 0.4, (los() - 0.5) * 0.8), 1.3 + los() * 0.9, 0.13, 0.55 + los() * 0.3, [0.42, 0.41, 0.40], 0.30, { g: -0.15, op: 1.6 }); }
+    fx.blask(_p.copy(q.p).addScaledVector(q.d, -0.34), 0.03, 0.15, [4, 2.0, 0.7]); if (!r.typ && q.s < q.D.zas) return true; this.schowajR(q); this.B.trafRakieta(r, q); return false;
+  }
   // S: wylot, H: punkt celowania, d: kierunek po rozrzucie, znacz: czy widać smugę
   strzel(D, S, H, d, znacz) {
     const l = LOT[D.id], s = Math.min(D.zas, S.distanceTo(H)), v = d.clone().multiplyScalar(l.v), op = l.op; const T = (Math.exp(op * s) - 1) / (op * l.v);      // czas lotu do celu
     v.y += G * T * 0.5; const duze = D.id === 'dzialko', q = { D, op, v0: l.v, v, p: S.clone(), od: S.clone(), s: 0, odb: 0, e: 1, bez: null, f: znacz ? this.B.fx.pocisk(duze ? 0.035 : 0.012, duze ? [7, 3.4, 1.0] : [5, 3.3, 1.5]) : null, dl: duze ? 16 : 8 }; this.L.push(q); return q;
   }
-  krok(dt) { for (let i = this.L.length - 1; i >= 0; i--) if (!this.lec(this.L[i], dt)) this.L.splice(i, 1); }
+  krok(dt) { for (let i = this.R.length - 1; i >= 0; i--) { const q = this.R[i]; if (!this.lecR(q, dt)) this.R.splice(this.R.indexOf(q), 1); } for (let i = this.L.length - 1; i >= 0; i--) if (!this.lec(this.L[i], dt)) this.L.splice(i, 1); }
   // jeden pocisk przez dt sekund; false: koniec lotu
   lec(q, dt) {
     let t = dt; for (let k = 0; k < 6 && t > 1e-5; k++) {
@@ -35,9 +46,9 @@ export class Pociski {
     if (r.typ !== 'woda') { this.B.fx.blask(q.p, 0.06, 0.09, [6, 4, 2]); for (let i = 0; i < 3; i++) this.B.fx.iskra(q.p, q.v.clone().multiplyScalar(0.02 + los() * 0.03).add(V((los() - 0.5) * 3, los() * 3, (los() - 0.5) * 3)), 0.18 + los() * 0.25, 0.008, q.p.y - 2); } this.B.graj('rykoszet', 0.5, 0.8 + los() * 0.5, q.p); return true;
   }
   // ślad na ścianie albo ziemi
-  slad(p, r, duzy) { if (r.n && !duzy) this.B.fx.slad(p, r.n, 0.045 + los() * 0.03, BARWA[r.typ === 'ziemia' ? 'ziemia' : 'sciana']); }
+  slad(p, r, duzy) { if (r.n && duzy) { if (r.typ !== 'woda' && performance.now() - (this.slT || 0) > 90) { this.slT = performance.now(); this.B.osm?.slad(V().copy(p), V(r.n.x, r.n.y, r.n.z), 0.5 + los() * 0.25, 0.8); } } else if (r.n) this.B.fx.slad(p, r.n, 0.045 + los() * 0.03, BARWA[r.typ === 'ziemia' ? 'ziemia' : 'sciana']); }
   // łuska wylatuje w prawo i trochę do góry; p, k, praw: miejsce, kierunek lufy i prawa strona broni w metrach miasta
-  luska(D, p, k, praw) { const rz = this.B.E.rozb(); if (!rz?.luska) return; const v = V().copy(praw).multiplyScalar(1.7 + los() * 0.8).addScaledVector(k, -0.3 - los() * 0.4); v.y += 1.3 + los() * 0.7; rz.luska(_p.copy(p), v, LOT[D.id].lz); if (los() < 0.7) setTimeout(() => this.B.graj('luska', 0.10, 0.85 + los() * 0.4, p), 380 + los() * 160); }
+  luska(D, p, k, praw) { if (!LOT[D.id].lz) return; const rz = this.B.E.rozb(); if (!rz?.luska) return; const v = V().copy(praw).multiplyScalar(1.7 + los() * 0.8).addScaledVector(k, -0.3 - los() * 0.4); v.y += 1.3 + los() * 0.7; rz.luska(_p.copy(p), v, LOT[D.id].lz); if (los() < 0.7) setTimeout(() => this.B.graj('luska', 0.10, 0.85 + los() * 0.4, p), 380 + los() * 160); }
 }
 
 // Odcinki ciała: [staw, staw, promień, część, strona]. Trafienie liczone z prawdziwego ułożenia postaci w tej klatce

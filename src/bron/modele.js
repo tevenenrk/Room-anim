@@ -27,7 +27,7 @@ export const MAT = { m: mb(tMetal, 1, 0), d: mb(tDrewno, 0.35, 0), s: mb(null, 0
 export const arkusz = (ark) => { if (ark === arkusz.a) return; arkusz.a = ark; for (const m of Object.values(MAT)) for (const k of ARK) m.uniforms[k] = ark?.[k] || U[k]; };
 // kolimator: czerwona kropka i pierścień leżą w nieskończoności wzdłuż lufy, więc celują dokładnie także wtedy, gdy oko jest z boku okienka (osobno dla każdego oka w goglach)
 const CEL = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 vW; varying vec2 vP; varying mat3 vR; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xy; vR = mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `varying vec3 vW; varying vec2 vP; varying mat3 vR; void main(){ vec3 d = (vW - cameraPosition) * vR; float r = length(d.xy) / max(-d.z, 1e-4), w = fwidth(r) + 1e-5; if (d.z > 0.0) r = 9.0; float k = smoothstep(0.0032 + w, 0.0032 - w * 0.3, r) + 0.55 * smoothstep(w * 1.2 + 0.0008, 0.0, abs(r - 0.021)); float br = smoothstep(0.014, 0.021, length(vP)); vec3 c = vec3(0.35, 0.45, 0.60) * (0.05 + 0.10 * br) * 0.6 + vec3(3.4, 0.22, 0.12) * k; gl_FragColor = vec4(c, clamp(0.06 + 0.12 * br + k, 0.0, 1.0)); ${KONIEC} }` });
-function zCelownikiem(g, y, z) { const m = new THREE.Mesh(zestaw('okienko', () => new THREE.CircleGeometry(0.021, 28)), CEL); m.position.set(0, y, z); m.renderOrder = 7; g.add(m); g.userData.sight = V(0, y, z); return g; }
+function zCelownikiem(g, y, z, x = 0) { const m = new THREE.Mesh(zestaw('okienko', () => new THREE.CircleGeometry(0.021, 28)), CEL); m.position.set(x, y, z); m.renderOrder = 7; g.add(m); g.userData.sight = V(x, y, z); return g; }
 export const K = { stal: [0.075, 0.08, 0.09], ciemny: [0.03, 0.032, 0.036], jasny: [0.33, 0.35, 0.38], mosiadz: [0.62, 0.42, 0.13], miedz: [0.5, 0.22, 0.1], oliwka: [0.09, 0.11, 0.05], guma: [0.022, 0.022, 0.024], czarny: [0.006, 0.006, 0.007], orzech: [0.2, 0.125, 0.078], buk: [0.3, 0.2, 0.125], bialy: [0.75, 0.75, 0.7], czerwony: [0.5, 0.05, 0.03], piasek: [0.32, 0.26, 0.15] };
 
 export class Bryla {
@@ -58,6 +58,8 @@ function siatki(geo) { const g = new THREE.Group(); for (const k of ['m', 'd', '
 const czesc = (B) => B.geo();
 export function naboj(B, x, y, f, r, l, poc = 0.4) { const L = l * (1 - poc), s = r * 0.62; B.tocz([[f - l / 2, 0], [f - l / 2, r], [f - l / 2 + r * 0.3, r], [f - l / 2 + r * 0.4, r * 0.86], [f - l / 2 + r * 0.7, r], [f - l / 2 + L * 0.8, r * 0.94], [f - l / 2 + L, s * 1.1]], x, y, K.mosiadz, 9); B.tocz([[f - l / 2 + L, s], [f - l / 2 + L + l * poc * 0.45, s * 0.92], [f + l / 2, 0]], x, y, K.miedz, 9); return B; }
 const MAGI = {
+  // rakieta bazuki: głowica, korpus, dysza i stateczniki; w wyrzutni wystaje z niej sama głowica
+  rakieta: () => { const B = new Bryla(); B.tocz([[0.265, 0], [0.262, 0.006], [0.21, 0.026], [0.15, 0.041], [0.10, 0.044], [0.06, 0.041], [0.03, 0.026], [-0.20, 0.026], [-0.23, 0.021], [-0.245, 0.018], [-0.24, 0]], 0, 0, K.oliwka, 18); B.tocz([[0.098, 0.0445], [0.112, 0.0445], [0.112, 0.043], [0.098, 0.043]], 0, 0, [0.62, 0.42, 0.05], 18); B.tocz([[0.268, 0], [0.266, 0.005], [0.25, 0.0115]], 0, 0, K.mosiadz, 12); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785; B.box(0.003, 0.05, 0.075, Math.cos(a) * 0.043, Math.sin(a) * 0.043, -0.19, K.stal, 'm', 0, 0, a + 1.5708); } return B; },
   rifle: () => { const B = new Bryla(); B.prof([[-0.03, 0], [0.03, 0], [0.031, -0.06], [0.04, -0.12], [0.056, -0.176], [-0.002, -0.19], [-0.02, -0.125], [-0.03, -0.06]], 0.025, K.stal); for (const f of [-0.014, 0.004, 0.02]) for (const s of [-1, 1]) B.prof([[f, -0.012], [f + 0.005, -0.012], [f + 0.007, -0.07], [f + 0.021, -0.165], [f + 0.016, -0.166], [f + 0.002, -0.072]], 0.0024, K.ciemny, 'm', 0.0006, s * 0.0128); B.prof([[0.06, -0.174], [0.061, -0.183], [-0.005, -0.2], [-0.006, -0.189]], 0.029, K.ciemny); B.box(0.006, 0.012, 0.004, 0, -0.03, -0.032, K.ciemny); naboj(B, 0.003, 0.003, 0.002, 0.0056, 0.05); naboj(B, -0.004, -0.004, 0.002, 0.0056, 0.05); return B; },
   pistol: () => { const B = new Bryla(); B.prof([[-0.014, 0], [0.014, 0], [0.013, -0.108], [-0.015, -0.108]], 0.019, K.stal, 'm', 0.002); for (let i = 0; i < 5; i++) B.kolek(0.0022, 0.0196, -0.025 - i * 0.017, 0, K.czarny, 6); B.prof([[0.02, -0.108], [0.02, -0.118], [-0.018, -0.118], [-0.018, -0.108]], 0.025, K.ciemny); naboj(B, 0, 0.002, 0.001, 0.0048, 0.029, 0.42); return B; },
 };
@@ -113,9 +115,9 @@ export function pistolMesh() {
   }, { skok: 0.036, mag: 'pistol', well: new THREE.Vector3(0, 0.02, 0.015), cnt: [-0.0149, 0.058, -0.075, 0.62] });
 }
 
-const kolimator = (S, f, y) => {      // okienko celownika: podstawa, obudowa, pokrętło
-  S.prof([[f - 0.036, y - 0.029], [f + 0.036, y - 0.029], [f + 0.03, y - 0.021], [f - 0.03, y - 0.021]], 0.026, K.ciemny, 'm', 0.002);
-  S.tocz([[f - 0.025, 0.02], [f - 0.025, 0.0245], [f - 0.017, 0.026], [f + 0.017, 0.026], [f + 0.025, 0.0245], [f + 0.025, 0.02], [f - 0.025, 0.02]], 0, y, K.ciemny, 24); S.kolek(0.006, 0.011, y, f, K.stal, 12, 0.029);
+const kolimator = (S, f, y, x = 0) => {      // okienko celownika: podstawa, obudowa, pokrętło
+  S.prof([[f - 0.036, y - 0.029], [f + 0.036, y - 0.029], [f + 0.03, y - 0.021], [f - 0.03, y - 0.021]], 0.026, K.ciemny, 'm', 0.002, x);
+  S.tocz([[f - 0.025, 0.02], [f - 0.025, 0.0245], [f - 0.017, 0.026], [f + 0.017, 0.026], [f + 0.025, 0.0245], [f + 0.025, 0.02], [f - 0.025, 0.02]], x, y, K.ciemny, 24); S.kolek(0.006, 0.011, y, f, K.stal, 12, x + 0.029);
 };
 export function pmMesh() {
   const g = bron('pm', (S, R) => {
@@ -135,6 +137,20 @@ export function pmMesh() {
     R.box(0.003, 0.014, 0.052, 0.0205, 0.052, 0.09, K.jasny); R.kolek(0.0034, 0.02, 0.062, 0.2, K.stal, 8, -0.028);
   }, { skok: 0.04, mag: 'rifle', well: V(0, -0.02, -0.1), cnt: [-0.0245, 0.05, -0.1] });
   g.userData.magazyn.scale.set(1, 0.95, 0.72); return zCelownikiem(g, 0.108, -0.06);
+}
+
+// ---------- bazuka: rura na ramieniu, otwarta z tyłu, z okienkiem celownika nad lufą ----------
+export function bazukaMesh() {
+  const g = bron('bazuka', (S) => {
+    S.tocz([[0.50, 0.046], [0.50, 0.053], [0.485, 0.056], [0.46, 0.056], [0.45, 0.050], [-0.40, 0.050], [-0.43, 0.056], [-0.50, 0.068], [-0.505, 0.066], [-0.44, 0.047], [-0.40, 0.044], [0.50, 0.044]], 0, 0.085, K.oliwka, 26); S.tocz([[0.42, 0.0435], [-0.40, 0.0435]], 0, 0.085, K.czarny, 18);
+    for (const f of [0.36, 0.14, -0.06, -0.30]) S.tocz([[f - 0.012, 0.050], [f - 0.012, 0.0545], [f + 0.012, 0.0545], [f + 0.012, 0.050]], 0, 0.085, K.ciemny, 24); S.tocz([[0.402, 0.0505], [0.402, 0.0512], [0.422, 0.0512], [0.422, 0.0505]], 0, 0.085, [0.62, 0.42, 0.05], 24);
+    // chwyt ze spustem, przedni chwyt, poduszka na ramię
+    S.prof([[-0.03, 0.036], [0.055, 0.036], [0.05, 0.004], [-0.022, 0.004]], 0.034, K.ciemny, 'm', 0.004); spust(S, 0.034, 0.004); S.prof([[0.02, 0.006], [-0.022, 0.008], [-0.034, -0.03], [-0.048, -0.08], [-0.042, -0.092], [-0.01, -0.094], [-0.004, -0.08], [0.004, -0.04], [0.004, -0.02]], 0.032, K.guma, 'm', 0.007);
+    S.prof([[0.235, 0.036], [0.272, 0.036], [0.268, -0.03], [0.262, -0.068], [0.242, -0.068], [0.238, -0.03]], 0.030, K.guma, 'm', 0.006); S.prof([[-0.10, 0.040], [-0.13, 0.024], [-0.20, 0.018], [-0.27, 0.024], [-0.30, 0.040]], 0.075, K.guma, 'm', 0.008);
+    // celownik na wsporniku i paski
+    S.prof([[0.035, 0.085], [0.085, 0.085], [0.080, 0.178], [0.040, 0.178]], 0.012, K.ciemny, 'm', 0.002, -0.10); S.box(0.06, 0.022, 0.045, -0.074, 0.092, 0.06, K.ciemny); kolimator(S, 0.06, 0.205, -0.10); S.drut([[0.052, 0.085, 0.36], [0.075, 0.02, 0.20], [0.078, -0.01, 0.02], [0.055, 0.075, -0.30]], 0.004, K.guma, 22, 6);
+  }, { mag: 'rakieta', well: V(0, 0.085, -0.40) });
+  return zCelownikiem(g, 0.205, -0.06, -0.10);
 }
 
 // ---------- działko pod nosem śmigłowca ----------
