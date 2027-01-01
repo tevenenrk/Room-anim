@@ -25,7 +25,7 @@ export class SmigPolicji {
   krok(dt) {
     const { lot, bron } = this.E, P = this.E.pol(); this.t += dt; this.za -= dt; this.gracz(dt); if (!P) return; const n = this.ile(), zywe = this.L.filter((h) => !h.spal && !h.odch); if (zywe.length < n && this.za <= 0) { this.za = 9; this.wezwij(); } else if (zywe.length > n) zywe[zywe.length - 1].odch = true;
     if (!this.wLocie && zywe.length) { this.naz = (this.naz || 0) + dt; if (this.naz > 45) for (const h of zywe) h.odch = true; } else this.naz = 0; let naj = 999; for (const h of [...this.L]) { h.t += dt; if (h.spal ? !this.spada(h, dt) : !this.lec(h, dt, P)) { this.zdejmij(h); continue; }
-      const g = h.sm.g; _e.set(h.poch, h.kurs, h.przech); h.q.setFromEuler(_e); g.position.copy(h.poz); g.quaternion.copy(h.q); h.sm.krok(dt, { obr: 1, przod: 0, bok: 0, gora: 0 }, this.t + (h.bok > 0 ? 0 : 0.6)); h.sm.ma.u.uBl.value = (this.t * 2.2 + (h.bok > 0 ? 0 : 0.5)) % 1 < 0.22 ? 1 : 0; naj = Math.min(naj, h.poz.distanceTo(this.E.okoM));
+      const g = h.sm.g; _e.set(h.poch, h.kurs, h.przech); h.q.setFromEuler(_e); g.position.copy(h.poz); g.quaternion.copy(h.q); h.sm.krok(dt, { obr: 1, przod: 0, bok: 0, gora: 0 }, this.t + (h.bok > 0 ? 0 : 0.6)); h.sm.uni.uBlysk.value = (this.t * 2.2 + (h.bok > 0 ? 0 : 0.5)) % 1 < 0.22 ? 1 : 0; naj = Math.min(naj, h.poz.distanceTo(this.E.okoM));
       if ((h.spal || h.zyc < 200) && (h.dym = (h.dym || 0) - dt) < 0) { h.dym = bron.fx.malo ? 0.08 : 0.05; _a.set(0, 2.6, 1.2).applyQuaternion(h.q).add(h.poz); bron.fx.dym(_a, V(h.vel.x * 0.2, 1.2, h.vel.z * 0.2), 1.8 + los(), 0.5, 2.6, [0.05, 0.048, 0.046], 0.45, { g: -0.5 }); if (h.spal) bron.fx.ogien(_a, h.vel.clone().multiplyScalar(0.5), 0.4, 0.5, 1.3, 1, 1); } }
     this.glos(dt, naj); void lot;
   }

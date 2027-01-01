@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), zak = (x, a = 0, 
 const _a = V(), _b = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 // serie gracza i przechodniów: [ruchy, najbliżej, najdalej, waga]
 const SERIE = [['prosty_l', 'prosty_p', 'sierpowy', 'podbrodkowy'], ['prosty_l', 'prosty_p', 'kop_przod'], ['low_kick', 'prosty_p', 'sierpowy', 'kolano']], CIOSY = [[['prosty_l'], 0.6, 1.3, 3], [['prosty_l', 'prosty_p'], 0.6, 1.3, 3], [['sierpowy'], 0.5, 1.2, 2], [['low_kick'], 0.7, 1.35, 1.5], [['kop_przod'], 0.9, 1.6, 1.5], [['prosty_l', 'prosty_p', 'sierpowy'], 0.6, 1.25, 1]];
-const kop = (id) => /kop|kick|kolano/.test(id), STYL = `#zyc { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 33px); width: min(240px, 46vw); height: 9px; margin-left: calc(min(240px, 46vw) / -2); border-radius: 5px; background: rgba(10, 12, 16, .7); overflow: hidden; display: none; z-index: 6; } #zyc i { display: block; height: 100%; background: linear-gradient(90deg, #d8452e, #f0b04a); } body.ranny #zyc { display: block; } body.xr #zyc { display: none !important; }`;
+const kop = (id) => /kop|kick|kolano/.test(id), STYL = `#zyc { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 53px); width: min(240px, 46vw); height: 9px; margin-left: calc(min(240px, 46vw) / -2); border-radius: 5px; background: rgba(10, 12, 16, .7); overflow: hidden; display: none; z-index: 6; } #zyc i { display: block; height: 100%; background: linear-gradient(90deg, #d8452e, #f0b04a); } body.ranny #zyc { display: block; } body.xr #zyc { display: none !important; }`;
 
 export class Bojka {
   constructor(E) {

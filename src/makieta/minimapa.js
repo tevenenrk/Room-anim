@@ -7,7 +7,7 @@ const zak = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), kat = (a) => a - M
 // kolory klas mapy chodzenia: woda, jezdnia, chodnik i plac, zieleń, piasek, plac zabaw, inne; osobno domy
 const KOL = [[43, 104, 142], [226, 228, 230], [150, 155, 161], [84, 118, 82], [205, 188, 143], [176, 138, 104], [120, 128, 136]], DOM = [62, 69, 82];
 const STYL = `#mapka { position: fixed; z-index: 5; display: none; pointer-events: none; width: var(--mw); height: var(--mw); --mw: clamp(116px, 17vmin, 190px); left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); border-radius: 50%; box-shadow: 0 2px 12px rgba(0, 0, 0, .45); } body.lot #mapka { display: block; }
-body.tel #mapka { --mw: clamp(84px, 24vmin, 104px); bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 26px); opacity: .92; } body.tel.rozmawia #mapka, body.tel.szuf #mapka, body.xr #mapka { display: none !important; } body.poligon:not(.tel) #mapka { bottom: auto; top: 62px; } @media (hover: hover) and (max-width: 880px) { body:not(.tel) #mapka { --mw: 104px; bottom: auto; top: 62px; } }`;
+body.tel #mapka { --mw: clamp(84px, 24vmin, 104px); bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 26px); opacity: .92; } body.tel.rozmawia #mapka, body.tel.szuf #mapka, body.xr #mapka { display: none !important; } @media (min-height: 521px) and (max-width: 620px) { body.tel.lot #pod { top: calc(max(12px, env(safe-area-inset-top)) + 26px + clamp(84px, 24vmin, 104px) + 10px); } } body.poligon:not(.tel) #mapka { bottom: auto; top: 62px; } @media (hover: hover) and (max-width: 880px) { body:not(.tel) #mapka { --mw: 104px; bottom: auto; top: 62px; } }`;
 export class Minimapa {
   // E: środowisko gry; dane(): { jak: 'pieszo'|'auto'|'lot'|'lodz', x, z, k: dokąd zwrócony gracz, h: dokąd patrzy, v, wys }
   constructor(E, dane) {
@@ -37,6 +37,6 @@ export class Minimapa {
   wGoglach() {
     const { rece, chwyty, scene } = this.E; if (!this.m) { this.tx = new THREE.CanvasTexture(this.c); this.tx.colorSpace = THREE.SRGBColorSpace; this.tx.generateMipmaps = false; this.tx.minFilter = THREE.LinearFilter; this.m = new THREE.Mesh(new THREE.CircleGeometry(0.052, 40), new THREE.MeshBasicMaterial({ map: this.tx, transparent: true, toneMapped: false, depthWrite: false })); this.m.renderOrder = 60; this.m.frustumCulled = false; scene.add(this.m); } this.tx.needsUpdate = true; void rece; void chwyty;
   }
-  ustawXR(jest) { const m = this.m; if (!m) return; const { rece, chwyty } = this.E, i = rece.findIndex((o) => o.zr?.handedness === 'left'), g = chwyty[i]; m.visible = !!(jest && g?.visible); if (!m.visible) return; g.updateMatrixWorld(true); m.position.set(-0.01, 0.045, 0.085).applyMatrix4(g.matrixWorld); m.quaternion.setFromRotationMatrix(g.matrixWorld).multiply(QN); }
+  ustawXR(jest) { const m = this.m; if (!m) return; const { rece, chwyty } = this.E, i = rece.findIndex((o) => o.zr?.handedness === 'left'), g = chwyty[i]; m.visible = !!(jest && g?.visible); if (!m.visible) return; g.updateMatrixWorld(true); m.position.set(0, 0.095, 0.075).applyMatrix4(g.matrixWorld); m.quaternion.setFromRotationMatrix(g.matrixWorld).multiply(QN); }
 }
-const QN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0));
+const QN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0, 0));

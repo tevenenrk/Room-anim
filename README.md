@@ -325,22 +325,36 @@ Ekran startowy rysuje ok. 15 klatek na sekundę, gdy nikt go nie dotyka, a przy 
 
 | Rozwałka | Komputer | Telefon | Gogle |
 |---|---|---|---|
-| celowanie | klik w obraz, potem mysz (Esc oddaje kursor), prawy przycisk przybliża | samo, najbliższy człowiek albo auto | tylko ręką, bez pomocy: przyrządy na broni i kropka pokazują dokładnie miejsce trafienia, druga dłoń zaciśnięta przy lufie uspokaja broń |
+| celowanie | mysz (Esc oddaje kursor, klik w obraz łapie go znowu), prawy przycisk przybliża | samo, najbliższy człowiek, auto, samolot albo śmigłowiec policji | tylko ręką, bez pomocy: przyrządy na broni i kropka pokazują dokładnie miejsce trafienia, druga dłoń zaciśnięta przy lufie uspokaja broń |
 | strzał, cios | lewy przycisk albo X | OGIEŃ | spust; pięścią uderza się naprawdę |
-| zmiana broni | 1–4 albo kółko | okrągły przycisk obok | wciśnięta prawa gałka |
+| zmiana broni | 1–5 albo kółko | okrągły przycisk obok | wciśnięta prawa gałka |
 | przeładowanie | R | samo | lufa w dół |
 | blok w bójce | prawy przycisk albo V | przycisk bloku | obie dłonie przy twarzy |
 | kradzież auta | F | „Ukradnij auto” | przycisk na tablicy |
 
-**Broń.** Pięści, pistolet, pistolet maszynowy i karabin, a w śmigłowcu działko pod kadłubem. Pocisk leci z prawdziwą prędkością, zwalnia i opada, a broń jest przystrzelana na odległość celu, więc trafia tam, gdzie pokazuje celownik.
+**Broń.** Pięści, pistolet, pistolet maszynowy, karabin i bazuka, a w śmigłowcu działko pod kadłubem. Pocisk leci z prawdziwą prędkością, zwalnia i opada, a broń jest przystrzelana na odległość celu, więc trafia tam, gdzie pokazuje celownik.
 Przebija cienkie rzeczy, a od ścian i ziemi odbija się pod małym kątem (`src/makieta/pociski.js`). Człowiek reaguje zależnie od trafionego miejsca i siły. Broń kopie i wyrzuca łuski. Auta mają dziury i dym, a po kilku trafieniach wybuchają
 i zostają spalone, dopóki gracz nie odjedzie. Strzały płoszą ludzi. Kod: `src/makieta/bron.js`, `src/bron/modele.js`, `src/bron/efekty.js`.
+
+**Bazuka i ślady.** Rakieta leci 125 m/s, zostawia smugę i lekko skręca za celem w powietrzu. Po wybuchu na ścianie i drodze zostaje osmalenie, które naprawdę kładzie się na bryle (34 promienie na klatkę), po dwóch, trzech minutach blednie, a najstarsze ustępują nowym: na komputerze jest ich najwyżej 28, na telefonie 16.
+Wszystkie rysują się jednym wywołaniem. Kod: `src/bron/osmalenia.js`.
+
+**Samoloty** (oba tryby). Awionetka, samolot turbośmigłowy i odrzutowy przelatują co jakiś czas, w locie śmigłowcem najczęściej. W Rozwałce można je zestrzelić: dymią, spadają i wybuchają. Maszyny i barwy są zmyślone, pilotów ani pasażerów nie widać. Kod: `src/makieta/samoloty.js`.
+
+**Uszkodzenia auta gracza** (oba tryby). Mocne zderzenia odbierają siłę silnika, auto dymi i ściąga na bok, a pasek u góry pokazuje, ile wytrzyma. W Rozwałce zniszczone auto płonie i po kilku sekundach wybucha. Nowe auto: „Przywołaj auto”. Kod: `src/makieta/uszkodzenia.js`.
+
+**Mapka** (oba tryby). Okrągła, obrócona tak, że góra to kierunek patrzenia. Pokazuje gracza, jego auto i śmigłowiec, a w Rozwałce radiowozy, policjantów i śmigłowce policji; te spoza mapki świecą strzałką na brzegu. Pieszo widać około 50 m, w szybkim aucie do 260 m, w locie do 460 m.
+Tło powstaje raz z mapy chodzenia, po kawałku. W goglach mapka jest na lewym nadgarstku. Kod: `src/makieta/minimapa.js`.
+
+**Mysz** (oba tryby, komputer). Kamera idzie za myszą bez trzymania przycisku: pieszo, w aucie, łodzi i śmigłowcu. Kursor znika z początkiem gry, oddaje go Esc, panel ustawień i rozmowa.
 
 **Wsiadanie** (oba tryby). Postać sama podchodzi do drzwi kierowcy, otwiera je, siada, zamyka i kładzie ręce na kierownicy; przy wysiadaniu na odwrót. Drzwi mają naprawdę wycięty otwór i zawias (`src/makieta/drzwi.js`),
 a pozy liczy `src/makieta/wsiadanie.js`. W goglach z widokiem z oczu zamiast ruszania głową obraz na chwilę gaśnie. Między autami stojącymi za ciasno, żeby otworzyć drzwi, gracz siada od razu.
 
 **Kradzież.** Można zabrać auto zaparkowane albo jadące. W zaparkowanym gracz wybija szybę łokciem i włącza się alarm. Jadące hamuje przed graczem, a kierowca zostaje wyciągnięty na ulicę: ucieka albo się bije.
 Skradzione auto zachowuje swój wygląd, a jeździ jak auto gracza. Kod: `ukradnij` w `src/makieta/main.js`.
+
+**Śmigłowce policji** (tylko Rozwałka). Gdy gracz leci śmigłowcem, od poziomu 3 goni go jeden śmigłowiec policji, a na poziomie 5 dwa (na telefonie zawsze najwyżej jeden). Trzymają się obok, omijają dachy i strzelają seriami. Śmigłowiec gracza ma swój pasek wytrzymałości: uszkodzony dymi, a zestrzelony zmusza do skoku ze spadochronem. Kod: `src/makieta/smig_policji.js`.
 
 **Policja** (tylko Rozwałka). Strzały, ciosy, potrącenia, kradzieże, stłuczki i zniszczenia sumują się i dają poziom pościgu od 1 do 5: tyle lamp świeci na górze ekranu (w goglach na tabliczce przed oczami).
 
