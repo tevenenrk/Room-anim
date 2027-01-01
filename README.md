@@ -291,7 +291,10 @@ Są tam też grafika, sterowanie autem na telefonie i wybór postaci gracza. Wyb
 **Wersja gry** (Kołobrzeg i Prenzlau; Ustawienia albo `gra.html`, a w adresie `?wersja=stara` lub `?wersja=nowa`). *Nowa*, domyślna, ma to, co wcześniej tylko Poligon: ruch z nagrań, upadki na prawach fizyki i dokładne auta, a do tego skoki, pływanie i spadochron. *Poprzednia* to ruch liczony i prostsze auta sprzed tych zmian.
 Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamknie się nagle, następnym razem strona proponuje poprzednią wersję, a po drugim razie z rzędu włącza ją sama; tak samo, gdy błąd powtarza się klatka po klatce. Kod: `src/makieta/wersja.js`, miasto włącza się polem `nowa` w `src/makieta/miasta.js`.
 
+**Ruch postaci** (nowa wersja gry; `src/ludzie/rozped.js`, `src/ludzie/nagrania.js`, `src/makieta/pieszo.js`). Postać ma bezwładność: do pełnego biegu rozpędza się niecałą sekundę, tyle samo hamuje, na zakręcie zwalnia i kładzie się w łuk, a przy nawrocie najpierw wytraca prędkość. Wolniej biegnie pod górę, a przy widoku z oczu i podczas celowania także w bok i do tyłu. Stopa, która stoi, nie ślizga się po ziemi.
+
 **Skoki, dachy, woda i spadochron** (tylko nowa wersja gry; `src/makieta/akro.js`). Skok: przycisk SKOK na telefonie, spacja na komputerze, X na lewym kontrolerze albo „Skok” na tablicy w goglach.
+- Krótkie naciśnięcie daje niski podskok (ok. 0,45 m), przytrzymanie wyższy (ok. 0,7 m). Przed wybiciem postać ugina nogi, z rozbiegu odbija się z jednej nogi i po lądowaniu biegnie dalej.
 - Przed barierką lub niskim murkiem postać przeskakuje na drugą stronę, a na mur, auto i inne rzeczy do ok. 2,7 m wspina się. Gdy nic nie stoi na drodze, zwyczajnie skacze.
 - Śmigłowiec ląduje na każdym płaskim dachu. Po dachu się chodzi i można z niego zeskoczyć: do ok. 3 m postać ląduje na nogach, wyżej robi przewrót, a z dużej wysokości pada i po chwili wstaje.
 - Do wody skacze się z brzegu (z rozbiegu na głowę) albo wchodzi z plaży. Postać pływa kraulem, a w miejscu utrzymuje się na wodzie. Na brzeg wychodzi sama, gdy się do niego podpłynie, albo po naciśnięciu skoku.
@@ -299,7 +302,7 @@ Zmiana wczytuje stronę od nowa, a gracz wraca na to samo miejsce. Gdy gra zamkn
 - Zderzenia liczą się z widocznych brył (`src/makieta/kolizje.js`), w kawałkach 32 × 32 m przygotowywanych po jednym przed graczem. Plusk i kręgi na wodzie: `src/makieta/plusk.js`; czasza, linki i dźwięki: `src/makieta/spadochron.js`.
 
 **Łodzie** (nowa wersja gry; `src/makieta/lodz.js`). Przy brzegach Parsęty i w porcie w Kołobrzegu oraz na jeziorze w Prenzlau cumują motorówki. Podejdź albo podpłyń i wsiądź; „Do łodzi” przenosi do najbliższej.
-Łódź ma bezwładność, przechyla się na zakręcie, kołysze na fali, zostawia ślad i odbija się od brzegów, pomostów i innych jednostek. Po puszczeniu steru zostajesz na pokładzie: łódź płynie dalej rozpędem i niesie Cię ze sobą, możesz po niej chodzić, wrócić za ster, przeskoczyć na brzeg albo na inną łódź. Położenia łodzi: `lodzie` w `src/makieta/miasta.js`.
+Łódź ma bezwładność, przechyla się na zakręcie, kołysze na fali, zostawia ślad i odbija się od brzegów, pomostów i innych jednostek. Po puszczeniu steru zostajesz na pokładzie: łódź płynie dalej rozpędem i niesie Cię ze sobą, możesz po niej chodzić, wrócić za ster, przeskoczyć na brzeg albo na inną łódź. W trybie Rozwałka możesz stamtąd strzelać każdą bronią; za sterem broń jest schowana. Położenia łodzi: `lodzie` w `src/makieta/miasta.js`.
 
 **Pływające jednostki z ludźmi** (`src/makieta/statki.js`, trasy w `src/makieta/rejsy.js`). W Kołobrzegu pływają statek wycieczkowy, kuter, jacht i pięć motorówek, w Prenzlau statek, jacht i dwie motorówki. Mają załogi i pasażerów, którzy rozmawiają, rozglądają się i machają.
 Gdy podpłyniesz, zwalniają, żeby dało się na nie przeskoczyć. Po statku można chodzić, także schodami na górny pokład. Na motorówce z załogą możesz przejąć ster, a sternik wraca na miejsce, gdy go puścisz. Modele, ludzie i trasy są zmyślone; trasy omijają nabrzeża, filary i niskie mosty.
@@ -308,6 +311,7 @@ Gdy podpłyniesz, zwalniają, żeby dało się na nie przeskoczyć. Po statku mo
 |---|---|---|---|
 | wsiadanie i puszczenie steru | F | „Wsiądź do łodzi”, „Puść ster” | A albo tablica; X też puszcza ster |
 | z pokładu: za ster, na brzeg, na inną łódź | F (zależnie od miejsca i kierunku patrzenia) albo spacja: przeskok | „Za ster”, „Wyjdź na brzeg”, „Przeskocz na łódź”, SKOK | A albo tablica; X: przeskok |
+| broń na pokładzie (Rozwałka) | mysz i lewy przycisk, 1–5 wybór broni | OGIEŃ, obok zmiana broni | prawy spust, jak na lądzie |
 | ster i gaz | WASD | kierownica i pedały | lewa gałka, prawy spust to gaz |
 | do najbliższej łodzi | B | „Do łodzi” | „Do łodzi” na tablicy |
 
