@@ -568,7 +568,7 @@ Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ pl
 
 ## Gra na innym hostingu
 
-`python3 narzedzia/paczka.py <katalog>` składa samą grę z miastami w `gra.zip`: tylko potrzebne pliki, bez pokoi, README i narzędzi. Paczkę można wrzucić na dowolny hosting zwykłych plików z HTTPS (gogle go wymagają).
+`python3 narzedzia/paczka.py <katalog>` składa samą grę z miastami w `gra.zip`: tylko potrzebne pliki, bez pokoi, README i narzędzi. `python3 narzedzia/paczka.py <katalog> kolobrzeg` robi `kolobrzeg.zip` z samym Kołobrzegiem (ok. 41 MB), a z `makieta` samo Prenzlau. Paczkę można wrzucić na dowolny hosting zwykłych plików z HTTPS (gogle go wymagają).
 
 ## Pochodzenie
 
