@@ -91,8 +91,14 @@ export class Olbrzym {
 // nocne niebo nad wyrwanym sufitem
 export function nieboNoca() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { szum: U.szum, uCzas: U.uCzas, uJ: { value: 1 } }, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
-    fragmentShader: `varying vec3 vD; uniform sampler2D szum; uniform float uCzas, uJ; void main(){ vec3 d = normalize(vD); vec2 q = d.xz / (abs(d.y) + 0.25); float n = texture2D(szum, q * 0.11 + uCzas * 0.004).r * 0.65 + texture2D(szum, q * 0.31 - uCzas * 0.006).b * 0.35, ch = smoothstep(0.35, 0.75, n), ks = pow(max(dot(d, normalize(vec3(-0.35, 0.8, 0.45))), 0.0), 40.0);
-      vec3 c = mix(vec3(0.012, 0.018, 0.035), vec3(0.075, 0.09, 0.125), ch) + vec3(0.30, 0.34, 0.42) * ks * (1.0 - ch * 0.7); gl_FragColor = vec4(c * uJ, 1.0);
+    fragmentShader: `varying vec3 vD; uniform sampler2D szum; uniform float uCzas, uJ; void main(){ vec3 d = normalize(vD); vec3 KS = normalize(vec3(-0.10, 0.34, -1.0)), MG = vec3(0.045, 0.055, 0.080);
+      // u góry chmury gasnące ku horyzontowi, w dole morze mgły; księżyc wisi nisko, po stronie, w którą olbrzym odwraca widza
+      float hor = exp(-abs(d.y) * 9.0), kd = max(dot(d, KS), 0.0); vec3 c;
+      if (d.y > 0.0) { vec2 q = d.xz / (d.y + 0.16); float n = textureLod(szum, q * 0.11 + uCzas * 0.004, hor * 4.0).r * 0.65 + textureLod(szum, q * 0.31 - uCzas * 0.006, hor * 5.0).b * 0.35, ch = smoothstep(0.35, 0.75, n);
+        c = mix(vec3(0.012, 0.018, 0.035), vec3(0.075, 0.09, 0.125), ch * (1.0 - hor)); c += vec3(0.30, 0.34, 0.42) * (pow(kd, 60.0) * 0.55 + pow(kd, 9.0) * 0.10) * (0.55 + 0.9 * ch) + vec3(0.95, 0.93, 0.84) * smoothstep(0.99880, 0.99905, kd) * (1.0 - 0.75 * ch); }
+      else { vec2 q = d.xz / (-d.y + 0.045) * 0.9 + cameraPosition.xz * 0.02; float n = textureLod(szum, q * 0.07 + uCzas * 0.0015, hor * 4.0).r * 0.6 + textureLod(szum, q * 0.21 - uCzas * 0.002, hor * 5.0).b * 0.4, f = smoothstep(0.30, 0.78, n);
+        c = mix(vec3(0.010, 0.013, 0.022), vec3(0.050, 0.060, 0.085), f); float od = max(dot(normalize(d.xz + 1e-4), normalize(KS.xz)), 0.0); c += vec3(0.16, 0.18, 0.21) * pow(od, 14.0) * f * smoothstep(0.0, -0.05, d.y) * smoothstep(-0.9, -0.1, d.y); }
+      c = mix(c, MG + vec3(0.10, 0.11, 0.13) * pow(kd, 12.0), hor * 0.85); gl_FragColor = vec4(c * uJ, 1.0);
       #include <colorspace_fragment>
     }` })); m.frustumCulled = false; m.renderOrder = -20; m.visible = false; return m;
 }

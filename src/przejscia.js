@@ -23,7 +23,7 @@ export function ruchMenu(act, ja, mojPokoj) {
   if (co !== 'tryb') return act; if (k === ja && (!id || id === pokojTu(k))) return 0; if (id) wybierzPokoj(id); przejdz(k, mojPokoj); return 0;
 }
 // treść tabliczki Panel dla danego poziomu menu
-export const kartaMenu = (poziom, ja) => { const m = menuGogli(poziom, ja); return { linie: [[m.linia]], przyciski: m.rzedy.map((w) => w.map((b) => ({ t: b.t, act: b.act, kol: b.kol || (b.tu ? '#8a6414' : 0), duzy: poziom === 'm:glowne' && !b.kol ? 1 : 0 }))) }; };
+export const kartaMenu = (poziom, ja) => { const m = menuGogli(poziom, ja); return { linie: [[m.linia]], przyciski: m.rzedy.map((w) => w.map((b) => ({ t: b.t, act: b.act, kol: b.kol || (b.tu ? '#8a6414' : 0) }))) }; };
 export async function poWczytaniu(wejdz) {
   await wsparcie; let c = null; try { c = JSON.parse(sessionStorage.getItem(KLUCZ)); sessionStorage.removeItem(KLUCZ); } catch { /* prywatne okno */ } if (c && Date.now() - c.o > 180000) c = null;
   const dana = async () => { const s = await window.xrDana; window.xrDana = null; if (!s || s.po) return false; await wejdz(!!c?.mojPokoj, s); return true; }; addEventListener('xr-dana', dana); if (await dana() || !c) return;

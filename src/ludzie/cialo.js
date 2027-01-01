@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { NAG, naloz } from './nagrania.js';
 
 // Ciało człowieka: budowa wczytanej postaci (kości w pozie spoczynkowej) i układanie pozy z kilku liczb: chód, stanie, siedzenie, gesty, wzrok.
 // Układ postaci: metry, y w górę, twarz w stronę +z, L = lewa strona osoby (+x). Stopy i dłonie prowadzi odwrotna kinematyka, więc buty nie ślizgają się po ziemi.
@@ -90,7 +89,7 @@ export class Cialo {
     }
     if (!dal) { this.mrug -= dt; if (this.mrug < -0.16) this.mrug = 1.4 + 3.2 * Math.abs(Math.sin(t * 3.3 + z)); const m = this.mrug < 0 ? Math.sin(-this.mrug / 0.16 * Math.PI) : 0; this.morf[4] = m; if (!this.glos) { const f = zak(this.mowi * 1.3 - 0.2), g = dojdz(dt, 0.05); this.morf[0] += (f * zak(Math.sin(t * 15.7 + z) * 0.5 + Math.sin(t * 24.1) * 0.45) * 0.6 - this.morf[0]) * g; this.morf[1] += (f * zak(Math.sin(t * 6.7 + z)) * 0.35 - this.morf[1]) * g; } this.morf[3] += (this.usmiech - this.morf[3]) * dojdz(dt, 0.25); this.morf[5] += ((this.mowi * 0.35 * (0.5 + 0.5 * Math.sin(t * 2.3 + z))) - this.morf[5]) * dojdz(dt, 0.2); }
     this.wskazW += ((this.wskaz ? 1 : 0) - this.wskazW) * dojdz(dt, 0.22);
-    if (NAG.wl && NAG.baza) naloz(this, dt, dal); else if (this.ruch) { this.ruch = null; this.dkN = this.dxN = this.dzN = 0; } if (this.ud) this.odchyl(dt);      // ruch z nagrań zamiast liczonego
+    if (this.ud) this.odchyl(dt);
   }
   // trafienie: tułów i głowa odskakują w stronę (x, z) i sprężyście wracają
   uderz(x, z, sila = 1, glowa = false) { const u = this.ud ||= { a: V(), v: V(), g: V(), gv: V() }, k = this.k + this.dkN, s = Math.sin(k), c = Math.cos(k), lx = c * x - s * z, lz = s * x + c * z; u.v.x += lz * 5.5 * sila * (glowa ? 0.5 : 1); u.v.z -= lx * 5.5 * sila * (glowa ? 0.5 : 1); u.v.y += (Math.random() - 0.5) * 7 * sila; u.gv.x += lz * (glowa ? 16 : -5) * sila; u.gv.z -= lx * (glowa ? 16 : -5) * sila; }

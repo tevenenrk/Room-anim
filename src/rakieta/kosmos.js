@@ -45,11 +45,11 @@ function szumKosmosu() {
 
 export class Kosmos {
   // U, prawo, gora: kierunki przy mijaniu Księżyca i planet; lot – tor lotu (kierunek na końcu jest już inny)
-  constructor(scene, lot, slon, miasto = null) {
+  constructor(scene, lot, slon) {
     this.pkt = { value: 1 }; this.slon = slon; this.g = new THREE.Group(); scene.add(this.g); const L = new THREE.TextureLoader(), tx = (f, kol = true) => { const t = L.load(K + f); if (kol) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }; const r = los(4711); this.tx = tx;
     const osie = (t) => { lot.krok(t); return { U: lot.U.clone(), prawo: v3(0, 0, 1).applyQuaternion(lot.Q), gora: v3(0, 1, 0).applyQuaternion(lot.Q) }; }, bl = osie(T.ksiezyc), dal = osie(T.koniec); this.dal = dal;
     this.szum = szumKosmosu(); this.niebo(r, dal); this.uklad(bl); this.gwiazdy(r, dal); this.galaktyki(r, dal); this.siec(r, dal); this.brzegi(dal);
-    this.gr = { ksiezyc: this.podpis(J('Księżyc', 'Moon')), droga: this.podpis(J('Droga Mleczna', 'Milky Way')), tu: this.podpis(J('Tu jesteśmy: Słońce i Ziemia', 'We are here: the Sun and Earth')), andromeda: this.podpis(J('Galaktyka Andromedy', 'Andromeda Galaxy')), skala: this.podpis(J('Planety w prawdziwej skali są z daleka tylko kropkami', 'At true scale the planets are only dots from here')), miejsce: this.podpis(miasto?.[0] || 'Kołobrzeg', 700), miejsce2: this.podpis(miasto?.[1] || J('Polska, wybrzeże Bałtyku', 'Poland, Baltic Sea coast')), granica: this.podpis(J('Granica obserwowalnego Wszechświata', 'Edge of the observable Universe')), granica2: this.podpis(J('Dalej światło nie zdążyło jeszcze do nas dotrzeć', 'Light from beyond has not reached us yet')) };
+    this.gr = { ksiezyc: this.podpis(J('Księżyc', 'Moon')), droga: this.podpis(J('Droga Mleczna', 'Milky Way')), tu: this.podpis(J('Tu jesteśmy: Słońce i Ziemia', 'We are here: the Sun and Earth')), andromeda: this.podpis(J('Galaktyka Andromedy', 'Andromeda Galaxy')), skala: this.podpis(J('Planety w prawdziwej skali są z daleka tylko kropkami', 'At true scale the planets are only dots from here')), miejsce: this.podpis('Kołobrzeg', 700), miejsce2: this.podpis(J('Polska, wybrzeże Bałtyku', 'Poland, Baltic Sea coast')), granica: this.podpis(J('Granica obserwowalnego Wszechświata', 'Edge of the observable Universe')), granica2: this.podpis(J('Dalej światło nie zdążyło jeszcze do nas dotrzeć', 'Light from beyond has not reached us yet')) };
   }
   dod(o, rodz = this.g) { o.frustumCulled = false; rodz.add(o); return o; }
 
