@@ -90,11 +90,6 @@ export function muszla(RZ, b, g) {
 }
 
 // ceglane dzieło obronne: gruby mur ze strzelnicami, kamienny gzyms, trawa na koronie
-export function reduta(RZ, b, g) {
-  const { S } = RZ, sol = b.n.includes('Solna'), h = sol ? 4.2 : 3.6; g = Math.max(g, sol ? 15.8 : 17.2); S.g0 = g; const R = b.ob[0]; for (const e of boczne(R)) { if (e.l < 0.05) continue; S.pl(e, 0, e.l, g - 2, g + h, 0, CEGL, C0); S.be(e, 0, e.l, g + h - 0.35, g + h + 0.12, -0.5, 0.14, hex('a89f8f'), M.KAMIEN); if (e.l > 1.9) S.z(1, () => { const n = Math.max(1, Math.floor(e.l / 2.6)); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * e.l; S.luk(e, u, g + 1.0, 1.1, 1.7, 0.04, CEGL2, C0, 0.6); S.pl(e, u - 0.18, u + 0.18, g + 1.3, g + 2.2, 0.09, CZERN); } }); } S.tr(b.tr, g + h, hex('75864a'), G, false);
-  for (const q of b.cz) if (q.h === 4.5) klocek(S, q.ob[0], g + h, g + h + 1.0, CEGL2, C0, hex('a89f8f'), M.KAMIEN);
-  if (!sol) S.z(1, () => { const x = -897, z = -461; S.skrz(x, z, g + h, g + h + 7.5, 0.06, 0.06, 0, BIEL); S.pol([[x, g + h + 7.4, z], [x + 1.9, g + h + 7.2, z + 0.5], [x + 1.9, g + h + 6.7, z + 0.5], [x, g + h + 6.9, z]], [0, 0, 1], BIEL, G); S.pol([[x, g + h + 6.9, z], [x + 1.9, g + h + 6.7, z + 0.5], [x + 1.9, g + h + 6.2, z + 0.5], [x, g + h + 6.4, z]], [0, 0, 1], CZERW, G); });
-}
 
 // trybuna: b to obrys dachu; siedzenia schodzą w stronę boiska
 const trybuna = (S, R, g, kuB, { rz, wys, dach, kd, krz, slupy = GRAFIT, sciana = hex('c9c6bc'), wzor = null }) => {
@@ -125,7 +120,6 @@ export const krzyzowe = kosciol({ okap: 6.4, nach: 1.1, hr: 8.5, kol: CEGL, sl: 
 export const chrystusowy = kosciol({ okap: 5, nach: 0.85, hr: 6.5, kol: hex('e2d8c2'), kd: hex('84493a') });
 
 export function kasa(RZ, b, g) { const { S } = RZ, R = b.ob[0]; klocek(S, R, g - 0.5, g + 2.9, BIEL, M.SLEPA, NIEB, M.BLACHA); for (const e of boczne(R)) if (e.l > 1) { S.pl(e, 0.5, e.l - 0.5, g + 1.0, g + 2.2, 0.04, SZKLO, M.SZYBA); S.be(e, -0.3, e.l + 0.3, g + 2.6, g + 2.95, 0, 0.7, NIEB); } }
-export function dworzec(RZ, b, g) { const { S, budynek, boki } = RZ; budynek(b, 71); S.g0 = g; const E = boki(b).filter((e) => e.l > 12).sort((a, c) => c.l - a.l); for (const e of [E.find((q) => q.n[1] < -0.7), E.find((q) => q.n[1] > 0.7)]) if (e) { S.be(e, e.l / 2 - 5.2, e.l / 2 + 5.2, g + 4.1, g + 5.3, 0, 0.22, hex('24508a')); srodekNapisu(S, e, e.l / 2, g + 4.32, 0.75, 'KOŁOBRZEG', BIEL, 0.27); S.z(1, () => { S.pol([...Array(14)].map((_, i) => S.P(e, e.l / 2 + 6.6 + Math.cos(i * 0.4488) * 0.75, 0.25, g + 4.8 + Math.sin(i * 0.4488) * 0.75)), [e.n[0], 0, e.n[1]], hex('f2efe4'), G); S.belki(e, [[e.l / 2 + 6.6, 0, e.l / 2 + 6.6, 0.55], [e.l / 2 + 6.6, 0, e.l / 2 + 6.95, -0.15]], g + 4.8, 0.29, CZERN, 0.08); }); } }
 
 export const masztWejscia = (RZ, b, g) => { const { S } = RZ, x = b.wx, z = b.wz; S.g0 = g; S.skrz(x, z, g - 0.5, g + 0.6, 2.4, 2.4, 0.3, BETC, M.KAMIEN); kratowy(S, x, z, g + 0.5, 21, 1.7, 0.4, CZERW, BIEL, 7); S.obrot(x, z, [[0.9, g + 21.4], [0.9, g + 22.4], [0, g + 23]], 8, BIEL, G); S.z(1, () => { for (const [y, w] of [[14, 2.4], [17.5, 1.8]]) S.skrz(x, z, g + y, g + y + 0.12, w, 0.08, 0.5, BIEL); }); };
 // maszty: ORP Burza na lądzie, znak w porcie, wieża łączności

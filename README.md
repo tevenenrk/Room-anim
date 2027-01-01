@@ -572,6 +572,10 @@ Dane: `narzedzia/poligon/ruch.py` (nagrania BVH → baza), `uklad.py` (układ pl
 
 **Miejsca odtworzone według zdjęć** (`narzedzia/kolobrzeg/`). Te budynki mają własne modele zamiast domów z generatora:
 - `gmachy.mjs`: poczta przy Armii Krajowej 1, komenda policji przy Kilińskiego 20, szkoła podstawowa nr 3 z salą gimnastyczną (Łopuskiego), hotel New Skanpol (Dworcowa 10);
+- `dworzec.mjs`: dworzec kolejowy z wieżą zegarową i drewnianym szczytem, zadaszenia peronów z tablicami i zegarami;
+- `port.mjs`: dwa elewatory zbożowe w porcie handlowym, biura portu, hale, silosy i plac przeładunkowy;
+- `marina.mjs`: Marina Solna (budynek pod łukowym dachem, taras, biuro portowe, pawilon sanitarny), Reduta Bagienna i Reduta Solna ze schronem w wale;
+- `elektrownia.mjs`: dawna Elektrownia Miejska przy Łopuskiego z halą maszyn i kominem oraz wieża ciśnień;
 - `gierczak.mjs`: kamienice po obu stronach ul. Gierczak, dom Schlieffenów oraz sam deptak: bordowy pas z łukiem przy Mariackiej, kamienne donice, ławki, stoliki;
 - `muzeum.mjs`: Muzeum Oręża Polskiego z zadaszonym wejściem i placem ze sprzętem (uproszczone modele, ustawione według zdjęć z drona);
 - `deptak.mjs`: deptak na wprost mola: Galeria Molo z wejściem, tarasem i pylonem, plac przed molem, kramy z pamiątkami, jasne płyty.
@@ -594,7 +598,7 @@ Obrysy pochodzą z mapy, a wysokości i podziały ścian są zmierzone na zdjęc
 - Tryb straszny: modele kostuchy i upiora (`assets/strach`), kosa, ruchy kostuchy i jej głos pochodzą z `vr-brainstorm`; uśmiech, pozy, pająki, ogień, olbrzym, przepaść i pozostałe dźwięki powstały tutaj; miasto pod pokojem to dane makiet Prenzlau i Kołobrzegu (źródła niżej i w ich rozdziałach).
 - Tryb Rozwałka w makietach: modele broni oraz ruchy i decyzje w bójkach pochodzą z `vr-brainstorm` (`src/trench`, `src/arena`).
 - Mars w trybie rakiety: mapa z sond Viking (NASA/JPL/USGS) i wysokości MOLA (NASA/USGS), przez `vr-cosmos`.
-- Zdjęcia, według których powstały budynki w Kołobrzegu (Gierczak, Mickiewicza, Dworcowa, Armii Krajowej, Kilińskiego, Łopuskiego): Wikimedia Commons, kategorie ulic i budynków Kołobrzegu, oraz [Zabytki Kołobrzegu](https://zabytki.kolobrzeg.eu/). Były tylko wzorem do oglądania, w repozytorium ich nie ma.
+- Zdjęcia, według których powstały budynki w Kołobrzegu (Gierczak, Mickiewicza, Dworcowa, Armii Krajowej, Kilińskiego, Łopuskiego, dworzec, port, Marina Solna, reduty, wieża ciśnień): Wikimedia Commons, kategorie ulic i budynków Kołobrzegu, oraz [Zabytki Kołobrzegu](https://zabytki.kolobrzeg.eu/). Były tylko wzorem do oglądania, w repozytorium ich nie ma.
 - Kształt jezior wokół Prenzlau: Overture Maps (ODbL), © OpenStreetMap contributors.
 - Tryb rakiety: Ziemia, okolice Kołobrzegu i kosmos pochodzą z `vr-cosmos`, miasto z `vr-brainstorm` (tryb Godzilla).
   Chmury nad Europą i Atlantykiem: VIIRS / Suomi NPP (NOAA, 20 IV 2023, 375 m, wysokości z temperatury wierzchołków);
