@@ -24,4 +24,4 @@ srodki.forEach(([sx, sz], nr) => {
   WY[nr] = L.map((o) => o.map((v) => Math.round(v * 100)));
 });
 if (OPIS) for (const [nr, L] of WY.entries()) { const T = new Map(); for (const o of L) { const k = `${(Math.max(o[2], o[3]) / 50).toFixed(1)} × ${((o[5] - o[4]) / 100).toFixed(1)}`; if (!T.has(k)) T.set(k, []); T.get(k).push([o[0] / 100, o[1] / 100]); } console.log(nr, [...T].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `${k}: ${v.length} (${v[0]})`).join('; ')); }
-fs.writeFileSync(KAT + '/rozbijane.json', JSON.stringify(WY)); console.log(KAT, WY.map((L) => L.length).join(' '));
+fs.writeFileSync(KAT + '/rozbijane.json.gz', zlib.gzipSync(JSON.stringify(WY), { level: 9 })); console.log(KAT, WY.map((L) => L.length).join(' '));
